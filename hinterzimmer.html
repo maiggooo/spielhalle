@@ -209,7 +209,7 @@
 
   /* PC: Automat links fest, Listen rechts */
   @media (min-width: 900px) {
-    .wrap { max-width: 1080px; padding: 0 28px 40px; display: grid; grid-template-columns: 420px 1fr; column-gap: 36px; align-items: start; }
+    .wrap { max-width: 1080px; padding: 0 28px 40px; display: grid; grid-template-columns: 420px 1fr; column-gap: 36px; align-items: start; align-content: start; }
     header { grid-column: 1 / -1; height: 64px; }
     .left { position: sticky; top: 16px; }
     .right .tabs { margin-top: 0; }
@@ -229,6 +229,10 @@
     .event { left: auto; right: 24px; bottom: 24px; transform: none; width: 380px; }
     @keyframes up { from { transform: translateY(140%); } }
   }
+  /* Große Bildschirme: alles proportional größer statt klein in der Mitte */
+  @media (min-width: 1500px) { .wrap { zoom: 1.2; } }
+  @media (min-width: 1800px) { .wrap { zoom: 1.4; } }
+  @media (min-width: 2200px) { .wrap { zoom: 1.65; } }
   @media (prefers-reduced-motion: reduce) { .cells i, .reel.tense, .reel.win, .machine.jackpot, .lever i, .vault, .pop { animation: none !important; } }
 </style>
 </head>
