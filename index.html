@@ -135,6 +135,9 @@
 
   /* ASCHENBECHER */
   .ashtray { position: absolute; left: 22px; bottom: calc(100% - 9px); width: 120px; overflow: visible; pointer-events: none; }
+  /* Geheimnis: Dreimal schnell auf den Aschenbecher führt ins Hinterzimmer. Kein Zeiger, kein Hinweis. */
+  .ashtray .secret { pointer-events: all; }
+  .ashtray.puff .ember { fill: #FFD36B; }
   .smoke { fill: none; stroke: rgba(255,255,255,.55); stroke-width: 3; stroke-linecap: round; filter: blur(1.6px); opacity: 0; animation: smoke 4.5s linear infinite; }
   .smoke + .smoke { animation-delay: 2.2s; }
   @keyframes smoke {
@@ -268,6 +271,7 @@
         <rect x="46" y="39" width="8" height="7" rx="3" fill="#8D8D8D"/>
         <rect class="ember" x="52" y="39" width="4" height="7" fill="#FF4A1C"/>
       </g>
+      <rect class="secret" x="20" y="28" width="92" height="38" fill="transparent"/>
     </svg>
 
     <section class="machine" data-mode="games" aria-label="Spielautomat">
@@ -439,6 +443,14 @@
   }
 
   const stage = document.querySelector('.stage');
+  // Hinterzimmer: dreimal innerhalb von 1,5 s auf den Aschenbecher
+  let taps = [];
+  document.querySelector('.ashtray .secret').addEventListener('click', () => {
+    const now = Date.now(), a = document.querySelector('.ashtray');
+    taps = taps.filter(t => now - t < 1500).concat(now);
+    a.classList.add('puff'); setTimeout(() => a.classList.remove('puff'), 150);
+    if (taps.length >= 3) location.href = 'hinterzimmer.html';
+  });
   $('lever').addEventListener('click', () => {
     const l = $('lever'); l.classList.remove('pull'); l.offsetWidth; l.classList.add('pull');
     if (!stage.classList.contains('lit')) {
