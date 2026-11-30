@@ -502,28 +502,65 @@ function pop(text, x, y) {
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const reels = [...document.querySelectorAll('.reel')].map((el, i) => ({ el, strip: el.querySelector('.strip'), cur: ['cherry', 'bell', '7'][i], anim: null }));
 const randSym = () => SYMS[Math.floor(Math.random() * SYMS.length)][0];
-// Walzen-Symbole als Pixel-Sprites (16×16), passend zum Casinoboden
-const SYM_PAL = { k: '#1A0A0D', r: '#E0263C', R: '#8E1622', w: '#FFFFFF', v: '#1C7A3A', V: '#2FBF71', W: '#BFF2D6',
-  g: '#E8B83A', G: '#FFE9A3', o: '#9A6B10', u: '#2B4BFF', q: '#9DB0FF' };
-const SYM_MAP = {
-  cherry: ['................', '...........vv...', '..........vVv...', '.........v.v....', '........v...v...', '.......v.....v..', '......v......v..', '...kkk.....kkk..',
-    '..krrrk...krrrk.', '.krwrrrk.krwrrrk', '.krrrrrk.krrrrrk', '.kRrrrRk.kRrrrRk', '..kRRRk...kRRRk.', '...kkk.....kkk..', '................', '................'],
-  bell: ['................', '.......kk.......', '......kGGk......', '.....kGgggk.....', '....kGgggggk....', '....kGgggggk....', '...kGgggggggk...', '...kGgggggggk...',
-    '..kGgggggggggk..', '..kggggggggggk..', '.kooooooooooook.', '.kkkkkkkkkkkkkk.', '......kook......', '.......kk.......', '................', '................'],
-  star: ['................', '.......kk.......', '......kquk......', '......kquk......', '.....kquuuk.....', '.kkkkkquuukkkkk.', '..kquuuuuuuuuk..', '...kquuuuuuuk...',
-    '....kuuuuuuk....', '....kuuuuuuk....', '...kuuukkuuuk...', '..kuuk....kuuk..', '..kuk......kuk..', '..kk........kk..', '................', '................'],
-  diamond: ['................', '................', '....kkkkkkkk....', '...kWVVWVVWVk...', '..kWVVWVVWVVWk..', '.kkkkkkkkkkkkkk.', '.kVVVVWVVWVVVVk.', '..kVVVWVVWVVVk..',
-    '...kVVWVVWVVk...', '....kVWVVWVk....', '.....kWVVWk.....', '......kVVk......', '.......kk.......', '................', '................', '................'],
-  7: ['................', '..kkkkkkkkkkkk..', '..krrrrrrrrrrk..', '..kRRRRRRRrrrk..', '..kkkkkkkkrrRk..', '.........krrRk..', '........krrRk...', '........krrRk...',
-    '.......krrRk....', '.......krrRk....', '......krrRk.....', '......krrRk.....', '.....krrRk......', '.....krrRk......', '.....kkkkk......', '................'],
+// Walzen-Symbole als Pixel-Sprites (24×24). Aus Formen gerastert: Licht von oben links, 4 Farbstufen,
+// Kante oben links hell, unten rechts dunkel, dunkle Kontur außen. So wirken alle Symbole gleich beleuchtet.
+const SN = 24, OUT = '#1A0A0D';
+const RAMP = {
+  red: ['#5E0A12', '#A3172A', '#E0263C', '#FF7A88'], gold: ['#6B4A08', '#B98A17', '#F2C230', '#FFF1B8'],
+  blue: ['#13238A', '#2B4BFF', '#6F86FF', '#D3DBFF'], green: ['#0B4A2B', '#1F8A55', '#36C97C', '#C8F7DD'],
+  stem: ['#0E3D1D', '#1C7A3A', '#3DAA55', '#8FE09B'],
+};
+const circ = (cx, cy, r) => (x, y) => (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
+const poly = pts => (x, y) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+const curve = (pts, w) => (x, y) => pts.some((p, i) => { if (!i) return false; const [ax, ay] = pts[i - 1], [bx, by] = p, dx = bx - ax, dy = by - ay;
+  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); return (x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2 <= w * w; });
+const bez = (a, c, b, n = 14) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, u = 1 - t; return [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]; });
+const sphere = (cx, cy, r) => (x, y) => { const nx = (x - cx) / r, ny = (y - cy) / r, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)); return .5 + .55 * (-.5 * nx - .55 * ny + .67 * nz) - .05; };
+const flat = (v = .55) => (x, y) => v - (x + y - SN) / (SN * 3.2);
+function raster(layers) {
+  const g = new Array(SN * SN).fill(null);
+  for (let y = 0; y < SN; y++) for (let x = 0; x < SN; x++) for (const L of layers) if (L.in(x + .5, y + .5)) g[y * SN + x] = { L, v: L.shade(x + .5, y + .5) };
+  const at = (x, y) => x >= 0 && y >= 0 && x < SN && y < SN ? g[y * SN + x] : null;
+  const cv = document.createElement('canvas'); cv.width = cv.height = SN; const ctx = cv.getContext('2d');
+  for (let y = 0; y < SN; y++) for (let x = 0; x < SN; x++) {
+    const c = at(x, y);
+    if (c) {
+      let v = c.v;
+      if (at(x - 1, y - 1)?.L !== c.L) v += .22;
+      if (at(x + 1, y + 1)?.L !== c.L) v -= .25;
+      ctx.fillStyle = c.L.ramp[Math.max(0, Math.min(3, Math.floor(v * 4)))];
+    } else if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => at(x + dx, y + dy))) ctx.fillStyle = OUT;
+    else continue;
+    ctx.fillRect(x, y, 1, 1);
+  }
+  return cv.toDataURL();
+}
+// Sternspitzen
+const starPts = Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 4.9 : 10.6; return [12 + r * Math.cos(a), 12.8 + r * Math.sin(a)]; });
+const SYM_LAYERS = {
+  cherry: [
+    { in: curve(bez([7.5, 12], [8.5, 6], [15.5, 3.2]), .85), shade: flat(.6), ramp: RAMP.stem },
+    { in: curve(bez([16.5, 11], [15, 7], [15.5, 3.2]), .85), shade: flat(.5), ramp: RAMP.stem },
+    { in: (x, y) => { const dx = x - 18.6, dy = y - 4.6, a = -.5, u = dx * Math.cos(a) + dy * Math.sin(a), w = -dx * Math.sin(a) + dy * Math.cos(a); return (u / 3.6) ** 2 + (w / 1.7) ** 2 <= 1; }, shade: flat(.75), ramp: RAMP.stem },
+    { in: circ(16.6, 15.6, 5.3), shade: sphere(16.6, 15.6, 5.3), ramp: RAMP.red },
+    { in: circ(7.4, 16.8, 5.3), shade: sphere(7.4, 16.8, 5.3), ramp: RAMP.red },
+  ],
+  bell: [
+    { in: circ(12, 3.2, 1.7), shade: sphere(12, 3.2, 1.7), ramp: RAMP.gold },
+    { in: poly([[9.2, 4.2], [14.8, 4.2], [16.6, 7], [17.4, 11.5], [18, 15.5], [20.6, 18.4], [3.4, 18.4], [6, 15.5], [6.6, 11.5], [7.4, 7]]), shade: (x, y) => .62 - (x - 9.5) / 13 - (y - 4) / 40, ramp: RAMP.gold },
+    { in: poly([[2.6, 18.2], [21.4, 18.2], [21.4, 20.2], [2.6, 20.2]]), shade: (x) => .5 - (x - 8) / 30, ramp: RAMP.gold },
+    { in: circ(12, 21.4, 2), shade: sphere(12, 21.4, 2), ramp: RAMP.gold },
+  ],
+  star: [{ in: poly(starPts), shade: (x, y) => { const a = Math.atan2(y - 12.8, x - 12), f = Math.floor(((a + Math.PI / 2) / (Math.PI / 5) + 10) % 10);
+    const mid = -Math.PI / 2 + (f + .5) * Math.PI / 5; return .52 + .38 * (-.6 * Math.cos(mid) - .8 * Math.sin(mid)); }, ramp: RAMP.blue }],
+  diamond: [
+    { in: poly([[7.5, 5], [16.5, 5], [21, 10], [3, 10]]), shade: (x) => x < 9 ? .78 : x < 15 ? .95 : .55, ramp: RAMP.green },
+    { in: poly([[3, 10], [21, 10], [12, 21.5]]), shade: (x, y) => x < 9 - (y - 10) * .25 ? .6 : x < 12 ? .45 : x < 15 + (y - 10) * .25 ? .32 : .18, ramp: RAMP.green },
+  ],
+  7: [{ in: poly([[4, 3.5], [20.5, 3.5], [20.5, 7.5], [13.8, 21], [8.2, 21], [14.6, 8.2], [4, 8.2]]), shade: (x, y) => .78 - (y - 3) / 26 - (x - 4) / 60, ramp: RAMP.red }],
 };
 const symImg = {};
-for (const [id, map] of Object.entries(SYM_MAP)) {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 16;
-  const ctx = cv.getContext('2d');
-  map.forEach((row, y) => [...row].forEach((ch, x) => { if (SYM_PAL[ch]) { ctx.fillStyle = SYM_PAL[ch]; ctx.fillRect(x, y, 1, 1); } }));
-  symImg[id] = cv.toDataURL();
-}
+for (const [id, layers] of Object.entries(SYM_LAYERS)) symImg[id] = raster(layers);
 const symHTML = s => `<div class="sym"><img src="${symImg[s]}" alt=""></div>`;
 reels.forEach(r => r.strip.innerHTML = symHTML(r.cur));
 let spinEnd = 0;
