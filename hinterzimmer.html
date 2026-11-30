@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Outfit:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="fx.js" defer></script>
 <style>
   :root {
     --felt: #0B3B2A; --gold: #E8B83A; --gold-hi: #FFD86B; --red: #8E1622;
@@ -34,10 +35,11 @@
   .icon-btn { background: none; border: 1px solid rgba(232,184,58,.5); color: var(--gold-hi); border-radius: 8px; padding: 4px 10px; font-size: 13px; cursor: pointer; }
 
   /* LED-Anzeige */
-  .led { display: flex; gap: 8px; margin-bottom: 10px; }
+  .led { display: flex; gap: 8px; }
   .led div { flex: 1; padding: 5px 10px 6px; border-radius: 8px; background: var(--dark);
     font-size: 10px; font-weight: 700; letter-spacing: .14em; color: #D9B9BD; box-shadow: inset 0 2px 6px rgba(0,0,0,.8); }
-  .led b { display: block; font-size: 20px; letter-spacing: 0; color: #FFB000; font-variant-numeric: tabular-nums; text-shadow: 0 0 8px rgba(255,176,0,.5); }
+  .led div { min-width: 0; }
+  .led b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; letter-spacing: 0; color: #FFB000; font-variant-numeric: tabular-nums; text-shadow: 0 0 8px rgba(255,176,0,.5); }
   .debt { margin: -4px 0 10px; text-align: center; font-size: 13px; color: #FF9AA5; }
 
   /* Automat */
@@ -48,12 +50,9 @@
       linear-gradient(90deg, #4A0710, #9C1828 14%, #C42538 42%, #D0303F 50%, #B01F31 62%, #8A1423 86%, #4A0710) padding-box,
       linear-gradient(145deg, #FFF3C4, #C08A17 22%, #FBE08A 40%, #8A6312 62%, #F7D779 80%, #9A6B10) border-box;
     box-shadow: 0 2px 0 #FFE9A3 inset, 0 30px 50px -10px rgba(0,0,0,.8), 0 10px 0 #2A0508; }
-  .sign { background: radial-gradient(ellipse at 50% 0%, #3A1A20, #120508 70%); border-radius: 12px; padding: 12px 12px 13px;
+  .sign { position: relative; background: radial-gradient(ellipse at 50% 0%, #3A1A20, #120508 70%); border-radius: 12px; padding: 12px 12px 13px;
     box-shadow: inset 0 3px 8px rgba(0,0,0,.9), 0 1px 0 rgba(255,255,255,.18); text-align: center; }
-  .bulbs { height: 10px; margin-bottom: 6px; background: radial-gradient(circle, var(--gold-hi) 3px, transparent 4px) center / 18px 10px;
-    animation: bulbs 1.1s steps(2) infinite; }
-  @keyframes bulbs { 50% { background-position: 9px 0; } }
-  .sign h1 { margin: 0; font-size: 26px; color: #FFF6D6; text-shadow: 0 0 4px #fff, 0 0 12px #FFD86B, 0 0 26px #E8B83A; }
+  .sign h1 { margin: 0; padding: 4px 0; font-size: 28px; }
 
   .window { display: flex; gap: 8px; padding: 8px; background: #111; border-radius: 12px; }
   .machine { margin-right: 40px; }
@@ -63,6 +62,7 @@
     background: linear-gradient(rgba(0,0,0,.55), rgba(0,0,0,.08) 22%, transparent 40%, transparent 60%, rgba(0,0,0,.08) 78%, rgba(0,0,0,.55)); }
   .strip { will-change: transform; }
   .sym { height: var(--h); display: flex; align-items: center; justify-content: center; font-size: calc(var(--h) * .54); color: var(--ink); }
+  .sym svg { width: 62%; height: 62%; }
   .sym.seven { font-family: 'Limelight', serif; color: #C42538; font-size: calc(var(--h) * .66); }
   .reel.tense { box-shadow: 0 0 0 3px var(--gold-hi), 0 0 24px 6px rgba(255,216,107,.8); animation: tense .25s ease-in-out infinite alternate; }
   @keyframes tense { to { box-shadow: 0 0 0 3px #fff, 0 0 34px 10px rgba(255,216,107,1); } }
@@ -82,11 +82,7 @@
   @keyframes stick { 35% { transform: scaleY(.12); } }
   .machine.jackpot { animation: shake .5s 3; }
   @keyframes shake { 20% { transform: translate(-6px, 2px) rotate(-1deg); } 40% { transform: translate(6px, -2px) rotate(1deg); } 60% { transform: translate(-4px, 0); } 80% { transform: translate(4px, 1px); } }
-  .machine.jackpot .bulbs, .machine.hot .bulbs { animation-duration: .15s; }
-  .coin { position: fixed; z-index: 60; pointer-events: none; width: 22px; height: 22px; margin: -11px; border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #FFF6C8, #FFD86B 35%, #C08A17 70%, #7A560C); box-shadow: inset 0 0 0 2px rgba(122,86,12,.6); }
-  .hint { margin: 0; min-height: 1.4em; text-align: center; font-size: 14px; color: #FFE9EC; }
-  .hint b { color: var(--gold-hi); }
+  .machine.jackpot .fx-bulbs i, .machine.hot .fx-bulbs i { animation-duration: .3s; }
 
   .mbtn { width: 100%; height: 60px; padding: 0; cursor: pointer; border: 3px solid var(--dark); border-radius: 10px;
     background: radial-gradient(ellipse at 50% 20%, rgba(255,255,255,.65), transparent 62%), var(--c, var(--gold-hi));
@@ -100,7 +96,8 @@
   .allin { margin: 18px 0 0; }
   .bar { height: 10px; border-radius: 5px; background: rgba(0,0,0,.45); overflow: hidden; }
   .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #C08A17, var(--gold-hi)); transition: width .3s; }
-  .allin p { margin: 6px 0 0; text-align: center; font-size: 13px; color: #CFE3D6; }
+  .allin .bar { margin: 6px 0 10px; height: 6px; }
+  .allin-led b { font-size: 15px; }
 
   /* Tabs & Listen */
   .tabs { display: flex; gap: 4px; margin: 24px 0 10px; overflow-x: auto; }
@@ -116,6 +113,9 @@
   .row .ic { flex: none; width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
     font-size: 22px; background: radial-gradient(circle, #fff 45%, transparent 46%), repeating-conic-gradient(var(--red) 0 30deg, #fff 30deg 60deg);
     box-shadow: 0 0 0 2px var(--red); }
+  .row .ic em { font: 700 11px/1 'Outfit', sans-serif; font-style: normal; color: var(--red); letter-spacing: -.02em; white-space: nowrap; }
+  .row.luck .ic em { color: #9A6B10; } .row.scars .ic em, .row.both .ic em { color: var(--ink); }
+  .row .ic .px { width: 30px; height: 30px; background-size: 90px 30px; background-position: -15px 0; image-rendering: pixelated; }
   .row .tx { flex: 1; min-width: 0; }
   .row .tx b { display: block; font-size: 15px; }
   .row .tx small { display: block; font-size: 12px; color: #555; line-height: 1.3; }
@@ -143,7 +143,8 @@
   .event p { margin: 0 0 10px; font-size: 14px; line-height: 1.4; }
   .event .btns { display: flex; gap: 8px; }
   .event .timer { height: 4px; margin-top: 10px; background: var(--gold); transform-origin: left; }
-  .vault { position: fixed; z-index: 40; font-size: 44px; background: none; border: 0; cursor: pointer;
+  .vault { position: fixed; z-index: 40; width: 48px; height: 48px; padding: 0; border: 0; cursor: pointer;
+    background: none -24px 0 / 144px 48px no-repeat; image-rendering: pixelated;
     filter: drop-shadow(0 0 12px var(--gold-hi)); animation: wobble .6s ease-in-out infinite alternate; }
   @keyframes wobble { to { transform: rotate(10deg) scale(1.1); } }
 
@@ -206,7 +207,6 @@
   .owned { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .owned span { padding: 4px 10px; border-radius: 20px; background: rgba(0,0,0,.35); border: 1px solid rgba(232,184,58,.5); font-size: 12px; color: #FFE9EC; }
   .owned span b { color: var(--gold-hi); }
-  .keys { display: none; }
 
   /* PC: Automat links fest, Listen rechts */
   @media (min-width: 900px) {
@@ -229,9 +229,8 @@
     .sign h1 { font-size: 30px; }
     .event { left: auto; right: 24px; bottom: 24px; transform: none; width: 380px; }
     @keyframes up { from { transform: translateY(140%); } }
-    .keys { display: block; margin: 12px 0 0; text-align: center; font-size: 12px; color: rgba(207,227,214,.6); }
   }
-  @media (prefers-reduced-motion: reduce) { .bulbs, .cells i, .reel.tense, .reel.win, .machine.jackpot, .lever i, .vault, .pop { animation: none !important; } }
+  @media (prefers-reduced-motion: reduce) { .cells i, .reel.tense, .reel.win, .machine.jackpot, .lever i, .vault, .pop { animation: none !important; } }
 </style>
 </head>
 <body>
@@ -242,26 +241,25 @@
   </header>
 
   <div class="left">
-  <div class="led">
-    <div>CHIPS<b id="chips">0</b></div>
-    <div>PRO SEKUNDE<b id="cps">0</b></div>
-  </div>
   <p class="debt" id="debt" hidden></p>
 
   <section class="machine">
-    <div class="sign"><div class="bulbs"></div><h1 class="display" id="loc">Hinterhof</h1></div>
+    <div class="sign" data-fx-bulbs><h1 class="display fx-shine" id="loc">Hinterhof</h1></div>
     <div class="window"><div class="reel"><div class="strip"></div></div><div class="reel"><div class="strip"></div></div><div class="reel"><div class="strip"></div></div></div>
-    <p class="hint" id="hint">Zieh den Hebel.</p>
-    <button class="mbtn" id="pull">HEBEL ZIEHEN</button>
+    <div class="led">
+      <div>CHIPS<b id="chips">0</b></div>
+      <div>PRO SEK.<b id="cps">0</b></div>
+      <div>GEWINN<b id="win">0</b></div>
+    </div>
+    <button class="mbtn fx-ring" id="pull" style="--c:#FFC531" title="Leertaste">DREHEN</button>
     <button class="lever" id="lever" aria-label="Hebel ziehen" tabindex="-1"><i class="mount"></i><i class="stick"></i><i class="knob"></i></button>
   </section>
 
   <section class="allin" id="allin">
+    <div class="led allin-led"><div>LETZTES SPIEL<b id="allinTxt"></b></div></div>
     <div class="bar"><i id="bar"></i></div>
-    <p id="allinTxt"></p>
     <button class="mbtn" id="allinBtn" style="--c:#D0303F;color:#fff" hidden>ALLES SETZEN</button>
   </section>
-  <p class="keys">Leertaste: Hebel ziehen · 1–3: Tabs</p>
   </div>
   <div class="right">
   <section class="floor" id="floor" hidden></section>
@@ -278,39 +276,39 @@
 </div>
 
 <div class="event" id="event" hidden></div>
-<button class="vault" id="vault" hidden aria-label="Tresor knacken">💰</button>
+<button class="vault" id="vault" hidden aria-label="Tresor knacken"></button>
 <div class="modal" id="modal" hidden></div>
 <div class="toast" id="toast"></div>
 
 <script>
 // CORE START: Spiellogik ohne DOM
 const GENS = [
-  { id: 'slot',  name: 'Spielautomat',      icon: '🎰', cost: 15,    rate: .4,    up: 'Frische Walzen' },
-  { id: 'roul',  name: 'Roulette-Tisch',    icon: '🎡', cost: 120,   rate: 3,     up: 'Polierte Kugeln' },
-  { id: 'bj',    name: 'Blackjack-Tisch',   icon: '🃏', cost: 1300,  rate: 22,    up: 'Schnelle Dealer' },
-  { id: 'poker', name: 'Pokerraum',         icon: '♠️', cost: 14e3,  rate: 160,   up: 'Dicke Teppiche' },
-  { id: 'dice',  name: 'Würfeltisch',       icon: '🎲', cost: 1.6e5, rate: 1100,  up: 'Schwere Würfel' },
-  { id: 'vip',   name: 'VIP-Lounge',        icon: '🥂', cost: 2e6,   rate: 8000,  up: 'Samtvorhänge' },
-  { id: 'horse', name: 'Pferdewetten',      icon: '🐎', cost: 3e7,   rate: 6e4,   up: 'Schnellere Pferde' },
-  { id: 'suite', name: 'High-Roller-Suite', icon: '💎', cost: 5e8,   rate: 5e5,   up: 'Goldene Wasserhähne' },
-  { id: 'bank',  name: 'Eigene Bank',       icon: '🏦', cost: 9e9,   rate: 4.5e6, up: 'Kreative Buchhaltung' },
+  { id: 'slot',  name: 'Spielautomat',      cost: 15,    rate: .4,    up: 'Frische Walzen' },
+  { id: 'roul',  name: 'Roulette-Tisch',    cost: 120,   rate: 3,     up: 'Polierte Kugeln' },
+  { id: 'bj',    name: 'Blackjack-Tisch',   cost: 1300,  rate: 22,    up: 'Schnelle Dealer' },
+  { id: 'poker', name: 'Pokerraum',         cost: 14e3,  rate: 160,   up: 'Dicke Teppiche' },
+  { id: 'dice',  name: 'Würfeltisch',       cost: 1.6e5, rate: 1100,  up: 'Schwere Würfel' },
+  { id: 'vip',   name: 'VIP-Lounge',        cost: 2e6,   rate: 8000,  up: 'Samtvorhänge' },
+  { id: 'horse', name: 'Pferdewetten',      cost: 3e7,   rate: 6e4,   up: 'Schnellere Pferde' },
+  { id: 'suite', name: 'High-Roller-Suite', cost: 5e8,   rate: 5e5,   up: 'Goldene Wasserhähne' },
+  { id: 'bank',  name: 'Eigene Bank',       cost: 9e9,   rate: 4.5e6, up: 'Kreative Buchhaltung' },
 ];
 const GROWTH = 1.15;
 const TIERS = [10, 25, 50, 100, 150, 200, 250, 300, 400, 500];
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
 const SPECIALS = [
-  { id: 'charm',  icon: '🧿', name: 'Glücksbringer',   desc: 'Hebel +2 Chips',                         cost: 50 },
-  { id: 'shoe',   icon: '🧲', name: 'Hufeisen',        desc: 'Hebel ×2',                                cost: 600 },
-  { id: 'clover', icon: '🍀', name: 'Kleeblatt',       desc: 'Hebel bringt zusätzlich 2 % der Sekunden-Einnahmen', cost: 8e3 },
-  { id: 'neon',   icon: '💡', name: 'Neonschild',      desc: 'High Roller kommen doppelt so oft',       cost: 2e4 },
-  { id: 'drinks', icon: '🍸', name: 'Freigetränke',    desc: 'Alle Einnahmen ×1,5',                     cost: 5e4 },
-  { id: 'guard',  icon: '🕶️', name: 'Security',        desc: 'Verluste gegen High Roller halbiert',      cost: 3e5 },
-  { id: 'talis',  icon: '🪬', name: 'Talisman',        desc: 'Hebel bringt zusätzlich 3 % der Sekunden-Einnahmen', cost: 4e5 },
-  { id: 'band',   icon: '🎷', name: 'Liveband',        desc: 'Alle Einnahmen ×1,5',                     cost: 2e6 },
-  { id: 'gdice',  icon: '🎲', name: 'Goldener Würfel', desc: 'Hebel bringt zusätzlich 5 % der Sekunden-Einnahmen', cost: 4e7 },
-  { id: 'fire',   icon: '🎆', name: 'Feuerwerk',       desc: 'Alle Einnahmen ×2',                       cost: 2e8 },
-  { id: 'magic',  icon: '🎩', name: 'Zaubershow',      desc: 'Alle Einnahmen ×2',                       cost: 5e10 },
+  { id: 'charm',  name: 'Glücksbringer',   desc: 'Hebel +2 Chips',                         cost: 50 },
+  { id: 'shoe',   name: 'Hufeisen',        desc: 'Hebel ×2',                                cost: 600 },
+  { id: 'clover', name: 'Kleeblatt',       desc: 'Hebel bringt zusätzlich 2 % der Sekunden-Einnahmen', cost: 8e3 },
+  { id: 'neon',   name: 'Neonschild',      desc: 'High Roller kommen doppelt so oft',       cost: 2e4 },
+  { id: 'drinks', name: 'Freigetränke',    desc: 'Alle Einnahmen ×1,5',                     cost: 5e4 },
+  { id: 'guard',  name: 'Security',        desc: 'Verluste gegen High Roller halbiert',      cost: 3e5 },
+  { id: 'talis',  name: 'Talisman',        desc: 'Hebel bringt zusätzlich 3 % der Sekunden-Einnahmen', cost: 4e5 },
+  { id: 'band',   name: 'Liveband',        desc: 'Alle Einnahmen ×1,5',                     cost: 2e6 },
+  { id: 'gdice',  name: 'Goldener Würfel', desc: 'Hebel bringt zusätzlich 5 % der Sekunden-Einnahmen', cost: 4e7 },
+  { id: 'fire',   name: 'Feuerwerk',       desc: 'Alle Einnahmen ×2',                       cost: 2e8 },
+  { id: 'magic',  name: 'Zaubershow',      desc: 'Alle Einnahmen ×2',                       cost: 5e10 },
 ];
 
 const LOCS = ['Hinterhof', 'Kleinstadt', 'Hafen', 'Großstadt', 'Wüstenmetropole', 'Kreuzfahrtschiff', 'Orbitalstation', 'Mond'];
@@ -318,25 +316,25 @@ const locName = i => i < LOCS.length ? LOCS[i] : `Paralleluniversum Nr. ${i - LO
 const locCost = i => 1e6 * 1000 ** (i - 1);
 
 const PU = [
-  { id: 'start',   tree: 'luck',  icon: '💼', name: 'Startkapital',       desc: l => `Jeder Durchlauf startet mit ${fmt(startCap(l + 1))} Chips`, base: 4, g: 1.8 },
-  { id: 'quoten',  tree: 'luck',  icon: '📈', name: 'Gute Quoten',        desc: () => 'Alle Einnahmen ×1,25', base: 6, g: 1.7 },
-  { id: 'hand',    tree: 'luck',  icon: '✋', name: 'Goldene Hand',       desc: () => 'Hebel ×3', base: 3, g: 1.6 },
-  { id: 'stamm',   tree: 'luck',  icon: '🤝', name: 'Stammgäste',         desc: () => 'Alles im Haus 5 % billiger', base: 8, g: 2, max: 8 },
-  { id: 'pilz',    tree: 'luck',  icon: '🍄', name: 'Glückspilz',         desc: () => 'High Roller: +5 % Gewinnchance', base: 5, g: 1.8, max: 6 },
-  { id: 'serie',   tree: 'luck',  icon: '🔥', name: 'Siegesserie',        desc: () => 'Gewonnene All-ins bringen +20 % Glück', base: 10, g: 1.9 },
-  { id: 'hai',     tree: 'scars', icon: '🦈', name: 'Kredithai',          desc: l => `Start mit ${fmt(3 * startCap(l + 1))} Chips. 30 % der Einnahmen gehen an den Hai, bis 150 % zurückgezahlt sind`, base: 4, g: 1.8 },
-  { id: 'schutz',  tree: 'scars', icon: '🔪', name: 'Schutzgeld',         desc: () => 'Alle Einnahmen ×1,25', base: 6, g: 1.7 },
-  { id: 'gezinkt', tree: 'scars', icon: '🪛', name: 'Gezinkte Automaten', desc: () => 'Spielautomaten ×3, Hebel ×2', base: 3, g: 1.6 },
-  { id: 'schwarz', tree: 'scars', icon: '📦', name: 'Schwarzmarkt',       desc: () => 'Alles im Haus 5 % billiger', base: 8, g: 2, max: 8 },
-  { id: 'tresor',  tree: 'scars', icon: '🧨', name: 'Tresorknacker',      desc: () => 'Ab und zu taucht ein Tresor auf. Öfter mit jeder Stufe', base: 5, g: 1.8, max: 6 },
-  { id: 'abgeb',   tree: 'scars', icon: '🩹', name: 'Abgebrüht',          desc: () => 'Verlorene All-ins bringen +20 % Narben', base: 10, g: 1.9 },
-  { id: 'doppel',  tree: 'both',  icon: '🎭', name: 'Doppelleben',        desc: () => 'Alle Einnahmen ×2', base: 15, g: 2.2 },
-  { id: 'insider', tree: 'both',  icon: '📞', name: 'Insiderwissen',      desc: () => 'Offline volle Einnahmen statt halber, +8 h Limit', base: 10, g: 2, max: 4 },
-  { id: 'stroh',   tree: 'both',  icon: '🧍', name: 'Strohmann',          desc: () => 'Kauft jede Sekunde automatisch das billigste Haus', base: 20, g: 1, max: 1 },
+  { id: 'start',   tree: 'luck',  name: 'Startkapital',       desc: l => `Jeder Durchlauf startet mit ${fmt(startCap(l + 1))} Chips`, base: 4, g: 1.8 },
+  { id: 'quoten',  tree: 'luck',  name: 'Gute Quoten',        desc: () => 'Alle Einnahmen ×1,25', base: 6, g: 1.7 },
+  { id: 'hand',    tree: 'luck',  name: 'Goldene Hand',       desc: () => 'Hebel ×3', base: 3, g: 1.6 },
+  { id: 'stamm',   tree: 'luck',  name: 'Stammgäste',         desc: () => 'Alles im Haus 5 % billiger', base: 8, g: 2, max: 8 },
+  { id: 'pilz',    tree: 'luck',  name: 'Glückspilz',         desc: () => 'High Roller: +5 % Gewinnchance', base: 5, g: 1.8, max: 6 },
+  { id: 'serie',   tree: 'luck',  name: 'Siegesserie',        desc: () => 'Gewonnene All-ins bringen +20 % Glück', base: 10, g: 1.9 },
+  { id: 'hai',     tree: 'scars', name: 'Kredithai',          desc: l => `Start mit ${fmt(3 * startCap(l + 1))} Chips. 30 % der Einnahmen gehen an den Hai, bis 150 % zurückgezahlt sind`, base: 4, g: 1.8 },
+  { id: 'schutz',  tree: 'scars', name: 'Schutzgeld',         desc: () => 'Alle Einnahmen ×1,25', base: 6, g: 1.7 },
+  { id: 'gezinkt', tree: 'scars', name: 'Gezinkte Automaten', desc: () => 'Spielautomaten ×3, Hebel ×2', base: 3, g: 1.6 },
+  { id: 'schwarz', tree: 'scars', name: 'Schwarzmarkt',       desc: () => 'Alles im Haus 5 % billiger', base: 8, g: 2, max: 8 },
+  { id: 'tresor',  tree: 'scars', name: 'Tresorknacker',      desc: () => 'Ab und zu taucht ein Tresor auf. Öfter mit jeder Stufe', base: 5, g: 1.8, max: 6 },
+  { id: 'abgeb',   tree: 'scars', name: 'Abgebrüht',          desc: () => 'Verlorene All-ins bringen +20 % Narben', base: 10, g: 1.9 },
+  { id: 'doppel',  tree: 'both',  name: 'Doppelleben',        desc: () => 'Alle Einnahmen ×2', base: 15, g: 2.2 },
+  { id: 'insider', tree: 'both',  name: 'Insiderwissen',      desc: () => 'Offline volle Einnahmen statt halber, +8 h Limit', base: 10, g: 2, max: 4 },
+  { id: 'stroh',   tree: 'both',  name: 'Strohmann',          desc: () => 'Kauft jede Sekunde automatisch das billigste Haus', base: 20, g: 1, max: 1 },
 ];
 
 const ALLIN_AT = 1e13;
-const SYMS = [['🍒', 30], ['🍋', 30], ['🔔', 20], ['⭐', 13], ['7', 7]];
+const SYMS = [['cherry', 30], ['diamond', 30], ['bell', 20], ['star', 13], ['7', 7]];
 const RED = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36];
 
 const freshRun = () => ({ chips: 0, earned: 0, gens: {}, gup: {}, sp: {}, loc: 0, debt: 0, start: Date.now() });
@@ -488,9 +486,16 @@ function pop(text, x, y) {
 // Hebel
 // Walzen: echter Streifen, der durchrollt, nachfedert und bei zwei gleichen Symbolen auf der dritten Walze zögert.
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const reels = [...document.querySelectorAll('.reel')].map((el, i) => ({ el, strip: el.querySelector('.strip'), cur: ['🍒', '🔔', '7'][i], anim: null }));
+const reels = [...document.querySelectorAll('.reel')].map((el, i) => ({ el, strip: el.querySelector('.strip'), cur: ['cherry', 'bell', '7'][i], anim: null }));
 const randSym = () => SYMS[Math.floor(Math.random() * SYMS.length)][0];
-const symHTML = s => `<div class="sym${s === '7' ? ' seven' : ''}">${s}</div>`;
+// Gleiche Symbole wie der Automat der Spielhalle (Kirsche, Glocke, Stern), dazu Diamant und die 7
+const SYM_SVG = {
+  cherry: '<circle cx="20" cy="46" r="11" fill="#E0263C"/><circle cx="44" cy="42" r="11" fill="#E0263C"/><path d="M20 36C22 20 34 12 46 8M44 32c0-10 1-18 2-24" stroke="#1C7A3A" stroke-width="4" fill="none" stroke-linecap="round"/>',
+  bell: '<path d="M32 8c-11 0-16 9-16 20v10l-6 8h44l-6-8V28c0-11-5-20-16-20z" fill="#E8B83A"/><circle cx="32" cy="52" r="5" fill="#8F6A0C"/>',
+  star: '<path d="M32 4l8.2 17.6 19.3 2.4-14.2 13.2 3.7 19L32 46.8 15 56.2l3.7-19L4.5 24l19.3-2.4z" fill="#2B4BFF"/>',
+  diamond: '<path d="M10 24l10-14h24l10 14-22 30z" fill="#2FBF71"/><path d="M10 24h44M20 10l12 14 12-14M32 24v30" stroke="#BFF2D6" stroke-width="2.5" fill="none" stroke-linejoin="round"/>',
+};
+const symHTML = s => s === '7' ? '<div class="sym seven">7</div>' : `<div class="sym"><svg viewBox="0 0 64 64" aria-hidden="true">${SYM_SVG[s]}</svg></div>`;
 reels.forEach(r => r.strip.innerHTML = symHTML(r.cur));
 let spinEnd = 0;
 function spinReel(r, target, dur, onStop) {
@@ -508,19 +513,6 @@ function spinReel(r, target, dur, onStop) {
   ], { duration: calm ? 1 : dur, easing: 'cubic-bezier(.3,.05,.25,1.18)', fill: 'forwards' });
   r.anim.onfinish = () => { r.strip.innerHTML = symHTML(target); r.anim.cancel(); r.anim = null; sfx.stop(); onStop && onStop(); };
 }
-function coins(n, x, y) {
-  if (calm) return;
-  for (let i = 0; i < n; i++) {
-    const c = document.createElement('div'); c.className = 'coin';
-    c.style.left = x + 'px'; c.style.top = y + 'px'; document.body.append(c);
-    const dx = (Math.random() - .5) * 420, up = 120 + Math.random() * 220, d = 900 + Math.random() * 700;
-    c.animate([
-      { transform: 'translate(0,0) rotate(0)', opacity: 1 },
-      { transform: `translate(${dx * .5}px,${-up}px) rotate(${dx}deg)`, offset: .35 },
-      { transform: `translate(${dx}px,${innerHeight - y + 60}px) rotate(${dx * 3}deg)`, opacity: 1 },
-    ], { duration: d, easing: 'cubic-bezier(.3,.6,.6,1)' }).onfinish = () => c.remove();
-  }
-}
 let pullId = 0;
 function pull(e) {
   const res = rollReels(), gain = pullValue() * res.mult, id = ++pullId;
@@ -532,7 +524,6 @@ function pull(e) {
   const tense = res.r[0] === res.r[1];
   const durs = [520, 720, tense ? 1700 : 920];
   reels.forEach(r => r.el.classList.remove('tense'));
-  $('hint').textContent = tense ? 'Komm schon …' : '';
   machine.classList.toggle('hot', tense);
   reels.forEach((r, i) => spinReel(r, res.r[i], durs[i], () => {
     if (i === 1 && tense) { reels[2].el.classList.add('tense'); sfx.tension(); }
@@ -542,11 +533,11 @@ function pull(e) {
     const same = (a, b) => res.r[a] === res.r[b];
     const winIdx = res.triple ? [0, 1, 2] : same(0, 1) ? [0, 1] : same(1, 2) ? [1, 2] : same(0, 2) ? [0, 2] : [];
     winIdx.forEach(k => reels[k].el.classList.add('win'));
-    $('hint').innerHTML = res.jackpot ? `<b>JACKPOT!</b> +${fmt(gain)}` : res.triple ? `<b>Drilling!</b> +${fmt(gain)}` : res.mult > 1 ? `Paar: +${fmt(gain)}` : `+${fmt(gain)}`;
+    const wl = $('win'); wl.textContent = fmt(gain); wl.animate([{ color: '#fff', textShadow: '0 0 14px #FFD86B' }, {}], { duration: res.mult > 1 ? 900 : 250 });
     const w = document.querySelector('.window').getBoundingClientRect();
     pop('+' + fmt(gain), w.left + w.width / 2 - 20, w.top - 10);
-    if (res.jackpot) { sfx.jackpot(); machine.classList.add('jackpot'); coins(60, w.left + w.width / 2, w.top); }
-    else if (res.triple) { sfx.win(); coins(18, w.left + w.width / 2, w.top); }
+    if (res.jackpot) { sfx.jackpot(); machine.classList.add('jackpot'); window.fx?.burst('coins', 1.5); }
+    else if (res.triple) { sfx.win(); window.fx?.burst('confetti', .5); }
     else if (res.mult > 1) sfx.coin();
   }));
   update();
@@ -554,6 +545,8 @@ function pull(e) {
 $('pull').addEventListener('click', pull);
 $('lever').addEventListener('click', pull);
 
+// Aufdruck der Pokerchips: was das Upgrade bewirkt
+const LAB = {"charm": "+2", "shoe": "×2", "clover": "2 %", "neon": "HR", "drinks": "×1,5", "guard": "½", "talis": "3 %", "band": "×1,5", "gdice": "5 %", "fire": "×2", "magic": "×2", "start": "€", "quoten": "×1¼", "hand": "×3", "stamm": "−5 %", "pilz": "+5 %", "serie": "+20 %", "hai": "€€", "schutz": "×1¼", "gezinkt": "×3", "schwarz": "−5 %", "tresor": "$", "abgeb": "+20 %", "doppel": "×2", "insider": "8 h", "stroh": "AUTO"};
 // Pixel-Sprites: 16×16 Objekt plus 8×16 Gast, zwei Bilder (l/m blinken, a/b sind die Hand des Gasts)
 const PAL = { k: '#1A0A0D', r: '#C42538', R: '#7A0F1C', g: '#E8B83A', G: '#FFD86B', w: '#FFFFFF', s: '#9A9A9A', f: '#1F8A55', F: '#0E4A30',
   b: '#6B3E1F', B: '#9C5F30', c: '#5FD3FF', p: '#6B2FA0', P: '#FF4FA3', y: '#FFD400', n: '#1D2A5A' };
@@ -662,7 +655,7 @@ $('tabs').onclick = e => {
 function row(o) {
   const el = document.createElement('button');
   el.className = 'row ' + (o.cls || '');
-  el.innerHTML = `<span class="ic">${o.icon}</span><span class="tx"><b></b><small></small></span><span class="pr"></span>`;
+  el.innerHTML = `<span class="ic">${o.gen ? `<i class="px" style="background-image:url(${sheet(o.gen, 0)})"></i>` : `<em>${o.lab}</em>`}</span><span class="tx"><b></b><small></small></span><span class="pr"></span>`;
   el.onclick = () => { if (o.buy()) { sfx.buy(); save(); sig = ''; update(); } };
   o.el = el; return o;
 }
@@ -673,7 +666,7 @@ function buildRows(tab) {
       if (i > 0 && !(r.gens[GENS[i - 1].id] > 0) && !(r.gens[g.id] > 0)) return;
       const k = () => S.buyAmt === 'max' ? Math.max(1, genMax(g)) : S.buyAmt;
       out.push(row({
-        key: g.id, icon: g.icon, buy: () => buyGen(g, S.buyAmt),
+        key: g.id, gen: g.id, buy: () => buyGen(g, S.buyAmt),
         title: () => g.name, pr: () => `<span>${r.gens[g.id] || 0}</span>`,
         desc: () => `${fmt(genRate(g) * globalMult())}/s pro Stück · ${S.buyAmt === 'max' ? 'Max ' + genMax(g) + '×' : k() + '×'}: ${fmt(genCost(g, k()))}`,
         can: () => S.buyAmt === 'max' ? genMax(g) > 0 : r.chips >= genCost(g, S.buyAmt),
@@ -684,26 +677,26 @@ function buildRows(tab) {
     GENS.forEach(g => {
       const t = r.gup[g.id] || 0;
       if (t < TIERS.length && (r.gens[g.id] || 0) >= TIERS[t])
-        list.push({ key: g.id + t, icon: g.icon, cost: tierCost(g, t), title: `${g.up} ${ROMAN[t]}`, buy: () => buyTier(g),
+        list.push({ key: g.id + t, gen: g.id, cost: tierCost(g, t), title: `${g.up} ${ROMAN[t]}`, buy: () => buyTier(g),
           d: () => `${g.name} ×2 · ` + preview(() => r.gup[g.id] = t + 1, () => r.gup[g.id] = t) });
     });
     SPECIALS.forEach(s => {
       if (!r.sp[s.id] && r.earned >= s.cost * .3)
-        list.push({ key: s.id, icon: s.icon, cost: s.cost, title: s.name, buy: () => buySpecial(s),
+        list.push({ key: s.id, lab: LAB[s.id], cost: s.cost, title: s.name, buy: () => buySpecial(s),
           d: () => { const e = preview(() => r.sp[s.id] = 1, () => delete r.sp[s.id]); return s.desc + (e ? ' · ' + e : ''); } });
     });
     list.sort((a, b) => a.cost - b.cost).forEach(u => out.push(row({
-      key: u.key, icon: u.icon, buy: u.buy, title: () => u.title, desc: u.d, pr: () => fmt(u.cost), can: () => r.chips >= u.cost,
+      key: u.key, gen: u.gen, lab: u.lab, buy: u.buy, title: () => u.title, desc: u.d, pr: () => fmt(u.cost), can: () => r.chips >= u.cost,
     })));
   } else if (tab === 'orte') {
     const n = r.loc + 1;
     out.push(row({
-      key: 'loc' + n, icon: '🧳', buy: buyLoc, title: () => `Umzug: ${locName(n)}`,
+      key: 'loc' + n, lab: '×2', buy: buyLoc, title: () => `Umzug: ${locName(n)}`,
       desc: () => 'Alle Einnahmen und Hebel ×2 · ' + preview(() => r.loc++, () => r.loc--), pr: () => fmt(locCost(n)), can: () => r.chips >= locCost(n),
     }));
   } else if (tab === 'erbe') {
     for (const p of PU) out.push(row({
-      key: p.id, icon: p.icon, cls: p.tree, buy: () => buyPU(p), title: () => `${p.name} · Stufe ${lv(p.id)}${p.max ? '/' + p.max : ''}`,
+      key: p.id, lab: LAB[p.id], cls: p.tree, buy: () => buyPU(p), title: () => `${p.name} · Stufe ${lv(p.id)}${p.max ? '/' + p.max : ''}`,
       desc: () => p.desc(lv(p.id)),
       pr: () => p.max && lv(p.id) >= p.max ? 'voll' : p.tree === 'luck' ? `${puCost(p)} Glück` : p.tree === 'scars' ? `${puCost(p)} Narben` : `${puCost(p)} + ${puCost(p)}`,
       can: () => {
@@ -790,8 +783,8 @@ function renderSection(tab, p) {
   if (tab === 'upgrades' && !p.querySelector('.row')) p.insertAdjacentHTML('beforeend', '<p class="note">Gerade nichts im Angebot.</p>');
   if (tab === 'upgrades') {
     const got = [
-      ...GENS.filter(g => r.gup[g.id]).map(g => `<span>${g.icon} ${g.up} ${ROMAN[r.gup[g.id] - 1]} <b>${g.name} ×${2 ** r.gup[g.id]}</b></span>`),
-      ...SPECIALS.filter(x => r.sp[x.id]).map(x => `<span>${x.icon} ${x.name} <b>${x.desc}</b></span>`),
+      ...GENS.filter(g => r.gup[g.id]).map(g => `<span>${g.up} ${ROMAN[r.gup[g.id] - 1]} <b>${g.name} ×${2 ** r.gup[g.id]}</b></span>`),
+      ...SPECIALS.filter(x => r.sp[x.id]).map(x => `<span>${x.name} <b>${x.desc}</b></span>`),
     ];
     if (got.length) p.insertAdjacentHTML('beforeend', `<div class="sub display">Gekauft</div><div class="owned">${got.join('')}</div>`);
   }
@@ -814,8 +807,7 @@ function update() {
   $('loc').textContent = locName(r.loc);
   const ready = allinPoints() >= allinNeed();
   $('bar').style.width = Math.min(100, 100 * Math.log10(r.earned + 1) / Math.log10(allinNeedChips())) + '%';
-  $('allinTxt').textContent = ready ? `Setz alles auf eine Wette. Einsatz bringt ${allinPoints()} Punkte, der Rest hängt an der Kugel.`
-    : `Das letzte Spiel wird freigeschaltet bei ${fmt(allinNeedChips())} verdienten Chips (${fmt(r.earned)} bisher).`;
+  $('allinTxt').textContent = ready ? `BEREIT · ${allinPoints()} PUNKTE` : `${fmt(r.earned)} / ${fmt(allinNeedChips())}`;
   $('allinBtn').hidden = !ready;
   const dot = S.luck + S.scars > 0 && PU.some(p => !(p.max && lv(p.id) >= p.max) && (p.tree === 'scars' || S.luck >= puCost(p)) && (p.tree === 'luck' || S.scars >= puCost(p)));
   const eb = $('tabs').querySelector('[data-tab=erbe]'); eb.innerHTML = 'Vermächtnis' + (dot ? '<span class="dot"></span>' : '');
@@ -828,7 +820,7 @@ function highRoller() {
   const stake = Math.max(production() * 300, S.run.chips * .1, 50), chance = .5 + .05 * lv('pilz');
   const loss = Math.min(S.run.chips, stake * (S.run.sp.guard ? .5 : 1));
   const ev = $('event'); hrOpen = true; ev.hidden = false;
-  ev.innerHTML = `<p>🎩 <b>Ein High Roller</b> will gegen das Haus spielen.<br>Gewinnst du: <b style="color:var(--gold-hi)">+${fmt(stake)}</b>. Verlierst du: −${fmt(loss)}. Chance: ${Math.round(chance * 100)} %</p>
+  ev.innerHTML = `<p><b>Ein High Roller</b> will gegen das Haus spielen.<br>Gewinnst du: <b style="color:var(--gold-hi)">+${fmt(stake)}</b>. Verlierst du: −${fmt(loss)}. Chance: ${Math.round(chance * 100)} %</p>
     <div class="btns"><button class="mbtn" id="hrYes">ANNEHMEN</button><button class="mbtn" id="hrNo" style="--c:#999">ABLEHNEN</button></div><div class="timer" id="hrT"></div>`;
   const t = $('hrT'); t.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: 20e3, fill: 'forwards' });
   const close = () => { ev.hidden = true; hrOpen = false; clearTimeout(timer); nextHR = Date.now() + hrDelay(); };
@@ -841,7 +833,7 @@ function highRoller() {
   };
 }
 function vault() {
-  const v = $('vault'); v.hidden = false;
+  const v = $('vault'); v.hidden = false; v.style.backgroundImage = `url(${sheet('bank', 0)})`;
   v.style.left = 10 + Math.random() * (innerWidth - 80) + 'px'; v.style.top = 80 + Math.random() * (innerHeight - 180) + 'px';
   const t = setTimeout(() => v.hidden = true, 12e3);
   v.onclick = () => {
