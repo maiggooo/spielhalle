@@ -446,7 +446,22 @@ function rollReels() {
 // ———————————————— Oberfläche ————————————————
 const $ = id => document.getElementById(id);
 const SAVE = 'hinterzimmer-save';
-try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d) S = Object.assign(freshState(), d, { stats: Object.assign(freshState().stats, d.stats) }); } catch {}
+// Spielstand überlebt Updates: Der Schlüssel bleibt gleich, alte Stände werden mit neuen Feldern aufgefüllt.
+// Neue Felder also immer in freshState()/freshRun() mit Startwert anlegen, nie umbenennen. Bei Umbauten hier nach S.v migrieren.
+const SAVE_V = 1;
+try {
+  const raw = localStorage.getItem(SAVE), d = raw && JSON.parse(raw);
+  if (d) {
+    const f = freshState();
+    S = Object.assign(f, d, {
+      run: Object.assign(freshRun(), d.run, { gens: { ...d.run?.gens }, gup: { ...d.run?.gup }, sp: { ...d.run?.sp } }),
+      pu: { ...d.pu }, stats: Object.assign(f.stats, d.stats), v: SAVE_V,
+    });
+  }
+} catch {
+  // Unlesbarer Stand: zur Sicherheit aufheben statt überschreiben
+  try { localStorage.setItem(SAVE + '-kaputt-' + Date.now(), localStorage.getItem(SAVE)); } catch {}
+}
 const save = () => { S.last = Date.now(); localStorage.setItem(SAVE, JSON.stringify(S)); };
 
 // Ton: kleine Synth-Pieptöne, keine Dateien
