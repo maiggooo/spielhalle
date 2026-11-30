@@ -62,8 +62,7 @@
     background: linear-gradient(rgba(0,0,0,.55), rgba(0,0,0,.08) 22%, transparent 40%, transparent 60%, rgba(0,0,0,.08) 78%, rgba(0,0,0,.55)); }
   .strip { will-change: transform; }
   .sym { height: var(--h); display: flex; align-items: center; justify-content: center; font-size: calc(var(--h) * .54); color: var(--ink); }
-  .sym svg { width: 62%; height: 62%; }
-  .sym.seven { font-family: 'Limelight', serif; color: #C42538; font-size: calc(var(--h) * .66); }
+  .sym img { width: 72%; height: 72%; image-rendering: pixelated; }
   .reel.tense { box-shadow: 0 0 0 3px var(--gold-hi), 0 0 24px 6px rgba(255,216,107,.8); animation: tense .25s ease-in-out infinite alternate; }
   @keyframes tense { to { box-shadow: 0 0 0 3px #fff, 0 0 34px 10px rgba(255,216,107,1); } }
   .reel.win { animation: win .35s ease-in-out 4 alternate; }
@@ -503,14 +502,29 @@ function pop(text, x, y) {
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const reels = [...document.querySelectorAll('.reel')].map((el, i) => ({ el, strip: el.querySelector('.strip'), cur: ['cherry', 'bell', '7'][i], anim: null }));
 const randSym = () => SYMS[Math.floor(Math.random() * SYMS.length)][0];
-// Gleiche Symbole wie der Automat der Spielhalle (Kirsche, Glocke, Stern), dazu Diamant und die 7
-const SYM_SVG = {
-  cherry: '<circle cx="20" cy="46" r="11" fill="#E0263C"/><circle cx="44" cy="42" r="11" fill="#E0263C"/><path d="M20 36C22 20 34 12 46 8M44 32c0-10 1-18 2-24" stroke="#1C7A3A" stroke-width="4" fill="none" stroke-linecap="round"/>',
-  bell: '<path d="M32 8c-11 0-16 9-16 20v10l-6 8h44l-6-8V28c0-11-5-20-16-20z" fill="#E8B83A"/><circle cx="32" cy="52" r="5" fill="#8F6A0C"/>',
-  star: '<path d="M32 4l8.2 17.6 19.3 2.4-14.2 13.2 3.7 19L32 46.8 15 56.2l3.7-19L4.5 24l19.3-2.4z" fill="#2B4BFF"/>',
-  diamond: '<path d="M10 24l10-14h24l10 14-22 30z" fill="#2FBF71"/><path d="M10 24h44M20 10l12 14 12-14M32 24v30" stroke="#BFF2D6" stroke-width="2.5" fill="none" stroke-linejoin="round"/>',
+// Walzen-Symbole als Pixel-Sprites (16×16), passend zum Casinoboden
+const SYM_PAL = { k: '#1A0A0D', r: '#E0263C', R: '#8E1622', w: '#FFFFFF', v: '#1C7A3A', V: '#2FBF71', W: '#BFF2D6',
+  g: '#E8B83A', G: '#FFE9A3', o: '#9A6B10', u: '#2B4BFF', q: '#9DB0FF' };
+const SYM_MAP = {
+  cherry: ['................', '...........vv...', '..........vVv...', '.........v.v....', '........v...v...', '.......v.....v..', '......v......v..', '...kkk.....kkk..',
+    '..krrrk...krrrk.', '.krwrrrk.krwrrrk', '.krrrrrk.krrrrrk', '.kRrrrRk.kRrrrRk', '..kRRRk...kRRRk.', '...kkk.....kkk..', '................', '................'],
+  bell: ['................', '.......kk.......', '......kGGk......', '.....kGgggk.....', '....kGgggggk....', '....kGgggggk....', '...kGgggggggk...', '...kGgggggggk...',
+    '..kGgggggggggk..', '..kggggggggggk..', '.kooooooooooook.', '.kkkkkkkkkkkkkk.', '......kook......', '.......kk.......', '................', '................'],
+  star: ['................', '.......kk.......', '......kquk......', '......kquk......', '.....kquuuk.....', '.kkkkkquuukkkkk.', '..kquuuuuuuuuk..', '...kquuuuuuuk...',
+    '....kuuuuuuk....', '....kuuuuuuk....', '...kuuukkuuuk...', '..kuuk....kuuk..', '..kuk......kuk..', '..kk........kk..', '................', '................'],
+  diamond: ['................', '................', '....kkkkkkkk....', '...kWVVWVVWVk...', '..kWVVWVVWVVWk..', '.kkkkkkkkkkkkkk.', '.kVVVVWVVWVVVVk.', '..kVVVWVVWVVVk..',
+    '...kVVWVVWVVk...', '....kVWVVWVk....', '.....kWVVWk.....', '......kVVk......', '.......kk.......', '................', '................', '................'],
+  7: ['................', '..kkkkkkkkkkkk..', '..krrrrrrrrrrk..', '..kRRRRRRRrrrk..', '..kkkkkkkkrrRk..', '.........krrRk..', '........krrRk...', '........krrRk...',
+    '.......krrRk....', '.......krrRk....', '......krrRk.....', '......krrRk.....', '.....krrRk......', '.....krrRk......', '.....kkkkk......', '................'],
 };
-const symHTML = s => s === '7' ? '<div class="sym seven">7</div>' : `<div class="sym"><svg viewBox="0 0 64 64" aria-hidden="true">${SYM_SVG[s]}</svg></div>`;
+const symImg = {};
+for (const [id, map] of Object.entries(SYM_MAP)) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 16;
+  const ctx = cv.getContext('2d');
+  map.forEach((row, y) => [...row].forEach((ch, x) => { if (SYM_PAL[ch]) { ctx.fillStyle = SYM_PAL[ch]; ctx.fillRect(x, y, 1, 1); } }));
+  symImg[id] = cv.toDataURL();
+}
+const symHTML = s => `<div class="sym"><img src="${symImg[s]}" alt=""></div>`;
 reels.forEach(r => r.strip.innerHTML = symHTML(r.cur));
 let spinEnd = 0;
 function spinReel(r, target, dur, onStop) {
