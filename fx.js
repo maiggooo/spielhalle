@@ -311,7 +311,7 @@
 
     // Ankunft auf der Startseite: Kamera steckt noch in der Walze und fährt zurück, der Automat kommt ins Bild
     function pullBack(g) {
-      const cell = [...document.querySelectorAll(".games .reel")][1]?.querySelector("a.cell");
+      const cell = [...document.querySelectorAll(".games .reel")][1]?.querySelector("a.cell svg");
       if (!cell) return emerge(g);
       document.documentElement.classList.add("fx-moving");
       scrollTo(0, 0);
@@ -340,7 +340,7 @@
           const g = a.matches("a.cell, .all a.card") && game(a.href);
           if (!g) return;
           e.preventDefault();
-          dive(a.querySelector(".chip") || a, a.href, game(a.href));
+          dive(a.querySelector(".chip, svg") || a, a.href, game(a.href)); // aufs Symbol zielen, nicht auf die Mitte der ganzen Walzenzelle
         } else if (a.matches(".back") && a.getAttribute("href") === "index.html") {
           const g = game(here);
           if (!g) return;
