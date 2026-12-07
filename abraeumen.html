@@ -36,7 +36,8 @@
   .cta-row { margin-top:22px; display:flex; justify-content:center; gap:12px; flex-wrap:wrap; }
 
   /* Setup */
-  .setting { max-width:760px; margin:0 auto 18px; text-align:left; }
+  html .setting { max-width:760px; margin:0 auto 18px; text-align:left; } /* html: schlägt die Regel aus site.css */
+  #screen-setup .resume-btn { max-width:760px; margin-left:auto !important; margin-right:auto !important; } /* site.js setzt den Rand inline */
   .setting h3 { font-size:12px; letter-spacing:.18em; text-transform:uppercase; color:var(--gold-hi); margin-bottom:10px; display:flex; justify-content:space-between; }
   .add-row { display:flex; gap:8px; }
   .add-row input { flex:1; min-width:0; font:inherit; font-size:16px; padding:12px 14px; border:2px solid var(--rule); border-radius:10px; background:var(--dark); color:var(--ink); }
