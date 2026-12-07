@@ -22,17 +22,34 @@ async function abrHost(A) {
   window.abrOnline?.schliessen();
   const mp = Multiplayer.create(ONLINE_SPIEL, { maxPlayers: 40 });
   const uhr = serverUhr();
-  let code = typeof A.S?.online === 'string' ? A.S.online : null;
+  // Raum vom laufenden Spiel oder aus der Lobby (beides übersteht ein Neuladen)
+  let code = typeof A.S?.online === 'string' ? A.S.online : !A.S && A.lobbyCode || null;
+  const zurueck = !!code;
   if (code) { // nach Neuladen: in den alten Raum zurück und wieder Host werden
     try { await mp.join(code, 'Gamemaster'); await mp.ref('hostId').set(mp.me); }
     catch { code = null; }
   }
   if (!code) code = await mp.host('Gamemaster', {});
-  if (A.S) {
-    A.S.online = code; A.sichern();
+  if (A.S) { A.S.online = code; A.sichern(); }
+
+  // Team-Fotos liegen nicht im Raum (den kann jeder Angemeldete auflisten), sondern unter fotos/<code>:
+  // lesen kann sie nur, wer den Code kennt. Solange die Datenbank-Regeln das noch nicht kennen, wie bisher im Raum.
+  const fotosRef = firebase.database().ref(`games/${ONLINE_SPIEL}/fotos/${code}`);
+  let fotosPrivat = true, fotosAltWeg = false;
+  async function fotosSchreiben(fotos) {
+    if (fotosPrivat) {
+      try {
+        await fotosRef.set(fotos);
+        if (!fotosAltWeg) { fotosAltWeg = true; mp.setState({ fotos: null }); }
+        return;
+      } catch { fotosPrivat = false; }
+    }
+    mp.setState({ fotos });
+  }
+  if (zurueck) {
     // Nach Neuladen sind die Team-Fotos hier weg, im Raum liegen sie noch: zurückholen, sonst verschwinden sie bei allen
-    const alt = (await mp.ref('state/fotos').get().catch(() => null))?.val() || [];
-    A.S.teams.forEach((t, i) => { if (alt[i] && !A.fotos[t.name]) A.fotos[t.name] = alt[i]; });
+    const alt = (await fotosRef.get().catch(() => null))?.val() || (await mp.ref('state/fotos').get().catch(() => null))?.val() || [];
+    (A.S ? A.S.teams : A.lobbyTeams).forEach((t, i) => { if (alt[i] && !A.fotos[t.name]) A.fotos[t.name] = alt[i]; });
   }
 
   let raum = null, zuletzt = '', fotosZuletzt = '', musik = null;
@@ -48,7 +65,7 @@ async function abrHost(A) {
   function zustand() {
     if (!A.S) return { screen: 'lobby', teams: A.lobbyTeams.map(t => ({ n: t.name, f: t.farbe, p: 0 })), kats: A.lobbyKats };
     const S = A.S, screen = document.querySelector('.screen.on')?.id.replace('screen-', '') || 'setup';
-    const st = { screen, teams: S.teams.map(t => ({ n: t.name, f: t.farbe, p: t.punkte })), waehlt: S.waehlt };
+    const st = { screen, teams: S.teams.map(t => ({ n: t.name, f: t.farbe, p: t.punkte, ...(t.joker && { j: t.joker }) })), waehlt: S.waehlt };
     if (screen === 'brett') st.brett = {
       kats: S.kats.map(id => { const k = A.katVon(id); return `${k.emoji} ${k.name}`; }),
       werte: A.werte(), zu: A.werte().map(w => S.kats.map(k => S.weg.includes(`${S.runde}-${k}-${w}`) ? 1 : 0).join('')), // je Zeile: 1 = schon gespielt
@@ -66,11 +83,21 @@ async function abrHost(A) {
         dran: $('zug').hidden ? '' : $('zug').querySelector('.ansage')?.textContent || '',
         farbe: $('zug').style.getPropertyValue('--c') || ''
       };
+      if (S.offen && A.aktuell) {
+        st.frage.dranI = A.dranIndex();
+        st.frage.klau = S.offen.klau || null;
+        st.frage.ev = S.offen.ev || null;
+        if (S.joker) { // welche Teams ihren Joker gerade setzen dürfen
+          const ok = art => S.teams.map((_, i) => i).filter(i => A.jokerOk(art, i));
+          st.frage.jb = ok('b');
+          st.frage.jk = ok('k');
+        }
+      }
       if (A.uhr && !$('uhr').hidden) st.uhr = { ende: A.uhr.ende + uhr.versatz, sek: A.uhr.sek };
       if (musik && au && musik.src === au.src) st.frage.musik = musik;
     }
     if (screen === 'pause') st.pause = `${$('pauseTitel').textContent}: ${$('pauseText').textContent}`;
-    if (screen === 'ende') st.ende = $('sieger').textContent;
+    if (screen === 'ende') { st.ende = $('sieger').textContent; st.awards = A.awards(); }
     if (buzz) st.buzz = { n: buzz.n, gesperrt: A.S.offen?.versucht || [] };
     if (buzzer) st.buzzer = buzzer;
     return st;
@@ -81,7 +108,7 @@ async function abrHost(A) {
     const offen = !!(A.S && A.aktuell && A.S.offen && A.dranIndex() === -1 && A.uebrig().length);
     const key = A.S && A.aktuell ? `${A.aktuell.k}-${A.aktuell.w}-${A.S.runde}` : '';
     if (key !== frageKey) { frageKey = key; buzzer = null; }
-    if (offen && !buzz) buzz = { n: Date.now() }; // eindeutige Runde, alte Buzzes zählen nicht
+    if (offen && !buzz) buzz = { n: Math.round(uhr.jetzt()) }; // eindeutige Runde, alte Buzzes zählen nicht; Serverzeit für die Reaktionszeit
     if (!offen) buzz = null;
   }
 
@@ -95,6 +122,8 @@ async function abrHost(A) {
       .sort((a, b) => a.data.buzz.t - b.data.buzz.t);
     if (!erster) return;
     buzzer = { name: erster.name, team: erster.data.team };
+    const ms = erster.data.buzz.t - buzz.n; // fürs Award „Schnellster Buzzer“
+    if (ms > 0 && ms < 60000 && !(S.stat?.buzz?.ms <= ms)) { (S.stat ||= {}).buzz = { name: erster.name, t: erster.data.team, ms }; A.sichern(); }
     buzz = null;
     A.ton('joker');
     document.querySelector(`#zug button[data-klau="${erster.data.team}"]`)?.click();
@@ -107,7 +136,7 @@ async function abrHost(A) {
     if (json !== zuletzt) { zuletzt = json; mp.setState({ spiel: st }); }
     // Fotos getrennt, damit sie nicht bei jeder Änderung mitgeschickt werden
     const fotos = teamsJetzt().map(t => A.fotos[t.name] || ''), fj = JSON.stringify(fotos);
-    if (fj !== fotosZuletzt) { fotosZuletzt = fj; mp.setState({ fotos }); }
+    if (fj !== fotosZuletzt) { fotosZuletzt = fj; fotosSchreiben(fotos); }
     raumZeigen();
   }
 
@@ -152,10 +181,24 @@ async function abrHost(A) {
   };
   $('raum').addEventListener('click', teilen);
 
+  // Joker vom Handy: { art: 'b' | 'k', n }, jede Anfrage einmal; was beim Start schon im Raum lag, ist alt
+  let jokerGesehen = null;
+  function jokerPruefen() {
+    const anfragen = mitspieler().filter(([, p]) => p.data?.joker?.n).map(([id, p]) => ({ key: `${id}-${p.data.joker.n}`, p }));
+    if (!jokerGesehen) return void (jokerGesehen = new Set(anfragen.map(x => x.key)));
+    for (const { key, p } of anfragen) {
+      if (jokerGesehen.has(key)) continue;
+      jokerGesehen.add(key);
+      const { art } = p.data.joker, t = p.data.team;
+      if ((art === 'b' || art === 'k') && Number.isInteger(t) && A.S && A.joker(art, t)) { A.S.offen.ev.wer = p.name; A.sichern(); }
+    }
+  }
+
   mp.onChange(r => {
     if (!r) return;
     raum = r;
     buzzPruefen();
+    jokerPruefen();
     raumZeigen();
   });
 
@@ -168,6 +211,7 @@ async function abrHost(A) {
       $('raum').removeEventListener('click', teilen);
       $('raum').hidden = true;
       $('raum').innerHTML = '';
+      fotosRef.remove().catch(() => {});
       mp.setState({ spiel: { screen: 'zu' } }).finally(() => mp.leave()); // Mitspieler sehen „Raum ist zu“
       window.abrOnline = null;
     }
@@ -184,13 +228,22 @@ async function abrSpieler(code, H) {
   const MERK = `abraeumen-raum-${code}`;
   let ich = null;
   try { ich = JSON.parse(sessionStorage.getItem(MERK)); } catch {}
-  let st = null, raum = null, fotos = [], meinBuzz = null, alteTeams = null, medienKey = '', musikKey = '', umGemeldet = 0;
+  let st = null, raum = null, fotos = [], fotosPrivat = null, meinBuzz = null, alteTeams = null, medienKey = '', musikKey = '', umGemeldet = 0;
 
-  // Ein Audio-Element für alles; der erste Tipper schaltet es frei (sonst blockt vor allem iOS den Ton)
+  // Ein Audio-Element für alles; der erste Tipper schaltet es frei (sonst blockt vor allem iOS den Ton).
+  // Der Hinweis liegt fest über allem und lässt Tipper durch, damit der erste BUZZ nicht verloren geht.
   const audio = new Audio();
   audio.preload = 'auto';
-  const freischalten = () => { audio.play().then(() => audio.pause()).catch(() => {}); ton('feld'); };
-  document.addEventListener('pointerdown', freischalten, { once: true });
+  const tonHinweis = () => {
+    if (!document.getElementById('tonAn')) document.body.insertAdjacentHTML('beforeend', '<div id="tonAn">🔊 Einmal tippen für Ton & Musik</div>');
+    document.addEventListener('pointerdown', freischalten, { once: true });
+  };
+  const freischalten = () => {
+    document.getElementById('tonAn')?.remove();
+    audio.play().then(() => { if (!st?.frage?.musik?.an) audio.pause(); }).catch(() => {});
+    ton('feld');
+  };
+  tonHinweis();
 
   function beitretenForm(fehler = '') {
     box.innerHTML = `<div class="kicker">Abräumen · Raum ${esc(code)}</div>
@@ -212,16 +265,32 @@ async function abrSpieler(code, H) {
     box.innerHTML = '<p class="sub">Verbinde …</p>';
     try { await mp.join(code, name); }
     catch (e) { return beitretenForm(e.message === 'Raum nicht gefunden' ? `Raum ${code} gibt es nicht (mehr). Code richtig?` : e.message); }
-    ich = { name, team: ich?.team ?? null };
+    ich = { name, team: ich?.team ?? null, teamName: ich?.teamName ?? null };
     sessionStorage.setItem(MERK, JSON.stringify(ich));
     if (Number.isInteger(ich.team)) mp.setMine({ team: ich.team });
     mp.onChange(r => {
       raum = r;
       st = r?.state?.spiel || null;
       if (st) st.teams ??= []; // Firebase speichert leere Listen nicht
-      fotos = r?.state?.fotos || [];
+      fotos = fotosPrivat || r?.state?.fotos || [];
       zeichnen();
     });
+    // Fotos liegen getrennt vom Raum, nur mit dem Code lesbar (siehe abrHost)
+    firebase.database().ref(`games/${ONLINE_SPIEL}/fotos/${code}`).on('value',
+      s => { fotosPrivat = s.val(); if (fotosPrivat) { fotos = fotosPrivat; zeichnen(); } }, () => {});
+  }
+  const merken = () => sessionStorage.setItem(MERK, JSON.stringify(ich));
+  function teamSetzen(i) {
+    ich.team = i;
+    ich.teamName = i == null ? null : st.teams[i]?.n ?? null;
+    merken();
+    mp.setMine({ team: i });
+  }
+  // Der GM kann in der Lobby Teams löschen, dann rutschen die Nummern: über den Namen wiederfinden
+  function teamAbgleichen() {
+    if (!ich.teamName || !st.teams.length) return;
+    const i = st.teams.findIndex(t => t.n === ich.teamName);
+    if (i !== ich.team) teamSetzen(i >= 0 ? i : null);
   }
 
   const teamWahl = () => `<div class="ansage" style="margin-top:10px">Zu welchem Team gehörst du?</div>
@@ -252,14 +321,16 @@ async function abrSpieler(code, H) {
 
   // Wer ist gerade dran: auf dem Brett das wählende Team, bei der Frage das mit der Farbe der Ansage
   const aktivesTeam = () => st.screen === 'brett' ? st.waehlt
-    : st.screen === 'frage' && st.frage?.farbe ? st.teams.findIndex(t => t.f === st.frage.farbe) : -1;
+    : st.screen !== 'frage' ? -1
+    : st.frage?.dranI ?? (st.frage?.farbe ? st.teams.findIndex(t => t.f === st.frage.farbe) : -1);
 
   // Animationen nur beim Wechsel der Ansicht, nicht bei jedem Neuzeichnen (das passiert bei jeder Änderung im Raum)
-  let letzteAnsicht = '', altZu = null, altLoesung = null, altBuzzN = null, altBuzzer = '', jubelEnde = '';
+  let letzteAnsicht = '', altZu = null, altLoesung = null, altBuzzN = null, altBuzzer = '', jubelEnde = '', altEv;
 
   function zeichnen() {
     if (!raum || st?.screen === 'zu') return void (audio.pause(), box.innerHTML = '<p class="sub">Der Raum ist zu. Der Gamemaster hat das Spiel beendet.</p>');
     if (!st) return void (box.innerHTML = '<p class="sub">Warte auf den Gamemaster …</p>');
+    teamAbgleichen();
     const team = Number.isInteger(ich.team) && st.teams[ich.team] ? ich.team : null;
     const ansicht = [st.screen, st.brett?.titel, st.frage?.kat, st.frage?.q].join('|');
     const neu = ansicht !== letzteAnsicht;
@@ -269,7 +340,7 @@ async function abrSpieler(code, H) {
     const kopf = `<div class="ich"><span>Raum <b>${esc(code)}</b> · ${esc(ich.name)}${team != null ? ` · <b style="color:${st.teams[team].f}">${esc(st.teams[team].n)}</b>` : ''}</span>
       ${team != null && st.screen !== 'ende' ? '<button class="btn ghost" type="button" data-wechseln style="padding:4px 10px;font-size:11px">Team wechseln</button>' : ''}</div>`;
     const teams = `<div class="teams">${st.teams.map((t, i) =>
-      `<div class="team${i === aktiv ? ' aktiv' : ''}${i === team ? ' mein' : ''}" style="--c:${t.f}">${fotoHtml(i)}<div class="n">${esc(t.n)}</div><div class="p">${punkte(diff ? diff.alt[i] ?? t.p : t.p)}</div></div>`).join('')}</div>`;
+      `<div class="team${i === aktiv ? ' aktiv' : ''}${i === team ? ' mein' : ''}" style="--c:${t.f}">${fotoHtml(i)}<div class="n">${esc(t.n)}</div><div class="p">${punkte(diff ? diff.alt[i] ?? t.p : t.p)}</div>${t.j ? `<div class="jz">🔤${t.j.b || 0} 🦝${t.j.k || 0}</div>` : ''}</div>`).join('')}</div>`;
     let inhalt = '';
     if (st.screen === 'lobby') inhalt = lobby(team);
     else if (team == null) inhalt = teamWahl();
@@ -322,6 +393,15 @@ async function abrSpieler(code, H) {
       banner(`<small>am schnellsten</small>⚡ ${esc(st.buzzer.name)}`, '', t?.f);
     }
     altBuzzer = wer;
+    // Joker: einmal groß ansagen, wer was gesetzt hat
+    const ev = f?.ev, id = ev?.id ?? null;
+    if (id && altEv !== undefined && id !== altEv) {
+      const t = st.teams[ev.t], wer = esc(ev.wer || t?.n || 'Gamemaster');
+      banner(ev.art === 'k' ? `<small>Punkte-Klau!</small>🦝 ${wer}` : `<small>Buchstaben-Joker</small>🔤 ${wer}`, '', t?.f);
+      navigator.vibrate?.([40, 40, 40]);
+      ton('joker');
+    }
+    altEv = id;
   }
 
   // Große Ansage quer über den Bildschirm, liegt außerhalb von box und übersteht das Neuzeichnen
@@ -367,6 +447,7 @@ async function abrSpieler(code, H) {
         <div class="sub">${esc(f.sub)}</div>
         <div class="medien" id="sMedien"></div>
         <div class="joker">${esc(f.joker)}</div>
+        ${f.klau && !f.loesung ? `<div class="klauinfo">🦝 <b style="color:${esc(st.teams[f.klau.von]?.f || '')}">${esc(st.teams[f.klau.von]?.n || '')}</b> klaut die Punkte, wenn <b style="color:${esc(st.teams[f.klau.gegen]?.f || '')}">${esc(st.teams[f.klau.gegen]?.n || '')}</b> richtig liegt</div>` : ''}
         <div class="uhr" id="sUhr" hidden><div class="balken"><i></i></div><b></b></div>
         ${f.loesung ? `<div class="loesung zeigt">${f.loesung}</div>` : ''}
       </div>
@@ -374,13 +455,22 @@ async function abrSpieler(code, H) {
         ${st.buzzer && !f.loesung ? `<div class="warum">⚡ ${esc(st.buzzer.name)} war am schnellsten</div>` : ''}</div>` : ''}
       ${st.buzz ? (darf
         ? `<button class="buzzer" type="button" data-buzz ${gebuzzert ? 'disabled' : ''}>${gebuzzert ? 'Gebuzzert!' : 'BUZZ!'}</button>`
-        : '<p class="sub">Dein Team lag schon falsch, jetzt sind die anderen dran.</p>') : ''}`;
+        : '<p class="sub">Dein Team lag schon falsch, jetzt sind die anderen dran.</p>') : ''}
+      ${jokerLeiste(f, team)}`;
+  }
+
+  // Eigene Joker: Buchstaben nur fürs Team am Zug, Punkte-Klau nur gegen ein anderes Team, solange es noch nicht gewertet ist
+  function jokerLeiste(f, team) {
+    const j = st.teams[team]?.j;
+    if (!j || f.loesung || !(j.b || j.k)) return '';
+    const knopf = (art, n, text) => n ? `<button class="btn" type="button" data-joker="${art}" ${(art === 'b' ? f.jb : f.jk)?.includes(team) ? '' : 'disabled'}>${text} · ${n}</button>` : '';
+    return `<div class="jokerleiste">${knopf('b', j.b, '🔤 Buchstaben')}${knopf('k', j.k, '🦝 Punkte klauen')}</div>`;
   }
 
   // Rangliste und Siegerehrung baut abraeumen.html, der GM-Bildschirm zeigt dieselben
   const rangfolge = () => H.rangfolge(st.teams);
   const rangliste = team => H.ranglisteHtml(st.teams, fotos, team);
-  const ende = team => H.siegerHtml(st.teams, fotos, team);
+  const ende = team => H.siegerHtml(st.teams, fotos, team, st.awards || []);
   function siegerShow(team) {
     const mein = rangfolge().find(t => t.i === team);
     const key = st.ende + '|' + team;
@@ -465,14 +555,22 @@ async function abrSpieler(code, H) {
     if (audio.src !== m.src) audio.src = m.src;
     const pos = m.pos + (m.an ? (Date.now() + versatz - m.um) / 1000 : 0);
     try { audio.currentTime = Math.max(0, pos); } catch {}
-    if (m.an) audio.play().catch(() => { box.insertAdjacentHTML('afterbegin', '<p class="sub">🔊 Tipp einmal irgendwo hin, damit du die Musik hörst.</p>'); });
+    if (m.an) audio.play().catch(tonHinweis);
     else audio.pause();
   }
 
   box.addEventListener('click', e => {
     const t = e.target.closest('[data-team]');
-    if (t) { ich.team = +t.dataset.team; sessionStorage.setItem(MERK, JSON.stringify(ich)); mp.setMine({ team: ich.team }); return zeichnen(); }
-    if (e.target.closest('[data-wechseln]')) { ich.team = null; sessionStorage.setItem(MERK, JSON.stringify(ich)); mp.setMine({ team: null }); return zeichnen(); }
+    if (t) { teamSetzen(+t.dataset.team); return zeichnen(); }
+    if (e.target.closest('[data-wechseln]')) { teamSetzen(null); return zeichnen(); }
+    const jk = e.target.closest('[data-joker]');
+    if (jk && !jk.disabled) {
+      const art = jk.dataset.joker;
+      if (!confirm(art === 'k' ? 'Punkte-Klau einsetzen? Liegt das Team am Zug richtig, bekommt ihr die Punkte.' : 'Buchstaben-Joker einsetzen? Ihr seht 10 % der Lösung.')) return;
+      mp.setMine({ joker: { art, n: Date.now() } });
+      jk.disabled = true;
+      return;
+    }
     const b = e.target.closest('[data-buzz]');
     if (b && st?.buzz && meinBuzz !== st.buzz.n) {
       meinBuzz = st.buzz.n;
