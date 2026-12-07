@@ -22,14 +22,13 @@ async function abrHost(A) {
   window.abrOnline?.schliessen();
   const mp = Multiplayer.create(ONLINE_SPIEL, { maxPlayers: 40 });
   const uhr = serverUhr();
-  let code = typeof A.S.online === 'string' ? A.S.online : null;
+  let code = typeof A.S?.online === 'string' ? A.S.online : null;
   if (code) { // nach Neuladen: in den alten Raum zurück und wieder Host werden
     try { await mp.join(code, 'Gamemaster'); await mp.ref('hostId').set(mp.me); }
     catch { code = null; }
   }
   if (!code) code = await mp.host('Gamemaster', {});
-  A.S.online = code;
-  A.sichern();
+  if (A.S) { A.S.online = code; A.sichern(); }
 
   let raum = null, zuletzt = '', musik = null;
   let buzz = null;      // { n, seit } solange der Buzzer offen ist
@@ -38,7 +37,11 @@ async function abrHost(A) {
 
   const mitspieler = () => Object.entries(raum?.players || {}).filter(([id]) => id !== raum.hostId);
 
+  // Vor dem Start (Setup = Lobby): nur die Teams, damit sich alle schon eins aussuchen können
+  const teamsJetzt = () => A.S ? A.S.teams : A.lobbyTeams;
+
   function zustand() {
+    if (!A.S) return { screen: 'lobby', teams: A.lobbyTeams.map(t => ({ n: t.name, f: t.farbe, p: 0 })) };
     const S = A.S, screen = document.querySelector('.screen.on')?.id.replace('screen-', '') || 'setup';
     const st = { screen, teams: S.teams.map(t => ({ n: t.name, f: t.farbe, p: t.punkte })), waehlt: S.waehlt };
     if (screen === 'brett') st.brett = {
@@ -70,8 +73,8 @@ async function abrHost(A) {
 
   // Buzzer ist offen, solange eine Frage läuft, niemand dran ist und noch Teams übrig sind (nach „Falsch“)
   function buzzLage() {
-    const offen = !!(A.aktuell && A.S.offen && A.dranIndex() === -1 && A.uebrig().length);
-    const key = A.aktuell ? `${A.aktuell.k}-${A.aktuell.w}-${A.S.runde}` : '';
+    const offen = !!(A.S && A.aktuell && A.S.offen && A.dranIndex() === -1 && A.uebrig().length);
+    const key = A.S && A.aktuell ? `${A.aktuell.k}-${A.aktuell.w}-${A.S.runde}` : '';
     if (key !== frageKey) { frageKey = key; buzzer = null; }
     if (offen && !buzz) buzz = { n: Date.now() }; // eindeutige Runde, alte Buzzes zählen nicht
     if (!offen) buzz = null;
@@ -79,7 +82,7 @@ async function abrHost(A) {
 
   // Schnellster Buzz (Serverzeit) eines Teams, das noch nicht falsch lag, räumt ab
   function buzzPruefen() {
-    if (!buzz) return;
+    if (!buzz || !A.S) return;
     const S = A.S;
     const [erster] = mitspieler()
       .map(([, p]) => p)
@@ -110,18 +113,27 @@ async function abrHost(A) {
   const MUSIK_EVENTS = ['play', 'pause', 'seeked', 'ended'];
   MUSIK_EVENTS.forEach(t => document.addEventListener(t, musikMelden, true));
 
+  // Lobby: großer Code und wer schon da ist. Im Spiel nur eine Zeile, aufklappbar.
+  // Nur schreiben, wenn sich etwas ändert: #raum liegt in <main>, jede Änderung weckt den MutationObserver,
+  // der wieder senden() ruft. Vorher lief das als Dauerschleife alle 80 ms und machte das Handy träge.
+  let raumHtml = '', zu = false;
   function raumZeigen() {
-    const leute = mitspieler(), S = A.S;
-    const proTeam = S.teams.map((t, i) => ({ t, wer: leute.filter(([, p]) => p.data?.team === i).map(([, p]) => p.name) }));
-    const ohne = leute.filter(([, p]) => !Number.isInteger(p.data?.team)).map(([, p]) => p.name);
-    $('raum').hidden = false;
+    if (zu) return; // späte Firebase-Meldungen nach dem Schließen
+    const leute = mitspieler(), teams = teamsJetzt();
+    const proTeam = teams.map((t, i) => ({ t, wer: leute.filter(([, p]) => p.data?.team === i).map(([, p]) => p.name) }));
+    const ohne = leute.filter(([, p]) => !Number.isInteger(p.data?.team) || !teams[p.data.team]).map(([, p]) => p.name);
+    const liste = `<ul>${proTeam.map(({ t, wer }) => `<li><b style="color:${t.farbe}">${esc(t.name)}</b>: ${wer.length ? wer.map(esc).join(', ') : '—'}</li>`).join('')}
+      ${ohne.length ? `<li>Noch ohne Team: ${ohne.map(esc).join(', ')}</li>` : ''}</ul>`;
     const offen = $('raum').querySelector('details')?.open;
-    $('raum').innerHTML = `<details ${offen ? 'open' : ''}><summary>📡 Online-Raum <span class="code">${esc(code)}</span> · ${leute.length} ${leute.length === 1 ? 'Mitspieler' : 'Mitspieler'}
-      <button class="btn ghost" type="button" data-teilen>Link teilen</button></summary>
-      <div style="margin-top:6px">Mitspieler öffnen <b>${esc(raumLink(code))}</b></div>
-      <ul>${proTeam.map(({ t, wer }) => `<li><b style="color:${t.farbe}">${esc(t.name)}</b>: ${wer.length ? wer.map(esc).join(', ') : '—'}</li>`).join('')}
-      ${ohne.length ? `<li>Noch ohne Team: ${ohne.map(esc).join(', ')}</li>` : ''}</ul></details>
-      ${buzz ? '<div class="buzz">⚡ Buzzer ist offen …</div>' : buzzer ? `<div class="buzz">⚡ ${esc(buzzer.name)} (${esc(S.teams[buzzer.team]?.name)}) war am schnellsten</div>` : ''}`;
+    const html = !A.S
+      ? `<div class="lobby"><div class="kicker">Raumcode</div><span class="code">${esc(code)}</span>
+          <div>Die anderen öffnen Abräumen, tippen auf <b>Raum beitreten</b> und geben den Code ein.
+          <button class="btn ghost" type="button" data-teilen>Link schicken</button></div></div>
+        <b>${leute.length} ${leute.length === 1 ? 'Mitspieler ist' : 'Mitspieler sind'} da</b>${teams.length ? liste : '<div>Leg unten Teams an, dann können sich alle eins aussuchen.</div>'}`
+      : `<details ${offen ? 'open' : ''}><summary>📡 <span class="code">${esc(code)}</span> · ${leute.length} Mitspieler</summary>${liste}</details>
+        ${buzz ? '<div class="buzz">⚡ Buzzer ist offen …</div>' : buzzer ? `<div class="buzz">⚡ ${esc(buzzer.name)} (${esc(A.S.teams[buzzer.team]?.name)}) war am schnellsten</div>` : ''}`;
+    $('raum').hidden = false;
+    if (html !== raumHtml) { raumHtml = html; $('raum').innerHTML = html; }
   }
   const teilen = e => {
     if (!e.target.closest('[data-teilen]')) return;
@@ -140,17 +152,19 @@ async function abrHost(A) {
   });
 
   window.abrOnline = {
+    code,
     senden,
     schliessen() {
+      zu = true;
       MUSIK_EVENTS.forEach(t => document.removeEventListener(t, musikMelden, true));
       $('raum').removeEventListener('click', teilen);
       $('raum').hidden = true;
+      $('raum').innerHTML = '';
       mp.setState({ spiel: { screen: 'zu' } }).finally(() => mp.leave()); // Mitspieler sehen „Raum ist zu“
       window.abrOnline = null;
     }
   };
   senden();
-  window.fx?.toss(code, 'Raumcode für die Mitspieler');
 }
 
 /* ————— Mitspieler ————— */
@@ -176,6 +190,7 @@ async function abrSpieler(code, H) {
         <input id="nameIn" placeholder="Dein Name" maxlength="20" autocomplete="off" aria-label="Dein Name" value="${esc(ich?.name || '')}" required>
         <button class="btn primary" type="submit">Beitreten</button>
       </form>${fehler ? `<p class="sub">${esc(fehler)}</p>` : ''}
+      <p><a class="back" href="${location.pathname}">← Anderen Code eingeben</a></p>
       <p class="note">Der Gamemaster liest vor und wertet. Du siehst Brett und Fragen und buzzerst, wenn ein anderes Team danebenliegt.</p>`;
     $('beitrittForm').addEventListener('submit', e => {
       e.preventDefault();
@@ -194,6 +209,7 @@ async function abrSpieler(code, H) {
     mp.onChange(r => {
       raum = r;
       st = r?.state?.spiel || null;
+      if (st) st.teams ??= []; // Firebase speichert leere Listen nicht
       zeichnen();
     });
   }
@@ -201,6 +217,17 @@ async function abrSpieler(code, H) {
   const teamWahl = () => `<div class="ansage" style="margin-top:10px">Zu welchem Team gehörst du?</div>
     <div class="teamwahl">${(st?.teams || []).map((t, i) =>
       `<button class="btn" type="button" data-team="${i}" style="border-color:${t.f};color:${t.f}">${esc(t.n)}</button>`).join('')}</div>`;
+
+  // Vor dem Start: Team aussuchen, sehen wer schon wo ist
+  function lobby(team) {
+    const leute = Object.entries(raum.players || {}).filter(([id]) => id !== raum.hostId).map(([, p]) => p);
+    return `<div class="gross" style="font-size:clamp(28px, 7vw, 50px)">Lobby</div>
+      <p class="sub">${st.teams.length ? (team == null ? 'Such dir ein Team aus.' : 'Du bist drin.') + ' Der Gamemaster startet, sobald alle da sind.' : 'Der Gamemaster legt gerade die Teams an …'}</p>
+      <div class="teamwahl">${st.teams.map((t, i) => {
+        const wer = leute.filter(p => p.data?.team === i).map(p => esc(p.name)).join(', ');
+        return `<button class="btn${i === team ? ' primary' : ''}" type="button" data-team="${i}" style="flex-direction:column;border-color:${t.f};${i === team ? '' : `color:${t.f}`}">${esc(t.n)}<small style="display:block;font-weight:500;text-transform:none;letter-spacing:0;opacity:.8">${wer || '—'}</small></button>`;
+      }).join('')}</div>`;
+  }
 
   function zeichnen() {
     if (!raum || st?.screen === 'zu') return void (audio.pause(), box.innerHTML = '<p class="sub">Der Raum ist zu. Der Gamemaster hat das Spiel beendet.</p>');
@@ -212,7 +239,8 @@ async function abrSpieler(code, H) {
     const teams = `<div class="teams">${st.teams.map((t, i) =>
       `<div class="team${i === team ? ' dran' : ''}" style="--c:${t.f}"><div class="n">${esc(t.n)}</div><div class="p">${punkte(t.p)}</div></div>`).join('')}</div>`;
     let inhalt = '';
-    if (team == null) inhalt = teamWahl();
+    if (st.screen === 'lobby') inhalt = lobby(team);
+    else if (team == null) inhalt = teamWahl();
     else if (st.screen === 'brett' && st.brett) inhalt = brett(st.brett);
     else if (st.screen === 'frage' && st.frage) inhalt = frage(st.frage, team);
     else if (st.screen === 'pause') inhalt = `<div class="gross" style="font-size:clamp(28px, 7vw, 50px)">Pause</div><p class="sub">${esc(st.pause || '')}</p>`;
@@ -221,7 +249,7 @@ async function abrSpieler(code, H) {
 
     // Medien (Bilder, Audio) nur neu bauen, wenn sie sich ändern, sonst flackert es und Musik bricht ab
     const alteMedien = box.querySelector('#sMedien');
-    box.innerHTML = kopf + teams + inhalt;
+    box.innerHTML = kopf + (st.screen === 'lobby' ? '' : teams) + inhalt;
     const neueMedien = box.querySelector('#sMedien');
     if (neueMedien) {
       const f = st.frage, key = JSON.stringify([f.bilder, f.zoom && f.zoom.replace(/--o:[^;]*;?/, '')]);
