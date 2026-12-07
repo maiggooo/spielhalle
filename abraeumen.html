@@ -257,21 +257,43 @@
     .team { min-width:0; padding:6px 10px; }
     .team .p { font-size:22px; }
   }
-  /* Online-Host am Handy: alles Wichtige ohne Scrollen, Richtig/Falsch klebt unten am Rand */
+  /* Handy (ein Gerät und Online-Host): alles Wichtige ohne Scrollen.
+     Im Spiel kein Seitenkopf, kleine Punktekästen, Bild kleiner, GM-Knöpfe als Raster,
+     Richtig/Falsch klebt unten am Rand. Gilt nicht für Mitspieler (#spieler) und das GM-Fenster. */
   @media (max-width:700px) {
-    body.online header.mast, body.online .subhead { display:none; }
-    body.online #screen-frage .frage-box { padding:14px; }
-    body.online #screen-frage .frage { font-size:22px; }
-    body.online .medien img { max-height:30vh; margin-top:10px; }
-    body.online .zoombox { margin-top:10px; }
-    body.online #screen-frage .zug { position:sticky; bottom:8px; z-index:5; margin-top:10px; padding:10px; box-shadow:0 -8px 28px rgba(0,0,0,.65); }
-    body.online .zug .ansage { margin-bottom:8px; font-size:17px; }
-    body.online .zug .knoepfe { gap:8px; }
-    body.online .zug .knoepfe .btn { flex:1 1 40%; padding:12px 8px; font-size:13px; }
-    body.online #screen-frage .cta-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
-    body.online #screen-frage .cta-row .btn { padding:10px 8px; font-size:11px; }
-    body.online .tonBtn { top:8px; bottom:auto; width:40px; height:40px; font-size:17px; } /* unten liegt Richtig/Falsch */
-    body.online .raum { margin-right:50px; }
+    body:has(#screen-brett.on, #screen-frage.on, #screen-pause.on, #screen-ende.on) :is(header.mast, .subhead) { display:none; }
+    body:not(.spieler) .tonBtn { top:6px; right:6px; bottom:auto; width:38px; height:38px; font-size:16px; } /* unten liegt Richtig/Falsch */
+    main .screen { padding:8px 0 20px; }
+    main .teams { gap:5px; padding:5px 46px 5px 5px; margin-bottom:6px; border-radius:12px; } /* rechts Platz für den Ton-Knopf */
+    main .team { flex:1 1 0; min-width:52px; max-width:110px; padding:3px 4px; border-radius:9px; }
+    main .team .n { font-size:10px; letter-spacing:.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    main .team .p { font-size:17px; line-height:1.15; }
+    main .team .tag { display:none !important; } /* wer dran ist, zeigt der Rahmen und die Ansage */
+    main .teams .foto { width:26px; height:26px; margin-bottom:2px; }
+    main .teams.fokus .team.dran { transform:none; }
+    .brett .kopf { min-height:52px; padding:4px 2px; font-size:9px; }
+    .brett .kopf span { font-size:16px; }
+    #wer { font-size:17px; margin-top:10px; }
+    #screen-brett .cta-row, #screen-pause .cta-row { margin-top:12px; }
+    #screen-frage.on { display:flex; flex-direction:column; }
+    #screen-frage .frage-box { padding:12px 14px; border-radius:14px; }
+    #screen-frage .frage { font-size:21px; }
+    #screen-frage .sub { font-size:14px; margin-top:6px; }
+    main .medien img { max-height:28vh; margin-top:10px; } /* Mitspieler behalten das große Bild */
+    main .zoombox { margin-top:10px; }
+    .joker { margin-top:8px; font-size:20px; }
+    .uhr { margin-top:8px; gap:4px; }
+    .loesung { margin-top:10px; padding:10px 12px; font-size:20px; }
+    .gmzettel { margin-top:8px; font-size:18px; }
+    #screen-frage .cta-row { order:1; display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px; }
+    #screen-frage .cta-row .btn { padding:9px 6px; font-size:11px; }
+    #screen-frage .cta-row :is(#zurueckBtn, #gmBtn) { order:-1; grid-column:1 / -1; } /* das Wichtigste zuerst */
+    #screen-frage .zug { order:2; position:sticky; bottom:8px; z-index:5; margin-top:8px; padding:10px; box-shadow:0 -8px 28px rgba(0,0,0,.65); }
+    .zug .ansage { margin-bottom:8px; font-size:17px; }
+    .zug .knoepfe { gap:8px; }
+    .zug .knoepfe .btn { flex:1 1 40%; padding:12px 8px; font-size:13px; }
+    .zug .warum { margin-top:6px; font-size:12px; }
+    body.online .raum { margin-right:44px; }
   }
 </style>
 </head>
