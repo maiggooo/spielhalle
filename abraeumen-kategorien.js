@@ -1002,7 +1002,7 @@ const KATEGORIEN = [
     Math.random() < .5 && !stadt.includes(land.split(' ')[0])
       ? { q: `${stadt} ist die Hauptstadt von welchem Land?`, a: land, info }
       : { q: `Wie heißt die Hauptstadt von ${land}?`, a: stadt, info }),
-  listenKategorie('songs', 'Hör mal!', '🎧', SONGS, async suche => {
+  { ...listenKategorie('songs', 'Hör mal!', '🎧', SONGS, async suche => {
     const p = new URLSearchParams({ term: suche, entity: 'song', country: 'DE', limit: '10' });
     const klein = t => t.toLowerCase().replace(/[^a-z0-9äöüß]/g, '');
     const titel = r => r.trackName.replace(/\s*[([].*?[)\]]/g, '');
@@ -1016,7 +1016,7 @@ const KATEGORIEN = [
       a: `${s.trackName.replace(/\s*[([].*?[)\]]/g, '')} – ${s.artistName}`, info: s.trackName, audio: s.previewUrl,
       loesungsbild: s.artworkUrl100?.replace('100x100', '600x600')
     };
-  }),
+  }), timer: 0 }, // kein Timer: der GM spielt den Ausschnitt so lange ab, wie er will
   listenKategorie('leute', 'Wer ist das?', '🕵️', LEUTE, async titel => {
     const d = await holeJSON(`https://de.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(titel)}`);
     const bild = d.originalimage?.source || d.thumbnail?.source;

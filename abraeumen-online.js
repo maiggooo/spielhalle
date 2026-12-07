@@ -28,9 +28,14 @@ async function abrHost(A) {
     catch { code = null; }
   }
   if (!code) code = await mp.host('Gamemaster', {});
-  if (A.S) { A.S.online = code; A.sichern(); }
+  if (A.S) {
+    A.S.online = code; A.sichern();
+    // Nach Neuladen sind die Team-Fotos hier weg, im Raum liegen sie noch: zurückholen, sonst verschwinden sie bei allen
+    const alt = (await mp.ref('state/fotos').get().catch(() => null))?.val() || [];
+    A.S.teams.forEach((t, i) => { if (alt[i] && !A.fotos[t.name]) A.fotos[t.name] = alt[i]; });
+  }
 
-  let raum = null, zuletzt = '', musik = null;
+  let raum = null, zuletzt = '', fotosZuletzt = '', musik = null;
   let buzz = null;      // { n, seit } solange der Buzzer offen ist
   let buzzer = null;    // wer zuletzt am schnellsten war: { name, team }
   let frageKey = '';
@@ -100,6 +105,9 @@ async function abrHost(A) {
     buzzLage();
     const st = zustand(), json = JSON.stringify(st);
     if (json !== zuletzt) { zuletzt = json; mp.setState({ spiel: st }); }
+    // Fotos getrennt, damit sie nicht bei jeder Änderung mitgeschickt werden
+    const fotos = teamsJetzt().map(t => A.fotos[t.name] || ''), fj = JSON.stringify(fotos);
+    if (fj !== fotosZuletzt) { fotosZuletzt = fj; mp.setState({ fotos }); }
     raumZeigen();
   }
 
@@ -175,7 +183,7 @@ async function abrSpieler(code, H) {
   const MERK = `abraeumen-raum-${code}`;
   let ich = null;
   try { ich = JSON.parse(sessionStorage.getItem(MERK)); } catch {}
-  let st = null, raum = null, meinBuzz = null, alteTeams = null, medienKey = '', musikKey = '', umGemeldet = 0;
+  let st = null, raum = null, fotos = [], meinBuzz = null, alteTeams = null, medienKey = '', musikKey = '', umGemeldet = 0;
 
   // Ein Audio-Element für alles; der erste Tipper schaltet es frei (sonst blockt vor allem iOS den Ton)
   const audio = new Audio();
@@ -210,46 +218,60 @@ async function abrSpieler(code, H) {
       raum = r;
       st = r?.state?.spiel || null;
       if (st) st.teams ??= []; // Firebase speichert leere Listen nicht
+      fotos = r?.state?.fotos || [];
       zeichnen();
     });
   }
 
   const teamWahl = () => `<div class="ansage" style="margin-top:10px">Zu welchem Team gehörst du?</div>
-    <div class="teamwahl">${(st?.teams || []).map((t, i) =>
-      `<button class="btn" type="button" data-team="${i}" style="border-color:${t.f};color:${t.f}">${esc(t.n)}</button>`).join('')}</div>`;
+    <div class="teamwahl">${st.teams.map((t, i) =>
+      `<button class="btn" type="button" data-team="${i}" style="--i:${i};border-color:${t.f};color:${t.f}">${fotoHtml(i)}${esc(t.n)}</button>`).join('')}</div>`;
+
+  const fotoHtml = (i, cls = 'tfoto') => fotos[i] ? `<img class="${cls}" src="${esc(fotos[i])}" alt="">` : '';
 
   // Vor dem Start: Team aussuchen, sehen wer schon wo ist
   function lobby(team) {
     const leute = Object.entries(raum.players || {}).filter(([id]) => id !== raum.hostId).map(([, p]) => p);
-    return `<div class="gross" style="font-size:clamp(28px, 7vw, 50px)">Lobby</div>
-      <p class="sub">${st.teams.length ? (team == null ? 'Such dir ein Team aus.' : 'Du bist drin.') + ' Der Gamemaster startet, sobald alle da sind.' : 'Der Gamemaster legt gerade die Teams an …'}</p>
-      <div class="teamwahl">${st.teams.map((t, i) => {
-        const wer = leute.filter(p => p.data?.team === i).map(p => esc(p.name)).join(', ');
-        return `<button class="btn${i === team ? ' primary' : ''}" type="button" data-team="${i}" style="flex-direction:column;border-color:${t.f};${i === team ? '' : `color:${t.f}`}">${esc(t.n)}<small style="display:block;font-weight:500;text-transform:none;letter-spacing:0;opacity:.8">${wer || '—'}</small></button>`;
+    return `<div class="gross lobbytitel">Lobby</div>
+      <p class="sub">${st.teams.length ? (team == null ? 'Such dir ein Team aus.' : 'Du bist drin.') + ' Der Gamemaster startet, sobald alle da sind' : 'Der Gamemaster legt gerade die Teams an'}<span class="punkte3"><i>.</i><i>.</i><i>.</i></span></p>
+      <div class="teamwahl lobbyteams">${st.teams.map((t, i) => {
+        const wer = leute.filter(p => p.data?.team === i).map(p => `<span class="namechip">${esc(p.name)}</span>`).join('');
+        return `<button class="btn${i === team ? ' primary' : ''}" type="button" data-team="${i}" style="--i:${i};--c:${t.f};border-color:${t.f};${i === team ? '' : `color:${t.f}`}">${fotoHtml(i)}${esc(t.n)}<span class="namen">${wer || '<span class="leer">noch keiner</span>'}</span></button>`;
       }).join('')}</div>`;
   }
+
+  // Wer ist gerade dran: auf dem Brett das wählende Team, bei der Frage das mit der Farbe der Ansage
+  const aktivesTeam = () => st.screen === 'brett' ? st.waehlt
+    : st.screen === 'frage' && st.frage?.farbe ? st.teams.findIndex(t => t.f === st.frage.farbe) : -1;
+
+  // Animationen nur beim Wechsel der Ansicht, nicht bei jedem Neuzeichnen (das passiert bei jeder Änderung im Raum)
+  let letzteAnsicht = '', altZu = null, altLoesung = null, altBuzzN = null, altBuzzer = '', jubelEnde = '';
 
   function zeichnen() {
     if (!raum || st?.screen === 'zu') return void (audio.pause(), box.innerHTML = '<p class="sub">Der Raum ist zu. Der Gamemaster hat das Spiel beendet.</p>');
     if (!st) return void (box.innerHTML = '<p class="sub">Warte auf den Gamemaster …</p>');
     const team = Number.isInteger(ich.team) && st.teams[ich.team] ? ich.team : null;
-    effekte();
+    const ansicht = [st.screen, st.brett?.titel, st.frage?.kat, st.frage?.q].join('|');
+    const neu = ansicht !== letzteAnsicht;
+    letzteAnsicht = ansicht;
+    const diff = punkteDiff();
+    const aktiv = aktivesTeam();
     const kopf = `<div class="ich"><span>Raum <b>${esc(code)}</b> · ${esc(ich.name)}${team != null ? ` · <b style="color:${st.teams[team].f}">${esc(st.teams[team].n)}</b>` : ''}</span>
-      ${team != null ? '<button class="btn ghost" type="button" data-wechseln style="padding:4px 10px;font-size:11px">Team wechseln</button>' : ''}</div>`;
+      ${team != null && st.screen !== 'ende' ? '<button class="btn ghost" type="button" data-wechseln style="padding:4px 10px;font-size:11px">Team wechseln</button>' : ''}</div>`;
     const teams = `<div class="teams">${st.teams.map((t, i) =>
-      `<div class="team${i === team ? ' dran' : ''}" style="--c:${t.f}"><div class="n">${esc(t.n)}</div><div class="p">${punkte(t.p)}</div></div>`).join('')}</div>`;
+      `<div class="team${i === aktiv ? ' aktiv' : ''}${i === team ? ' mein' : ''}" style="--c:${t.f}">${fotoHtml(i)}<div class="n">${esc(t.n)}</div><div class="p">${punkte(diff ? diff.alt[i] ?? t.p : t.p)}</div></div>`).join('')}</div>`;
     let inhalt = '';
     if (st.screen === 'lobby') inhalt = lobby(team);
     else if (team == null) inhalt = teamWahl();
-    else if (st.screen === 'brett' && st.brett) inhalt = brett(st.brett);
+    else if (st.screen === 'brett' && st.brett) inhalt = brett(st.brett, neu);
     else if (st.screen === 'frage' && st.frage) inhalt = frage(st.frage, team);
-    else if (st.screen === 'pause') inhalt = `<div class="gross" style="font-size:clamp(28px, 7vw, 50px)">Pause</div><p class="sub">${esc(st.pause || '')}</p>`;
-    else if (st.screen === 'ende') inhalt = `<div class="kicker">Gewonnen hat</div><div class="gross">${esc(st.ende || '')}</div>`;
+    else if (st.screen === 'pause') inhalt = `<div class="gross slam">Runde vorbei!</div><p class="sub">${esc(st.pause || '')}</p>${rangliste(team)}`;
+    else if (st.screen === 'ende') inhalt = ende(team);
     else inhalt = '<p class="sub">Gleich geht’s los …</p>';
 
     // Medien (Bilder, Audio) nur neu bauen, wenn sie sich ändern, sonst flackert es und Musik bricht ab
     const alteMedien = box.querySelector('#sMedien');
-    box.innerHTML = kopf + (st.screen === 'lobby' ? '' : teams) + inhalt;
+    box.innerHTML = `<div class="ansicht${neu ? ' neu' : ''}">${kopf}${st.screen === 'lobby' || st.screen === 'ende' ? '' : teams}${inhalt}</div>`;
     const neueMedien = box.querySelector('#sMedien');
     if (neueMedien) {
       const f = st.frage, key = JSON.stringify([f.bilder, f.zoom && f.zoom.replace(/--o:[^;]*;?/, '')]);
@@ -258,34 +280,85 @@ async function abrSpieler(code, H) {
       const zb = box.querySelector('#sMedien .zoombox');
       if (zb) { zb.setAttribute('style', f.zoom); zb.classList.toggle('auf', f.auf); }
     }
+    if (diff) punkteZeigen(diff, team);
+    if (neu) ansichtNeu(team);
+    ereignisse(team);
     uhrZeigen();
     musikSteuern();
   }
 
-  const brett = b => `<div class="kicker">${esc(b.titel)}</div>
-    <div class="brett" style="grid-template-columns:repeat(${b.kats.length}, minmax(0, 1fr))">
-      ${b.kats.map(k => `<div class="kopf">${esc(k)}</div>`).join('')}
-      ${b.werte.map((w, z) => b.kats.map((_, s) => `<button class="feld" type="button" tabindex="-1" ${b.zu?.[z]?.[s] === '1' ? 'disabled' : ''}>${punkte(w)}</button>`).join('')).join('')}
+  // Beim Wechsel: Ton und ein bisschen Show
+  function ansichtNeu(team) {
+    if (st.screen === 'frage') ton('feld');
+    if (st.screen === 'pause') { ton('joker'); window.fx?.burst('confetti', .6); }
+    if (st.screen === 'ende') siegerShow(team);
+  }
+
+  // Lösung, Buzzer auf, wer gebuzzert hat: jeweils einmal ansagen
+  function ereignisse(team) {
+    const f = st.screen === 'frage' ? st.frage : null;
+    const loesung = f?.loesung || null;
+    if (loesung && loesung !== altLoesung) box.querySelector('.loesung')?.classList.add('frisch');
+    altLoesung = loesung;
+    const n = st.buzz?.n ?? null;
+    if (n && n !== altBuzzN && !st.buzz.gesperrt?.includes(team)) {
+      banner('⚡ Buzzer offen!', 'gold');
+      navigator.vibrate?.([60, 60, 60]);
+    }
+    altBuzzN = n;
+    const wer = st.buzzer && f && !loesung ? `${st.buzzer.name}|${st.buzzer.team}` : '';
+    if (wer && wer !== altBuzzer) {
+      const t = st.teams[st.buzzer.team];
+      banner(`<small>am schnellsten</small>⚡ ${esc(st.buzzer.name)}`, '', t?.f);
+    }
+    altBuzzer = wer;
+  }
+
+  // Große Ansage quer über den Bildschirm, liegt außerhalb von box und übersteht das Neuzeichnen
+  function banner(html, art = '', farbe = '') {
+    const el = document.createElement('div');
+    el.className = `banner ${art}`;
+    if (farbe) el.style.setProperty('--c', farbe);
+    el.innerHTML = `<div>${html}</div>`;
+    document.body.append(el);
+    setTimeout(() => el.remove(), 1900);
+  }
+
+  function brett(b, neu) {
+    const zu = (b.werte || []).map((_, z) => b.zu?.[z] || '').join('');
+    const frischZu = i => altZu && altZu.length === zu.length && altZu[i] !== '1' && zu[i] === '1';
+    let i = 0;
+    const html = `<div class="kicker">${esc(b.titel)}</div>
+    <div class="brett" style="--spalten:${b.kats.length}">
+      ${b.kats.map((k, s) => `<div class="kopf" style="--i:${s}">${esc(k)}</div>`).join('')}
+      ${b.werte.map((w, z) => b.kats.map((_, s) => {
+        const idx = i++, weg = b.zu?.[z]?.[s] === '1';
+        return `<button class="feld${frischZu(idx) ? ' gerade' : ''}" type="button" tabindex="-1" style="--i:${z + s}" ${weg ? 'disabled' : ''}>${punkte(w)}</button>`;
+      }).join('')).join('')}
     </div><div class="ansage">${esc(b.wer)}</div>`;
+    altZu = zu;
+    return html;
+  }
 
   function medien(f) {
     return (f.bilder || []).map((b, i) => i === 0 && f.zoom
       ? `<div class="zoombox"><img src="${esc(b.src)}" alt="" draggable="false"></div>`
       : `<img src="${esc(b.src)}" alt="" class="${esc(b.cls)}">`).join('')
-      + (f.audio ? '<p class="sub">🎧 Der Gamemaster spielt den Ausschnitt ab, hör hin.</p>' : '');
+      + (f.audio ? '<div class="hoerhin"><span class="welle"><i></i><i></i><i></i><i></i><i></i></span>Der Gamemaster spielt den Ausschnitt ab, hör hin.</div>' : '');
   }
 
   function frage(f, team) {
     const darf = st.buzz && !st.buzz.gesperrt?.includes(team);
     const gebuzzert = st.buzz && meinBuzz === st.buzz.n;
-    return `<div class="frage-box">
+    const musikAn = f.musik?.an && !f.loesung;
+    return `<div class="frage-box${musikAn ? ' musik' : ''}">
         <div class="kicker">${esc(f.kat)}</div>
         <div class="${esc(f.cls)}">${esc(f.q)}</div>
         <div class="sub">${esc(f.sub)}</div>
         <div class="medien" id="sMedien"></div>
         <div class="joker">${esc(f.joker)}</div>
         <div class="uhr" id="sUhr" hidden><div class="balken"><i></i></div><b></b></div>
-        ${f.loesung ? `<div class="loesung on">${f.loesung}</div>` : ''}
+        ${f.loesung ? `<div class="loesung zeigt">${f.loesung}</div>` : ''}
       </div>
       ${f.dran ? `<div class="zug" style="--c:${esc(f.farbe || 'var(--gold-hi)')}"><div class="ansage" style="margin:0">${esc(f.dran)}</div>
         ${st.buzzer && !f.loesung ? `<div class="warum">⚡ ${esc(st.buzzer.name)} war am schnellsten</div>` : ''}</div>` : ''}
@@ -294,20 +367,88 @@ async function abrSpieler(code, H) {
         : '<p class="sub">Dein Team lag schon falsch, jetzt sind die anderen dran.</p>') : ''}`;
   }
 
-  // Punkte gestiegen oder gefallen: Ton und Wackeln wie beim GM, Lösung neu: Ton
-  function effekte() {
-    const neu = st.teams.map(t => t.p);
-    if (alteTeams && alteTeams.length === neu.length) {
-      const plus = neu.findIndex((p, i) => p > alteTeams[i]), minus = neu.findIndex((p, i) => p < alteTeams[i]);
-      if (plus >= 0) { ton('richtig'); window.fx?.burst('coins', 1); navigator.vibrate?.([30, 40, 30]); setTimeout(() => wackeln(plus, 'jubel'), 0); }
-      else if (minus >= 0) { ton('falsch'); navigator.vibrate?.(200); setTimeout(() => wackeln(minus, 'patzer'), 0); }
-    }
-    alteTeams = neu;
+  // Rangliste mit Balken, gleiche Punkte = gleicher Platz
+  function rangfolge() {
+    const r = st.teams.map((t, i) => ({ ...t, i })).sort((a, b) => b.p - a.p);
+    r.forEach(t => { t.platz = r.findIndex(x => x.p === t.p) + 1; });
+    return r;
   }
-  function wackeln(i, cls) {
-    const el = box.querySelectorAll('.teams .team')[i];
-    el?.classList.add(cls);
-    setTimeout(() => el?.classList.remove(cls), 1200);
+  function rangliste(team) {
+    const r = rangfolge(), max = Math.max(1, ...r.map(t => Math.abs(t.p)));
+    return `<div class="rangliste">${r.map((t, k) => `<div class="rang${t.i === team ? ' mein' : ''}" style="--c:${t.f};--i:${k};--w:${Math.max(4, Math.abs(t.p) / max * 100)}%">
+      <b>${t.platz}.</b>${fotoHtml(t.i)}<span class="n">${esc(t.n)}</span><span class="bar"><i></i></span><span class="p">${punkte(t.p)}</span></div>`).join('')}</div>`;
+  }
+
+  // Siegerehrung: Podest (2 · 1 · 3), Krone, eigene Schlagzeile, der Rest darunter
+  function ende(team) {
+    const r = rangfolge(), mein = r.find(t => t.i === team);
+    const geteilt = r.filter(t => t.platz === 1).length > 1;
+    const titel = !mein ? 'Abgeräumt!'
+      : mein.platz === 1 ? (geteilt ? 'Gleichstand an der Spitze!' : 'Ihr habt gewonnen!')
+      : mein.platz === 2 ? 'Platz 2, knapp vorbei!' : `Platz ${mein.platz}`;
+    const podest = [r[1], r[0], r[2]].filter(Boolean);
+    const medaille = ['🥇', '🥈', '🥉'];
+    return `<div class="sieger${mein?.platz === 1 ? ' gewonnen' : ''}">
+      <div class="strahlen" aria-hidden="true"></div>
+      <div class="kicker">Siegerehrung</div>
+      <div class="gross slam">${esc(titel)}</div>
+      <div class="podest">${podest.map(t => `<div class="stufe p${t.platz}${t.i === team ? ' mein' : ''}" style="--c:${t.f}">
+        ${t.platz === 1 ? '<div class="krone">👑</div>' : ''}
+        <div class="kopfbild">${fotos[t.i] ? `<img src="${esc(fotos[t.i])}" alt="">` : medaille[t.platz - 1] || '🎖️'}</div>
+        <div class="n">${esc(t.n)}</div><div class="p">${punkte(t.p)}</div>
+        <div class="sockel"><span>${t.platz}</span></div></div>`).join('')}</div>
+      ${r.length > 3 ? rangliste(team).replace('class="rangliste"', 'class="rangliste rest"') : ''}
+    </div>`;
+  }
+  function siegerShow(team) {
+    const mein = rangfolge().find(t => t.i === team);
+    const key = st.ende + '|' + team;
+    if (jubelEnde === key) return;
+    jubelEnde = key;
+    ton('richtig');
+    if (mein?.platz === 1) {
+      [0, 600, 1300, 2200, 3200].forEach((ms, k) => setTimeout(() => window.fx?.burst(k % 2 ? 'coins' : 'confetti', 1.2), ms));
+      navigator.vibrate?.([80, 60, 80, 60, 200]);
+    } else {
+      window.fx?.burst('confetti', .8);
+      setTimeout(() => window.fx?.burst('coins', .6), 900);
+    }
+  }
+
+  // Punkte: alte Werte merken, nach dem Zeichnen hochrollen lassen, +/- schweben über dem Team
+  function punkteDiff() {
+    const neu = st.teams.map(t => t.p), alt = alteTeams;
+    alteTeams = neu;
+    if (!alt || alt.length !== neu.length || alt.every((p, i) => p === neu[i])) return null;
+    return { alt, neu };
+  }
+  function punkteZeigen({ alt, neu }, team) {
+    const boxen = box.querySelectorAll('.teams .team');
+    neu.forEach((p, i) => {
+      if (p === alt[i]) return;
+      const el = boxen[i];
+      if (!el) return;
+      const pEl = el.querySelector('.p');
+      pEl.dataset.fxText = punkte(alt[i]);
+      window.fx?.roll ? window.fx.roll(pEl, punkte(p)) : (pEl.textContent = punkte(p));
+      const d = p - alt[i], s = document.createElement('span');
+      s.className = `schild ${d > 0 ? 'plus' : 'minus'}`;
+      s.textContent = `${d > 0 ? '+' : '−'}${punkte(Math.abs(d))}`;
+      el.append(s);
+      el.classList.add(d > 0 ? 'jubel' : 'patzer');
+      setTimeout(() => el.classList.remove('jubel', 'patzer'), 1200);
+    });
+    const plus = neu.findIndex((p, i) => p > alt[i]), minus = neu.findIndex((p, i) => p < alt[i]);
+    if (plus >= 0) {
+      ton('richtig');
+      navigator.vibrate?.([30, 40, 30]);
+      if (plus === team) { window.fx?.burst('confetti', 1.2); banner(`🎉 +${punkte(neu[plus] - alt[plus])} für euch!`, 'gold'); }
+      else window.fx?.burst('coins', .8);
+    } else if (minus >= 0) {
+      ton('falsch');
+      navigator.vibrate?.(200);
+      if (minus === team) { document.body.classList.remove('autsch'); void document.body.offsetWidth; document.body.classList.add('autsch'); }
+    }
   }
 
   let uhrTakt = null;
