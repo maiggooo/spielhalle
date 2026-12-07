@@ -36,6 +36,12 @@
   .cta-row { margin-top:22px; display:flex; justify-content:center; gap:12px; flex-wrap:wrap; }
 
   /* Setup */
+  #kats2 summary { list-style:none; cursor:pointer; }
+  #kats2 summary::-webkit-details-marker { display:none; }
+  #kats2 summary h3 { margin:0; }
+  #kats2 details[open] summary h3 { margin-bottom:10px; }
+  #kats2 summary h3 span:first-child::before { content:'▸ '; }
+  #kats2 details[open] summary h3 span:first-child::before { content:'▾ '; }
   html .setting { max-width:760px; margin:0 auto 18px; text-align:left; } /* html: schlägt die Regel aus site.css */
   #screen-setup .resume-btn { max-width:760px; margin-left:auto !important; margin-right:auto !important; } /* site.js setzt den Rand inline */
   .setting h3 { font-size:12px; letter-spacing:.18em; text-transform:uppercase; color:var(--gold-hi); margin-bottom:10px; display:flex; justify-content:space-between; }
@@ -249,8 +255,8 @@
         <h3><span>Wie viele Fragen?</span></h3>
         <div class="chips umfang" id="umfangChips"></div>
       </div>
-      <div class="setting" id="kats2">
-        <h3><span>Kategorien Runde 2</span><span id="katZahl2"></span></h3>
+      <div class="setting" id="kats2"><details>
+        <summary><h3><span>Kategorien Runde 2</span><span id="katZahl2"></span></h3></summary>
         <p class="note" style="margin:0 0 10px">Leer lassen heißt: dieselben wie in Runde 1. Vor Runde 2 kannst du noch tauschen.</p>
         <div class="chips" id="katChips2"></div>
         <details class="extra"><summary>Erweitert: Wissensfragen aus „Der Dümmste fliegt“</summary><div class="chips" id="katChips2Extra"></div></details>
@@ -258,7 +264,7 @@
           <button class="btn ghost" id="zufall2Btn" type="button">🎲 Andere als Runde 1</button>
           <button class="btn ghost" id="leeren2Btn" type="button">Wie Runde 1</button>
         </div>
-      </div>
+      </details></div>
       <div class="setting">
         <label class="check"><input type="checkbox" id="timerIn">
           <span>Timer<small>Startet 5 Sekunden nach dem Aufdecken der Frage, Zeit zum Vorlesen. Ist sie um, piept es. Zahlenreihen haben immer 10, Kopfrechnen 15 Sekunden.</small></span>
@@ -301,6 +307,8 @@
       <div class="zug" id="zug"></div>
       <div class="cta-row">
         <button class="btn" id="jokerBtn" hidden>🃏 Joker: ein Buchstabe</button>
+        <button class="btn ghost" id="uhrStopBtn" hidden>⏹ Timer stoppen</button>
+        <button class="btn ghost" id="neuFrageBtn" hidden>🔄 Andere Frage</button>
         <button class="btn" id="gmBtn">👁 Lösung aufdecken (nur GM)</button>
         <button class="btn ghost punkteBtn" id="punkteBtn2" hidden>✎ Punkte anpassen</button>
         <button class="btn ghost" id="aufloesenBtn">Keiner weiß es · Auflösen</button>
@@ -342,6 +350,7 @@
 
   <!-- Gamemaster-Fenster (abraeumen.html?gm) -->
   <section id="gm">
+    <div class="gross" style="font-size:clamp(28px, 5vw, 46px);margin:0 0 14px">🎩 Gamemaster</div>
     <div class="kicker" id="gmKat">Warte auf die nächste Frage …</div>
     <div class="frage" id="gmFrage"></div>
     <div class="loesung" id="gmAntwort" hidden></div>
@@ -395,7 +404,19 @@
     function gmKnoepfe(d) {
       const knopf = (b, i) => `<button class="${esc(b.c)}" style="${esc(b.s)}" data-i="${i}" type="button" ${b.d ? 'disabled' : ''}>${esc(b.t)}</button>`;
       const felder = d.knoepfe.map((b, i) => b.feld ? knopf(b, i) : '').join(''), rest = d.knoepfe.map((b, i) => b.feld ? '' : knopf(b, i)).join('');
-      $('gmKnoepfe').innerHTML = (d.kopf ? `<div class="brett">${d.kopf.map(k => `<div class="kopf">${esc(k)}</div>`).join('')}${felder}</div>` : '') + `<div class="reihe">${rest}</div>`;
+      const bau = JSON.stringify([d.kopf, d.knoepfe.map(b => b.feld)]), alte = $('gmKnoepfe').querySelectorAll('button[data-i]');
+      if ($('gmKnoepfe').dataset.bau === bau) return void (d.knoepfe.forEach((b, i) => {
+        const el = alte[i];
+        if (el.textContent !== b.t) el.textContent = b.t;
+        if (el.className !== b.c) el.className = b.c;
+        if ((el.getAttribute('style') || '') !== b.s) el.setAttribute('style', b.s);
+        el.disabled = b.d;
+      }), gmRest(d));
+      $('gmKnoepfe').dataset.bau = bau;
+      $('gmKnoepfe').innerHTML = (d.kopf ? `<div class="brett" style="grid-template-columns:repeat(${d.kopf.length}, minmax(0, 1fr))">${d.kopf.map(k => `<div class="kopf">${esc(k)}</div>`).join('')}${felder}</div>` : '') + `<div class="reihe">${rest}</div>`;
+      gmRest(d);
+    }
+    function gmRest(d) {
       $('gmUhr').textContent = d.uhr || d.wer || '';
       if (!$('gmTeams').contains(document.activeElement)) // nicht beim Tippen überschreiben
         $('gmTeams').innerHTML = d.teams.map(([name, farbe, p], i) =>
@@ -444,7 +465,7 @@
   const sichern = () => saveGame(SPEICHER, S);
   const feldKey = (k, w) => `${S.runde}-${k}-${w}`;
   const werte = () => S.runden[S.runde];
-  const rundeFertig = () => S.weg.length === SPALTEN * werte().length;
+  const rundeFertig = () => S.weg.length === S.kats.length * werte().length;
 
   function zeige(id) {
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
@@ -462,7 +483,7 @@
     $('umfangChips').innerHTML = Object.entries(UMFANG).map(([id, u]) =>
       `<button class="chip ${id === umfangSetup ? 'sel' : ''}" data-u="${id}" type="button">${u.name}<small>${u.info}</small></button>`).join('');
     $('teamZahl').textContent = `${teamsSetup.length} / ${FARBEN.length}`;
-    $('startBtn').disabled = teamsSetup.length < 2 || katsSetup.length !== SPALTEN || ![0, SPALTEN].includes(kats2Setup.length);
+    $('startBtn').disabled = teamsSetup.length < 2 || !katsSetup.length; // 1 bis 6 Spalten; Runde 2 leer = wie Runde 1
     $('teamForm').querySelector('button').disabled = teamsSetup.length >= FARBEN.length;
   }
   $('teamForm').addEventListener('submit', e => {
@@ -502,7 +523,7 @@
   }
   const renderPauseKats = () => {
     katChipsZeigen(katsSetup, 'pauseKats', 'pauseKatsExtra', 'pauseKatZahl');
-    $('weiterRundeBtn').disabled = katsSetup.length !== SPALTEN;
+    $('weiterRundeBtn').disabled = !katsSetup.length;
   };
   const katKlick = e => {
     const id = e.target.closest('.chip')?.dataset.id;
@@ -655,6 +676,7 @@
   /* ————— Brett ————— */
   function brett() {
     $('rundeTitel').textContent = S.runden.length > 1 ? `Runde ${S.runde + 1} von ${S.runden.length}` : 'Eine Runde';
+    $('brett').style.gridTemplateColumns = `repeat(${S.kats.length}, minmax(0, 1fr))`;
     $('brett').innerHTML =
       S.kats.map(id => { const k = katVon(id); return `<div class="kopf" data-tipp="${esc(k.erklaerung || '')}"><span>${k.emoji}</span>${esc(k.name)}</div>`; }).join('') +
       werte().map(w => S.kats.map(k =>
@@ -699,6 +721,7 @@
     $('fMedien').innerHTML = '';
     $('fJoker').textContent = '';
     $('jokerBtn').hidden = true;
+    $('neuFrageBtn').hidden = true;
     $('punkteBtn2').hidden = true;
     $('uhr').hidden = true;
     uhrStop();
@@ -735,6 +758,7 @@
     $('aufloesenBtn').hidden = false;
     $('jokerBtn').hidden = kat.joker === false || (q.a.match(/\p{L}/gu) || []).length < 3; // Zahlen-Antworten: kein Joker
     zeigJoker();
+    $('neuFrageBtn').hidden = false;
     uhrBereit();
     renderZug();
   }
@@ -782,7 +806,7 @@
      Kategorie kann eine eigene Zeit haben (Zahlenreihen 10 s, Kopfrechnen 15 s) ————— */
   let uhrLauf = null;
   const uhrSek = () => aktuell && (katVon(aktuell.k).timer || S.timer);
-  const uhrStop = () => { clearInterval(uhrLauf); uhrLauf = null; };
+  const uhrStop = () => { clearInterval(uhrLauf); uhrLauf = null; $('uhrStopBtn').hidden = true; };
   function uhrBereit(auto = true) {
     uhrStop();
     const sek = uhrSek();
@@ -801,6 +825,7 @@
     };
     warten();
     uhrLauf = setInterval(warten, 200);
+    $('uhrStopBtn').hidden = false;
   }
   $('uhrBtn').addEventListener('click', () => {
     if (!aktuell) return;
@@ -825,6 +850,17 @@
     uhrStop();
     schritt();
     uhrLauf = setInterval(schritt, 100);
+    $('uhrStopBtn').hidden = false;
+  });
+
+  // GM-Werkzeuge: Uhr anhalten (danach von Hand neu starten), Frage austauschen, falls sie Mist ist (kaputtes Bild, zu leicht …)
+  $('uhrStopBtn').addEventListener('click', () => uhrBereit(false));
+  $('neuFrageBtn').addEventListener('click', () => {
+    if (!aktuell) return;
+    const { k, w } = aktuell;
+    delete FRAGEN[feldKey(k, w)];
+    S.offen.tipp = [];
+    oeffnen(k, w);
   });
 
   /* ————— Joker: Lücken für die Lösung, jeder Klick deckt einen Buchstaben auf (einer bleibt immer zu) ————— */
@@ -940,6 +976,7 @@
     $('aufloesenBtn').hidden = true;
     $('jokerBtn').hidden = true;
     $('fJoker').textContent = '';
+    $('neuFrageBtn').hidden = true;
     uhrStop();
     $('uhr').hidden = true;
     $('punkteBtn2').hidden = false;
