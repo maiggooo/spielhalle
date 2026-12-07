@@ -292,6 +292,13 @@
   .lobbyteams .namen { display:flex; flex-wrap:wrap; justify-content:center; gap:4px; margin-top:6px; text-transform:none; letter-spacing:0; }
   .namechip { padding:2px 8px; border-radius:999px; background:var(--c); color:#1A0A0D; font-size:12px; font-weight:700; animation:aufpoppen .4s cubic-bezier(.34,1.56,.64,1); }
   .lobbyteams .btn.primary .namechip { background:#1A0A0D; color:var(--gold-hi); }
+  .lobbykats { margin-top:22px; }
+  .lobbykats .kicker { margin:14px 0 8px; }
+  .katkarten { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:8px; }
+  .katkarte { padding:10px 12px; border-radius:12px; border:2px solid var(--rule); background:var(--paper-2); text-align:left; }
+  .ansicht.neu .katkarte { animation:hochRein .45s ease-out backwards; animation-delay:calc(.3s + var(--i) * 70ms); }
+  .katkarte b { display:block; font-size:15px; }
+  .katkarte small { display:block; margin-top:3px; font-size:12px; line-height:1.35; color:var(--ink-soft); }
   .namen .leer { font-size:12px; font-weight:500; opacity:.6; }
 
   .slam { animation:slam .6s cubic-bezier(.34,1.56,.64,1) backwards; }
@@ -334,6 +341,12 @@
   .krone { position:absolute; top:-46px; z-index:1; font-size:40px; animation:krone 1.2s ease-in-out 1.8s infinite alternate backwards; }
   @keyframes krone { from { transform:translateY(0) rotate(-10deg); } to { transform:translateY(-8px) rotate(10deg); } }
   .rangliste.rest { margin-top:16px; }
+  @media (min-width:700px) {
+    .stufe { flex-basis:200px; } .stufe .p { font-size:30px; } .stufe .n { font-size:18px; }
+    .stufe .kopfbild { width:90px; height:90px; font-size:54px; } .stufe.p1 .kopfbild { width:120px; height:120px; font-size:72px; }
+    .stufe.p1 .sockel { height:210px; } .stufe.p2 .sockel { height:150px; } .stufe.p3 .sockel { height:105px; }
+    .krone { top:-56px; font-size:52px; }
+  }
   @media (prefers-reduced-motion: reduce) {
     body.spieler::before, .strahlen, .lobbytitel, .krone, #spieler .team.aktiv, #spieler .buzzer { animation:none !important; }
     .ansicht.neu *, .banner > div, .slam, .stufe *, .rang, .rang .bar i { animation-duration:.01s !important; animation-delay:0s !important; }
@@ -350,9 +363,6 @@
 
   /* Zwischenrunde und Ende */
   .gross { font:400 clamp(40px, 9vw, 86px) var(--display); color:var(--gold-hi); line-height:1.05; margin:10px 0; }
-  .rang { max-width:520px; margin:18px auto 0; text-align:left; }
-  .rang div { display:flex; justify-content:space-between; padding:12px 4px; border-top:1px solid var(--rule-soft); font-size:22px; }
-  .rang div:first-child { font-weight:800; color:var(--gold-hi); }
 
   /* Gamemaster-Fenster */
   body.gm .wrap > :not(#gm) { display:none !important; }
@@ -544,9 +554,8 @@
 
     <!-- ENDE -->
     <section class="screen" id="screen-ende">
-      <div class="kicker">Abgeräumt hat</div>
-      <div class="gross" id="sieger"></div>
-      <div class="rang" id="rang"></div>
+      <span id="sieger" hidden></span>
+      <div id="siegerShow"></div>
       <div class="cta-row"><button class="btn primary" id="nochmalBtn">Neues Spiel ↺</button></div>
     </section>
   </main>
@@ -652,7 +661,7 @@
   function spielerStarten(code) {
     document.body.classList.add('spieler');
     scrollTo(0, 0);
-    onlineLaden().then(() => abrSpieler(code.toUpperCase(), { $, esc, punkte, ton }))
+    onlineLaden().then(() => abrSpieler(code.toUpperCase(), { $, esc, punkte, ton, rangfolge, ranglisteHtml, siegerHtml }))
       .catch(e => { $('spieler').innerHTML = `<p class="sub">Online geht gerade nicht: ${esc(e.message)}</p>`; });
   }
   const RAUM = new URLSearchParams(location.search).get('raum');
@@ -1260,6 +1269,41 @@
     rundeFertig() ? rundeVorbei() : brett();
   });
 
+  /* ————— Rangliste und Siegerehrung: GM-Bildschirm und Mitspieler-Handys (abraeumen-online.js) zeigen dieselbe ————— */
+  // teams: [{ n, f, p }]; gleiche Punkte = gleicher Platz
+  function rangfolge(teams) {
+    const r = teams.map((t, i) => ({ ...t, i })).sort((a, b) => b.p - a.p);
+    r.forEach(t => { t.platz = r.findIndex(x => x.p === t.p) + 1; });
+    return r;
+  }
+  const fotoImg = (fotos, i) => fotos[i] ? `<img class="tfoto" src="${esc(fotos[i])}" alt="">` : '';
+  function ranglisteHtml(teams, fotos = [], mein = null, extra = '') {
+    const r = rangfolge(teams), max = Math.max(1, ...r.map(t => Math.abs(t.p)));
+    return `<div class="rangliste ${extra}">${r.map((t, k) => `<div class="rang${t.i === mein ? ' mein' : ''}" style="--c:${t.f};--i:${k};--w:${Math.max(4, Math.abs(t.p) / max * 100)}%">
+      <b>${t.platz}.</b>${fotoImg(fotos, t.i)}<span class="n">${esc(t.n)}</span><span class="bar"><i></i></span><span class="p">${punkte(t.p)}</span></div>`).join('')}</div>`;
+  }
+  // Podest (2 · 1 · 3), Krone, Strahlen, darunter der ganze Endstand. mein: eigenes Team (Mitspieler), sonst null (GM)
+  function siegerHtml(teams, fotos = [], mein = null) {
+    const r = rangfolge(teams), ich = r.find(t => t.i === mein), erste = r.filter(t => t.platz === 1);
+    const titel = ich
+      ? ich.platz === 1 ? (erste.length > 1 ? 'Gleichstand an der Spitze!' : 'Ihr habt gewonnen!')
+        : ich.platz === 2 ? 'Platz 2, knapp vorbei!' : `Platz ${ich.platz}`
+      : erste.length > 1 ? `${erste.map(t => t.n).join(' & ')} teilen sich den Sieg!` : `${erste[0]?.n || ''} räumt ab!`;
+    const podest = [r[1], r[0], r[2]].filter(Boolean);
+    const medaille = ['🥇', '🥈', '🥉'];
+    return `<div class="sieger${!ich || ich.platz === 1 ? ' gewonnen' : ''}">
+      <div class="strahlen" aria-hidden="true"></div>
+      <div class="kicker">Siegerehrung</div>
+      <div class="gross slam">${esc(titel)}</div>
+      <div class="podest">${podest.map(t => `<div class="stufe p${t.platz}${t.i === mein ? ' mein' : ''}" style="--c:${t.f}">
+        ${t.platz === 1 ? '<div class="krone">👑</div>' : ''}
+        <div class="kopfbild">${fotos[t.i] ? `<img src="${esc(fotos[t.i])}" alt="">` : medaille[t.platz - 1] || '🎖️'}</div>
+        <div class="n">${esc(t.n)}</div><div class="p">${punkte(t.p)}</div>
+        <div class="sockel"><span>${t.platz}</span></div></div>`).join('')}</div>
+      ${ranglisteHtml(teams, fotos, mein, 'rest')}
+    </div>`;
+  }
+
   /* ————— Rundenende und Sieg ————— */
   function rundeVorbei() {
     kanal?.postMessage({});
@@ -1274,13 +1318,12 @@
       renderPauseKats();
       return;
     }
-    const rang = [...S.teams].sort((a, b) => b.punkte - a.punkte);
-    const sieger = rang.filter(t => t.punkte === rang[0].punkte);
-    $('sieger').textContent = sieger.map(t => t.name).join(' & ');
-    $('rang').innerHTML = rang.map(t => `<div><span style="color:${t.farbe}">${esc(t.name)}</span><span>${punkte(t.punkte)}</span></div>`).join('');
+    const teams = S.teams.map(t => ({ n: t.name, f: t.farbe, p: t.punkte }));
+    $('sieger').textContent = rangfolge(teams).filter(t => t.platz === 1).map(t => t.n).join(' & '); // für die Mitspieler
+    $('siegerShow').innerHTML = siegerHtml(teams, S.teams.map(t => FOTOS[t.name] || FOTOS_KLEIN[t.name] || ''));
     zeige('screen-ende');
     clearGame(SPEICHER);
-    window.fx?.burst('confetti', 1.5);
+    [0, 700, 1500, 2500].forEach((ms, k) => setTimeout(() => window.fx?.burst(k % 2 ? 'coins' : 'confetti', 1.3), ms));
     ton('sieg');
   }
   $('weiterRundeBtn').addEventListener('click', () => {
@@ -1334,6 +1377,11 @@
   const ABR = {
     get S() { return S; }, get aktuell() { return aktuell; }, get uhr() { return uhrInfo; },
     fotos: FOTOS_KLEIN,
+    // Kategorien aus dem Setup für die Lobby: Runde 1 und, falls gewählt, Runde 2
+    get lobbyKats() {
+      const info = id => { const k = katVon(id); return { e: k.emoji, n: k.name, x: k.erklaerung || '' }; };
+      return { r1: katsSetup.map(info), r2: kats2Setup.map(info) };
+    },
     get lobbyTeams() { return teamsSetup.map((name, i) => ({ name, farbe: FARBEN[i % FARBEN.length] })); },
     dranIndex, uebrig, katVon, werte, sichern, ton, esc, punkte, $
   };

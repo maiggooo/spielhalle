@@ -46,7 +46,7 @@ async function abrHost(A) {
   const teamsJetzt = () => A.S ? A.S.teams : A.lobbyTeams;
 
   function zustand() {
-    if (!A.S) return { screen: 'lobby', teams: A.lobbyTeams.map(t => ({ n: t.name, f: t.farbe, p: 0 })) };
+    if (!A.S) return { screen: 'lobby', teams: A.lobbyTeams.map(t => ({ n: t.name, f: t.farbe, p: 0 })), kats: A.lobbyKats };
     const S = A.S, screen = document.querySelector('.screen.on')?.id.replace('screen-', '') || 'setup';
     const st = { screen, teams: S.teams.map(t => ({ n: t.name, f: t.farbe, p: t.punkte })), waehlt: S.waehlt };
     if (screen === 'brett') st.brett = {
@@ -179,6 +179,7 @@ async function abrHost(A) {
 async function abrSpieler(code, H) {
   const { $, esc, punkte, ton } = H;
   const box = $('spieler');
+  // H außerdem: rangfolge, ranglisteHtml, siegerHtml (siehe abraeumen.html)
   const mp = Multiplayer.create(ONLINE_SPIEL, { maxPlayers: 40 });
   const MERK = `abraeumen-raum-${code}`;
   let ich = null;
@@ -237,7 +238,16 @@ async function abrSpieler(code, H) {
       <div class="teamwahl lobbyteams">${st.teams.map((t, i) => {
         const wer = leute.filter(p => p.data?.team === i).map(p => `<span class="namechip">${esc(p.name)}</span>`).join('');
         return `<button class="btn${i === team ? ' primary' : ''}" type="button" data-team="${i}" style="--i:${i};--c:${t.f};border-color:${t.f};${i === team ? '' : `color:${t.f}`}">${fotoHtml(i)}${esc(t.n)}<span class="namen">${wer || '<span class="leer">noch keiner</span>'}</span></button>`;
-      }).join('')}</div>`;
+      }).join('')}</div>${lobbyKats()}`;
+  }
+
+  // Welche Kategorien drankommen, mit kurzer Erklärung, damit sich alle schon einstellen können
+  function lobbyKats() {
+    const karte = (k, i) => `<div class="katkarte" style="--i:${i}"><b>${esc(k.e)} ${esc(k.n)}</b>${k.x ? `<small>${esc(k.x)}</small>` : ''}</div>`;
+    const r1 = st.kats?.r1 || [], r2 = st.kats?.r2 || [];
+    if (!r1.length) return '';
+    return `<div class="lobbykats"><div class="kicker">${r2.length ? 'Kategorien Runde 1' : 'Die Kategorien'}</div><div class="katkarten">${r1.map(karte).join('')}</div>
+      ${r2.length ? `<div class="kicker">Runde 2</div><div class="katkarten">${r2.map(karte).join('')}</div>` : ''}</div>`;
   }
 
   // Wer ist gerade dran: auf dem Brett das wählende Team, bei der Frage das mit der Farbe der Ansage
@@ -367,39 +377,10 @@ async function abrSpieler(code, H) {
         : '<p class="sub">Dein Team lag schon falsch, jetzt sind die anderen dran.</p>') : ''}`;
   }
 
-  // Rangliste mit Balken, gleiche Punkte = gleicher Platz
-  function rangfolge() {
-    const r = st.teams.map((t, i) => ({ ...t, i })).sort((a, b) => b.p - a.p);
-    r.forEach(t => { t.platz = r.findIndex(x => x.p === t.p) + 1; });
-    return r;
-  }
-  function rangliste(team) {
-    const r = rangfolge(), max = Math.max(1, ...r.map(t => Math.abs(t.p)));
-    return `<div class="rangliste">${r.map((t, k) => `<div class="rang${t.i === team ? ' mein' : ''}" style="--c:${t.f};--i:${k};--w:${Math.max(4, Math.abs(t.p) / max * 100)}%">
-      <b>${t.platz}.</b>${fotoHtml(t.i)}<span class="n">${esc(t.n)}</span><span class="bar"><i></i></span><span class="p">${punkte(t.p)}</span></div>`).join('')}</div>`;
-  }
-
-  // Siegerehrung: Podest (2 · 1 · 3), Krone, eigene Schlagzeile, der Rest darunter
-  function ende(team) {
-    const r = rangfolge(), mein = r.find(t => t.i === team);
-    const geteilt = r.filter(t => t.platz === 1).length > 1;
-    const titel = !mein ? 'Abgeräumt!'
-      : mein.platz === 1 ? (geteilt ? 'Gleichstand an der Spitze!' : 'Ihr habt gewonnen!')
-      : mein.platz === 2 ? 'Platz 2, knapp vorbei!' : `Platz ${mein.platz}`;
-    const podest = [r[1], r[0], r[2]].filter(Boolean);
-    const medaille = ['🥇', '🥈', '🥉'];
-    return `<div class="sieger${mein?.platz === 1 ? ' gewonnen' : ''}">
-      <div class="strahlen" aria-hidden="true"></div>
-      <div class="kicker">Siegerehrung</div>
-      <div class="gross slam">${esc(titel)}</div>
-      <div class="podest">${podest.map(t => `<div class="stufe p${t.platz}${t.i === team ? ' mein' : ''}" style="--c:${t.f}">
-        ${t.platz === 1 ? '<div class="krone">👑</div>' : ''}
-        <div class="kopfbild">${fotos[t.i] ? `<img src="${esc(fotos[t.i])}" alt="">` : medaille[t.platz - 1] || '🎖️'}</div>
-        <div class="n">${esc(t.n)}</div><div class="p">${punkte(t.p)}</div>
-        <div class="sockel"><span>${t.platz}</span></div></div>`).join('')}</div>
-      ${r.length > 3 ? rangliste(team).replace('class="rangliste"', 'class="rangliste rest"') : ''}
-    </div>`;
-  }
+  // Rangliste und Siegerehrung baut abraeumen.html, der GM-Bildschirm zeigt dieselben
+  const rangfolge = () => H.rangfolge(st.teams);
+  const rangliste = team => H.ranglisteHtml(st.teams, fotos, team);
+  const ende = team => H.siegerHtml(st.teams, fotos, team);
   function siegerShow(team) {
     const mein = rangfolge().find(t => t.i === team);
     const key = st.ende + '|' + team;
