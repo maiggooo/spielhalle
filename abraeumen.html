@@ -55,6 +55,9 @@
   .teams .foto:not(:has(img)) { display:none; }
   .chip.sel { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
   .umfang .chip { border-radius:12px; text-align:left; }
+  /* Kurze Erklärung der Kategorie beim Drüberfahren (auf dem Handy nach dem Antippen) */
+  .tipp { position:fixed; z-index:50; max-width:min(260px, calc(100vw - 16px)); padding:8px 12px; border-radius:10px; border:1px solid var(--gold-hi);
+    background:#120809; color:#fff; box-shadow:0 8px 24px rgba(0,0,0,.55); pointer-events:none; font:500 13px/1.4 'Outfit', sans-serif; text-align:left; }
   details.extra { margin-top:14px; }
   details.extra summary { cursor:pointer; color:var(--ink-soft); font-size:14px; }
   .check { display:flex; gap:12px; align-items:flex-start; cursor:pointer; font-weight:700; }
@@ -299,6 +302,23 @@
   // S wird gespeichert und übersteht Neuladen. Die geladenen Fragen (FRAGEN) nicht, die werden neu gezogen.
   let S = null;
   let teamsSetup = [];
+  /* ————— Erklärung der Kategorie beim Drüberfahren ————— */
+  // Ein schwebendes Kästchen statt ::after: die Chips nutzen ::after schon für den Goldglanz, und so bleibt es im Bild
+  const tipp = Object.assign(document.createElement('div'), { className: 'tipp', hidden: true });
+  document.body.append(tipp);
+  const zeigTipp = e => {
+    const el = e.target.closest?.('[data-tipp]');
+    if (!el?.dataset.tipp) return void (tipp.hidden = true);
+    tipp.textContent = el.dataset.tipp;
+    tipp.hidden = false;
+    const r = el.getBoundingClientRect(), t = tipp.getBoundingClientRect();
+    tipp.style.left = Math.min(Math.max(8, r.left + r.width / 2 - t.width / 2), innerWidth - t.width - 8) + 'px';
+    tipp.style.top = (r.top - t.height - 8 > 8 ? r.top - t.height - 8 : r.bottom + 8) + 'px';
+  };
+  document.addEventListener('pointerover', zeigTipp);
+  document.addEventListener('focusin', zeigTipp);
+  addEventListener('scroll', () => { tipp.hidden = true; }, { passive: true });
+
   const zufallsKats = () => mischen(KATS.filter(k => !k.extra).map(k => k.id)).slice(0, SPALTEN); // Erweiterte nur von Hand
   let katsSetup = zufallsKats();
   let umfangSetup = 'standard';
@@ -319,7 +339,7 @@
   function renderSetup() {
     $('teamChips').innerHTML = teamsSetup.map((n, i) =>
       `<span class="chip team" style="--c:${FARBEN[i % FARBEN.length]}">${fotoFeld(n)}${esc(n)}<button class="x" type="button" data-i="${i}" aria-label="${esc(n)} entfernen">×</button></span>`).join('');
-    const chip = k => `<button class="chip ${katsSetup.includes(k.id) ? 'sel' : ''}" data-id="${k.id}" type="button">${k.emoji} ${esc(k.name)}</button>`;
+    const chip = k => `<button class="chip ${katsSetup.includes(k.id) ? 'sel' : ''}" data-id="${k.id}" data-tipp="${esc(k.erklaerung || '')}" type="button">${k.emoji} ${esc(k.name)}</button>`;
     $('katChips').innerHTML = KATS.filter(k => !k.extra).map(chip).join('');
     $('katChipsExtra').innerHTML = KATS.filter(k => k.extra).map(chip).join('');
     $('umfangChips').innerHTML = Object.entries(UMFANG).map(([id, u]) =>
@@ -466,7 +486,7 @@
   function brett() {
     $('rundeTitel').textContent = S.runden.length > 1 ? `Runde ${S.runde + 1} von ${S.runden.length}` : 'Eine Runde';
     $('brett').innerHTML =
-      S.kats.map(id => { const k = katVon(id); return `<div class="kopf"><span>${k.emoji}</span>${esc(k.name)}</div>`; }).join('') +
+      S.kats.map(id => { const k = katVon(id); return `<div class="kopf" data-tipp="${esc(k.erklaerung || '')}"><span>${k.emoji}</span>${esc(k.name)}</div>`; }).join('') +
       werte().map(w => S.kats.map(k =>
         `<button class="feld" data-k="${k}" data-w="${w}" ${S.weg.includes(feldKey(k, w)) ? 'disabled' : ''}>${punkte(w)}</button>`).join('')).join('');
     $('wer').innerHTML = `🎯 ${teamName(S.waehlt)} wählt ein Feld`;

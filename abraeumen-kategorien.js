@@ -6,6 +6,7 @@
 //    nimm(liste): zufälliges Element, das in diesem Spiel noch nicht dran war (und möglichst auch in
 //    früheren Spielen nicht, das merkt sich der Browser).
 //    extra: true  → steht im Setup unter „Erweitert“ und wird nicht zufällig gewählt.
+//    Kurze Erklärung (erscheint beim Drüberfahren im Setup und auf dem Brett): in ERKLAERUNGEN unten.
 //
 // Für eine Kategorie aus einer Liste reicht meist:
 //    listenKategorie('id', 'Name', '🎲', LISTE, eintrag => ({ q, a }))
@@ -599,7 +600,7 @@ const QUIZ_STUFEN = { 1: ['einfach'], 2: ['einfach'], 3: ['mittel'], 4: ['mittel
 const QUIZ_AUFFUELLEN = { einfach: 'mittel', mittel: 'schwer', schwer: 'mittel' }; // falls eine Stufe zu wenig Fragen hat
 function quizKategorie(id, thema, name, emoji) {
   return {
-    id, name, emoji, extra: true,
+    id, name, emoji, extra: true, erklaerung: `Wissensfragen zum Thema ${name}, aus „Der Dümmste fliegt“.`,
     async frage(stufe, nimm) {
       const db = (await holeFragen()).fragen;
       const stufen = QUIZ_STUFEN[stufe];
@@ -794,3 +795,31 @@ const KATEGORIEN = [
   quizKategorie('marken', 'marken', 'Marken', '🏷️'),
   quizKategorie('alltag', 'alltag', 'Alltag', '🏠')
 ];
+
+const ERKLAERUNGEN = {
+  pokemon: 'Ein Pokémon als schwarzer Schatten: Wer ist es? Je mehr Punkte, desto neuer die Generation.',
+  flaggen: 'Eine Flagge: Welches Land ist das?',
+  umrisse: 'Nur der Umriss eines Landes: Welches ist es?',
+  hauptstaedte: 'Die Hauptstadt zum Land nennen oder andersrum das Land zur Hauptstadt.',
+  songs: 'Ein kurzer Ausschnitt läuft (startet erst auf Knopfdruck): Titel und Interpret nennen.',
+  leute: 'Foto einer bekannten Person: Wer ist das?',
+  emoji: 'Ein paar Emojis beschreiben einen Film, eine Serie, ein Spiel oder ein Märchen.',
+  buchstaben: 'Die Buchstaben eines Worts sind durcheinander: Welches Wort steckt dahinter?',
+  wetter: 'Wie warm ist es gerade in einer Stadt irgendwo auf der Welt? Live-Wetter, ±4 °C zählt.',
+  jahr: 'Ein Ereignis aus der Geschichte: In welchem Jahr war das? Je mehr Punkte, desto genauer.',
+  kopfrechnen: 'Eine Rechenaufgabe ohne Taschenrechner, mit mehr Punkten schwerer.',
+  zuerst: 'Zwei Ereignisse vom selben Kalendertag: Welches war früher? Je mehr Punkte, desto enger liegen sie beieinander.',
+  tiere: 'Foto eines Tiers: Welches ist es?',
+  hunde: 'Foto eines Hundes: Welche Rasse ist das?',
+  orte: 'Foto eines Bauwerks oder Naturwunders: Was ist das?',
+  nah: 'Ein Tier oder berühmter Ort, stark herangezoomt. Beim Auflösen zoomt das Bild heraus.',
+  gemaelde: 'Ein berühmtes Gemälde: Wie heißt es, oder wer hat es gemalt?',
+  sprachen: 'Ein kurzer Wikipedia-Text: In welcher Sprache ist er geschrieben?',
+  kennzeichen: 'Ein deutsches Autokennzeichen: Für welche Stadt oder welchen Landkreis steht es?',
+  elemente: 'Das chemische Zeichen zum Element nennen oder andersrum.',
+  abk: 'Eine Abkürzung: Wofür steht sie?',
+  sprichwort: 'Der Anfang eines Sprichworts: Wie geht es weiter?',
+  reihen: 'Eine Zahlenreihe: Welche Zahl kommt als Nächstes?',
+  schaetzen: 'Eine Schätzfrage: Wer nah genug dran ist, liegt richtig. Aus „Der Dümmste fliegt“.'
+};
+KATEGORIEN.forEach(k => { k.erklaerung ??= ERKLAERUNGEN[k.id]; });
