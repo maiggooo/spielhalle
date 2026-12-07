@@ -62,6 +62,7 @@
   details.extra summary { cursor:pointer; color:var(--ink-soft); font-size:14px; }
   .check { display:flex; gap:12px; align-items:flex-start; cursor:pointer; font-weight:700; }
   .check input { width:22px; height:22px; margin-top:2px; accent-color:var(--gold-hi); flex-shrink:0; }
+  .check[hidden] { display:none; }
   .check small { display:block; font-weight:500; color:var(--ink-soft); }
 
   /* Punktestand: klebt oben, das Team am Zug leuchtet */
@@ -164,6 +165,18 @@
   .joker:empty { display:none; }
   .joker.richtig { animation:aufpoppen .4s; }
 
+  /* Timer */
+  .uhr { margin-top:16px; display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .uhr[hidden] { display:none; }
+  .uhr .balken { width:min(420px, 100%); height:10px; border-radius:999px; background:var(--dark); overflow:hidden; }
+  .uhr .balken i { display:block; height:100%; width:100%; background:var(--gold-hi); transform-origin:left; }
+  .uhr b { font:400 clamp(30px, 6vw, 54px) var(--display); color:var(--gold-hi); font-variant-numeric:tabular-nums; line-height:1; }
+  .uhr.knapp b, .uhr.um b { color:#FF6B6B; }
+  .uhr.knapp .balken i { background:#FF6B6B; }
+  .uhr.um b { animation:wackeln .6s; }
+  /* Ton an/aus, immer erreichbar */
+  .tonBtn { position:fixed; right:14px; bottom:14px; z-index:50; width:46px; height:46px; border-radius:50%; border:2px solid var(--rule); background:var(--dark); font-size:20px; cursor:pointer; }
+
   /* Punkte nachträglich ändern */
   dialog.punkte { margin:auto; border:2px solid var(--rule); border-radius:18px; background:var(--paper-2); color:inherit; padding:22px; width:min(420px, 92vw); }
   dialog.punkte::backdrop { background:rgba(0,0,0,.6); }
@@ -230,6 +243,14 @@
         <div class="chips umfang" id="umfangChips"></div>
       </div>
       <div class="setting">
+        <label class="check"><input type="checkbox" id="timerIn">
+          <span>Timer<small>Nach dem Vorlesen startest du die Zeit. Ist sie um, piept es. Zahlenreihen haben immer 10 Sekunden.</small></span>
+        </label>
+        <label class="check" id="timerZeit" hidden style="margin-top:10px;font-weight:500">Sekunden pro Frage:
+          <input type="number" id="timerSek" min="5" max="300" step="5" value="30" style="width:80px;height:auto;padding:6px 8px;border-radius:10px;border:2px solid var(--rule);background:var(--dark);color:#fff;font:inherit">
+        </label>
+      </div>
+      <div class="setting">
         <label class="check"><input type="checkbox" id="streamerIn">
           <span>Streamer-Modus<small>Für den Stream vom PC: Die Lösung steht nur im Gamemaster-Fenster, nie im Spielfenster. Ohne Haken (Handy-Modus) deckst du die Lösung auf dem Handy kurz für dich auf.</small></span>
         </label>
@@ -256,6 +277,7 @@
         <div class="sub" id="fSub"></div>
         <div class="medien" id="fMedien"></div>
         <div class="joker" id="fJoker"></div>
+        <div class="uhr" id="uhr" hidden><button class="btn" id="uhrBtn" type="button"></button><div class="balken" hidden><i></i></div><b></b></div>
         <div class="loesung" id="fLoesung"></div>
       </div>
       <div class="gmzettel" id="gmZettel" hidden></div>
@@ -275,6 +297,12 @@
       <div class="gross" id="pauseTitel"></div>
       <p class="sub" id="pauseText"></p>
       <div class="teams" id="teams3" style="margin-top:22px"></div>
+      <div class="setting" style="margin-top:22px">
+        <h3><span>Kategorien für die nächste Runde</span><span id="pauseKatZahl"></span></h3>
+        <div class="chips" id="pauseKats"></div>
+        <details class="extra"><summary>Erweitert: Wissensfragen aus „Der Dümmste fliegt“</summary><div class="chips" id="pauseKatsExtra"></div></details>
+        <div class="cta-row" style="justify-content:flex-start;margin-top:12px"><button class="btn ghost" id="pauseZufallBtn" type="button">🎲 Alle neu auslosen</button></div>
+      </div>
       <div class="cta-row"><button class="btn primary" id="weiterRundeBtn">Los geht's →</button></div>
     </section>
 
@@ -286,6 +314,7 @@
       <div class="cta-row"><button class="btn primary" id="nochmalBtn">Neues Spiel ↺</button></div>
     </section>
   </main>
+  <button class="tonBtn" id="tonBtn" type="button" aria-label="Ton an oder aus"></button>
   <dialog class="punkte" id="punkteDlg">
     <form method="dialog">
       <div class="kicker">Punkte anpassen</div>
@@ -386,13 +415,10 @@
   function renderSetup() {
     $('teamChips').innerHTML = teamsSetup.map((n, i) =>
       `<span class="chip team" style="--c:${FARBEN[i % FARBEN.length]}">${fotoFeld(n)}${esc(n)}<button class="x" type="button" data-i="${i}" aria-label="${esc(n)} entfernen">×</button></span>`).join('');
-    const chip = k => `<button class="chip ${katsSetup.includes(k.id) ? 'sel' : ''}" data-id="${k.id}" data-tipp="${esc(k.erklaerung || '')}" type="button">${k.emoji} ${esc(k.name)}</button>`;
-    $('katChips').innerHTML = KATS.filter(k => !k.extra).map(chip).join('');
-    $('katChipsExtra').innerHTML = KATS.filter(k => k.extra).map(chip).join('');
+    katChipsZeigen('katChips', 'katChipsExtra', 'katZahl');
     $('umfangChips').innerHTML = Object.entries(UMFANG).map(([id, u]) =>
       `<button class="chip ${id === umfangSetup ? 'sel' : ''}" data-u="${id}" type="button">${u.name}<small>${u.info}</small></button>`).join('');
     $('teamZahl').textContent = `${teamsSetup.length} / ${FARBEN.length}`;
-    $('katZahl').textContent = `${katsSetup.length} / ${SPALTEN}`;
     $('startBtn').disabled = teamsSetup.length < 2 || katsSetup.length !== SPALTEN;
     $('teamForm').querySelector('button').disabled = teamsSetup.length >= FARBEN.length;
   }
@@ -424,15 +450,27 @@
       if (i.dataset.name === name) i.closest('.foto').replaceChildren(Object.assign(new Image(), { src: FOTOS[name], alt: '' }), i);
     });
   });
+  // Kategorie-Auswahl: im Setup und vor Runde 2 (dort mit den bisherigen vorausgewählt)
+  function katChipsZeigen(haupt, extra, zahl) {
+    const chip = k => `<button class="chip ${katsSetup.includes(k.id) ? 'sel' : ''}" data-id="${k.id}" data-tipp="${esc(k.erklaerung || '')}" type="button">${k.emoji} ${esc(k.name)}</button>`;
+    $(haupt).innerHTML = KATS.filter(k => !k.extra).map(chip).join('');
+    $(extra).innerHTML = KATS.filter(k => k.extra).map(chip).join('');
+    $(zahl).textContent = `${katsSetup.length} / ${SPALTEN}`;
+  }
+  const renderPauseKats = () => {
+    katChipsZeigen('pauseKats', 'pauseKatsExtra', 'pauseKatZahl');
+    $('weiterRundeBtn').disabled = katsSetup.length !== SPALTEN;
+  };
   const katKlick = e => {
     const id = e.target.closest('.chip')?.dataset.id;
     if (!id) return;
     if (katsSetup.includes(id)) katsSetup = katsSetup.filter(x => x !== id);
     else if (katsSetup.length < SPALTEN) katsSetup.push(id);
-    renderSetup();
+    S ? renderPauseKats() : renderSetup();
   };
-  $('katChips').addEventListener('click', katKlick);
-  $('katChipsExtra').addEventListener('click', katKlick);
+  ['katChips', 'katChipsExtra', 'pauseKats', 'pauseKatsExtra'].forEach(id => $(id).addEventListener('click', katKlick));
+  $('pauseZufallBtn').addEventListener('click', () => { katsSetup = zufallsKats(); renderPauseKats(); });
+  $('timerIn').addEventListener('change', () => { $('timerZeit').hidden = !$('timerIn').checked; });
   $('umfangChips').addEventListener('click', e => {
     const u = e.target.closest('.chip')?.dataset.u;
     if (u) { umfangSetup = u; renderSetup(); }
@@ -445,6 +483,7 @@
       kats: KATS.filter(k => katsSetup.includes(k.id)).map(k => k.id),
       runden: UMFANG[umfangSetup].runden,
       streamer: $('streamerIn').checked,
+      timer: $('timerIn').checked ? Math.max(5, +$('timerSek').value || 30) : 0,
       runde: 0, weg: [], benutzt: {}, offen: null,
       waehlt: Math.floor(Math.random() * teamsSetup.length)
     };
@@ -579,7 +618,7 @@
   }
   $('brett').addEventListener('click', e => {
     const f = e.target.closest('.feld');
-    if (f && !f.disabled) oeffnen(f.dataset.k, +f.dataset.w);
+    if (f && !f.disabled) { ton('feld'); oeffnen(f.dataset.k, +f.dataset.w); }
   });
 
   /* ————— Frage ————— */
@@ -611,6 +650,8 @@
     $('fJoker').textContent = '';
     $('jokerBtn').hidden = true;
     $('punkteBtn2').hidden = true;
+    $('uhr').hidden = true;
+    uhrStop();
     $('fLoesung').className = 'loesung';
     $('gmZettel').hidden = true;
     $('zug').hidden = true;
@@ -644,8 +685,87 @@
     $('aufloesenBtn').hidden = false;
     $('jokerBtn').hidden = kat.joker === false || (q.a.match(/\p{L}/gu) || []).length < 3; // Zahlen-Antworten: kein Joker
     zeigJoker();
+    uhrBereit();
     renderZug();
   }
+
+  /* ————— Töne: im Browser erzeugt, kein Download. 🔊/🔇 unten rechts, wird gemerkt ————— */
+  let tonAn = localStorage.getItem('abraeumen-ton') !== 'aus', ac;
+  const TOENE = { // [Frequenz, Start s, Wellenform, Dauer s]
+    richtig: [[523, 0], [659, .09], [784, .18], [1047, .27, 'triangle', .4]],
+    falsch: [[196, 0, 'sawtooth', .35], [147, .2, 'sawtooth', .5]],
+    joker: [[880, 0], [1320, .07]],
+    feld: [[392, 0, 'sine', .12], [587, .06, 'sine', .2]],
+    tick: [[1400, 0, 'square', .04]],
+    um: [[880, 0, 'square', .15], [660, .2, 'square', .15], [880, .4, 'square', .15], [660, .6, 'square', .35]],
+    sieg: [[523, 0], [659, .14], [784, .28], [1047, .42, 'triangle', .3], [784, .62, 'triangle', .12], [1047, .74, 'triangle', .7]]
+  };
+  function ton(art) {
+    if (!tonAn) return;
+    try {
+      ac ??= new (window.AudioContext || window.webkitAudioContext)();
+      ac.resume();
+      const t0 = ac.currentTime;
+      for (const [f, t, typ = 'triangle', d = .18] of TOENE[art]) {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = typ;
+        o.frequency.value = f;
+        g.gain.setValueAtTime(.0001, t0 + t);
+        g.gain.exponentialRampToValueAtTime(typ === 'triangle' || typ === 'sine' ? .3 : .12, t0 + t + .01);
+        g.gain.exponentialRampToValueAtTime(.0001, t0 + t + d);
+        o.connect(g).connect(ac.destination);
+        o.start(t0 + t);
+        o.stop(t0 + t + d + .02);
+      }
+    } catch {}
+  }
+  const tonZeigen = () => { $('tonBtn').textContent = tonAn ? '🔊' : '🔇'; $('tonBtn').title = tonAn ? 'Ton aus' : 'Ton an'; };
+  tonZeigen();
+  $('tonBtn').addEventListener('click', () => {
+    tonAn = !tonAn;
+    localStorage.setItem('abraeumen-ton', tonAn ? 'an' : 'aus');
+    tonZeigen();
+    ton('feld');
+  });
+
+  /* ————— Timer: GM startet nach dem Vorlesen. Kategorie kann eine eigene Zeit haben (Zahlenreihen: immer 10 s) ————— */
+  let uhrLauf = null;
+  const uhrSek = () => aktuell && (katVon(aktuell.k).timer || S.timer);
+  const uhrStop = () => { clearInterval(uhrLauf); uhrLauf = null; };
+  function uhrBereit() {
+    uhrStop();
+    const sek = uhrSek();
+    $('uhr').hidden = !sek;
+    $('uhr').className = 'uhr';
+    $('uhrBtn').hidden = false;
+    $('uhrBtn').textContent = `⏱ Vorgelesen · ${sek} Sekunden starten`;
+    $('uhr').querySelector('.balken').hidden = true;
+    $('uhr').querySelector('b').textContent = '';
+  }
+  $('uhrBtn').addEventListener('click', () => {
+    if (!aktuell) return;
+    const sek = uhrSek(), ende = Date.now() + sek * 1000, balken = $('uhr').querySelector('i'), zahl = $('uhr').querySelector('b');
+    $('uhrBtn').hidden = true;
+    $('uhr').querySelector('.balken').hidden = false;
+    let zuletzt;
+    const schritt = () => {
+      const rest = Math.max(0, ende - Date.now()), sekunden = Math.ceil(rest / 1000);
+      balken.style.transform = `scaleX(${rest / sek / 1000})`;
+      zahl.textContent = sekunden;
+      $('uhr').classList.toggle('knapp', sekunden <= 5);
+      if (sekunden !== zuletzt && sekunden <= 5 && sekunden > 0) ton('tick');
+      zuletzt = sekunden;
+      if (rest) return;
+      uhrStop();
+      $('uhr').classList.add('um');
+      zahl.textContent = '⏰ Zeit um!';
+      ton('um');
+      navigator.vibrate?.([200, 100, 200]);
+    };
+    uhrStop();
+    schritt();
+    uhrLauf = setInterval(schritt, 100);
+  });
 
   /* ————— Joker: Lücken für die Lösung, jeder Klick deckt einen Buchstaben auf (einer bleibt immer zu) ————— */
   const zeichen = () => [...aktuell.q.a];
@@ -662,6 +782,7 @@
     if (zu.length > 1) tipp.push(zu[Math.floor(Math.random() * zu.length)]);
     sichern();
     zeigJoker();
+    ton('joker');
     effekt($('fJoker'), 'richtig');
   });
 
@@ -723,6 +844,7 @@
       S.teams[t].punkte += w;
       window.fx?.burst('coins', w >= 1000 ? 1.5 : 1);
       if (w >= 1000) window.fx?.burst('confetti', .7);
+      ton('richtig');
       aufloesen(t);
       effekt($('zug'), 'richtig');
       effekt($('teams2').children[t], 'jubel');
@@ -732,8 +854,9 @@
     S.offen.versucht.push(t);
     S.offen.klauer = null;
     navigator.vibrate?.(200);
+    ton('falsch');
     if (!uebrig().length) aufloesen(-1);
-    else { sichern(); renderZug(); }
+    else { sichern(); renderZug(); uhrBereit(); } // nächstes Team bekommt eine frische Uhr
     effekt($('zug'), 'falsch');
     effekt($('teams2').children[t], 'patzer');
     schwebe(t, `−${punkte(w / 2)}`, 'minus');
@@ -757,6 +880,8 @@
     $('aufloesenBtn').hidden = true;
     $('jokerBtn').hidden = true;
     $('fJoker').textContent = '';
+    uhrStop();
+    $('uhr').hidden = true;
     $('punkteBtn2').hidden = false;
     $('zurueckBtn').hidden = false;
     renderTeams('teams2', gewinner, gewinner >= 0 ? 'räumt ab' : '');
@@ -779,6 +904,8 @@
       $('pauseText').textContent = `Jetzt wird's teuer: ${naechste.map(punkte).join(', ')} Punkte. Jeder kann noch aufholen.`;
       zeige('screen-pause');
       renderTeams('teams3', -1);
+      katsSetup = [...S.kats];
+      renderPauseKats();
       return;
     }
     const rang = [...S.teams].sort((a, b) => b.punkte - a.punkte);
@@ -788,8 +915,10 @@
     zeige('screen-ende');
     clearGame(SPEICHER);
     window.fx?.burst('confetti', 1.5);
+    ton('sieg');
   }
   $('weiterRundeBtn').addEventListener('click', () => {
+    S.kats = KATS.filter(k => katsSetup.includes(k.id)).map(k => k.id);
     S.runde++;
     S.weg = [];
     sichern();
