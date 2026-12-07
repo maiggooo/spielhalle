@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Abräumen — Maikos Spielhalle</title>
+<meta name="description" content="Das Kategorien-Quiz mit Gamemaster: 6 Kategorien, Fragen von 100 bis 2000 Punkten.">
+<meta name="theme-color" content="#0B3B2A">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="favicon.png">
+<link rel="manifest" href="manifest.json">
+<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");</script>
+<script src="spiele.js"></script>
+<script src="fx.js" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Limelight&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+<style>
+  .wrap { max-width:1280px; }
+  .kicker { font-size:11px; letter-spacing:.22em; text-transform:uppercase; color:var(--accent); font-weight:700; margin-bottom:12px; }
+  .screen { display:none; padding:24px 0 34px; text-align:center; }
+  .screen.on { display:block; }
+  [hidden] { display:none !important; }
+  .note { margin-top:14px; font-size:13px; color:var(--muted); }
+
+  .btn {
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    font:700 12px 'Outfit', sans-serif; text-transform:uppercase; letter-spacing:.14em;
+    padding:13px 22px; border:2px solid var(--rule); border-radius:12px;
+    background:var(--dark); color:var(--ink); cursor:pointer; text-decoration:none;
+  }
+  .btn.primary { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .btn.ghost { background:transparent; border-color:var(--rule-soft); color:var(--muted); }
+  .btn:disabled { opacity:.35; cursor:default; }
+  .cta-row { margin-top:22px; display:flex; justify-content:center; gap:12px; flex-wrap:wrap; }
+
+  /* Setup */
+  .setting { max-width:760px; margin:0 auto 18px; text-align:left; }
+  .setting h3 { font-size:12px; letter-spacing:.18em; text-transform:uppercase; color:var(--gold-hi); margin-bottom:10px; display:flex; justify-content:space-between; }
+  .add-row { display:flex; gap:8px; }
+  .add-row input { flex:1; min-width:0; font:inherit; font-size:16px; padding:12px 14px; border:2px solid var(--rule); border-radius:10px; background:var(--dark); color:var(--ink); }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+  .chip { font:600 16px 'Outfit', sans-serif; padding:8px 14px; border:2px solid var(--rule-soft); border-radius:999px; background:transparent; color:var(--ink); cursor:pointer; }
+  .chip .x { color:var(--accent); margin-left:6px; }
+  .chip small { display:block; font-size:12px; font-weight:500; opacity:.8; }
+  .chip.team { border-color:var(--c); display:inline-flex; align-items:center; gap:8px; padding-left:6px; }
+  .chip.team .x { background:none; border:0; font:inherit; cursor:pointer; padding:0 0 0 2px; }
+  /* Team-Fotos: nur im Speicher dieses Geräts, werden nie gespeichert oder hochgeladen */
+  .foto { display:inline-grid; place-items:center; width:30px; height:30px; border-radius:50%; border:2px dashed var(--c); cursor:pointer; overflow:hidden; font-size:14px; flex:none; }
+  .foto img { width:100%; height:100%; object-fit:cover; }
+  .foto input { display:none; }
+  .teams .foto { width:52px; height:52px; margin:0 auto 4px; border-style:solid; }
+  .teams .foto:not(:has(img)) { display:none; }
+  .chip.sel { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .umfang .chip { border-radius:12px; text-align:left; }
+  details.extra { margin-top:14px; }
+  details.extra summary { cursor:pointer; color:var(--ink-soft); font-size:14px; }
+  .check { display:flex; gap:12px; align-items:flex-start; cursor:pointer; font-weight:700; }
+  .check input { width:22px; height:22px; margin-top:2px; accent-color:var(--gold-hi); flex-shrink:0; }
+  .check small { display:block; font-weight:500; color:var(--ink-soft); }
+
+  /* Punktestand: klebt oben, das Team am Zug leuchtet */
+  .teams {
+    position:sticky; top:0; z-index:20; display:flex; flex-wrap:wrap; gap:10px; justify-content:center;
+    padding:10px; margin-bottom:8px; border-radius:16px; background:rgba(8,40,28,.82); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  }
+  .team { min-width:120px; padding:8px 16px; border:2px solid var(--c); border-radius:14px; background:var(--dark); transition:opacity .3s, transform .3s; }
+  .team .n { font-size:13px; font-weight:700; color:var(--c); text-transform:uppercase; letter-spacing:.08em; }
+  .team .p { font:400 28px var(--display); line-height:1.2; font-variant-numeric:tabular-nums; }
+  .team .tag { display:none; margin-top:4px; padding:2px 10px; border-radius:999px; background:var(--c); color:#1A0A0D; font-size:11px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
+  .teams.fokus .team { opacity:.45; }
+  .teams.fokus .team.dran { opacity:1; transform:scale(1.08); animation:leuchten 1.2s ease-in-out infinite alternate; }
+  .team.dran .tag { display:inline-block; }
+  @keyframes leuchten {
+    from { box-shadow:0 0 0 2px var(--c), 0 0 10px var(--c); }
+    to   { box-shadow:0 0 0 4px var(--c), 0 0 34px var(--c), 0 0 60px var(--c); }
+  }
+  @media (prefers-reduced-motion: reduce) { .teams.fokus .team.dran { animation:none; box-shadow:0 0 0 4px var(--c), 0 0 30px var(--c); } }
+
+  .ansage { font-size:clamp(20px, 3.4vw, 30px); font-weight:800; margin:18px 0 0; }
+  .ansage b { color:var(--c); text-shadow:0 0 16px var(--c); }
+
+  /* Brett */
+  .brett { display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:clamp(4px, 1vw, 10px); }
+  .brett .kopf {
+    background:var(--paper-2); border:2px solid var(--rule); border-radius:12px; min-height:84px; padding:8px 6px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+    font-weight:800; font-size:clamp(10px, 1.4vw, 15px); line-height:1.15; text-transform:uppercase; letter-spacing:.04em;
+    hyphens:auto; overflow-wrap:anywhere;
+  }
+  .brett .kopf span { font-size:clamp(18px, 2.6vw, 30px); }
+  .feld {
+    aspect-ratio:16/10; border:2px solid var(--rule-soft); border-radius:12px; background:var(--dark); cursor:pointer;
+    font:400 clamp(16px, 3.4vw, 42px) var(--display); color:var(--gold-hi);
+    text-shadow:0 0 10px rgba(255,216,107,.45); transition:transform .12s, border-color .12s;
+  }
+  .feld:hover { transform:scale(1.04); border-color:var(--gold-hi); }
+  .feld:disabled { opacity:.12; cursor:default; transform:none; text-shadow:none; }
+
+  /* Frage */
+  .frage-box { max-width:900px; margin:0 auto; padding:26px 24px; background:var(--paper-2); border:2px solid var(--rule); border-radius:18px; }
+  .frage-box .kicker { color:var(--gold-hi); }
+  .frage { font-size:clamp(26px, 4.4vw, 48px); font-weight:700; line-height:1.15; }
+  .frage { white-space:pre-line; }
+  .frage.lang { font-size:clamp(19px, 2.6vw, 28px); font-weight:600; text-align:left; }
+  .frage.emoji { font-size:clamp(54px, 11vw, 110px); letter-spacing:.08em; }
+  /* Autokennzeichen: blaues EU-Feld links, schwarze Schrift auf Weiß */
+  .frage.schild { display:inline-block; padding:.08em .45em .08em 1.15em; border:4px solid #111; border-radius:10px; color:#111; letter-spacing:.06em;
+    background:linear-gradient(90deg, #1f4fb5 0 .7em, #fff .7em); font-family:'Courier New', monospace; font-size:clamp(34px, 7vw, 72px); }
+  .zoombox { width:fit-content; max-width:100%; margin:18px auto 0; overflow:hidden; border-radius:12px; }
+  .zoombox img { margin:0 !important; transform:scale(var(--z)); transform-origin:var(--o); transition:transform 1.2s ease; }
+  .zoombox.auf img { transform:none; }
+  .sub { margin-top:10px; color:var(--ink-soft); font-size:16px; }
+  .medien img { display:block; max-width:100%; max-height:46vh; margin:18px auto 0; border-radius:12px; object-fit:contain; }
+  .medien img.silhouette { filter:brightness(0) drop-shadow(0 0 2px rgba(255,255,255,.5)); }
+  .medien img.flagge { max-width:min(100%, 560px); box-shadow:0 6px 20px rgba(0,0,0,.5); }
+  .medien audio { width:min(460px, 100%); margin-top:18px; }
+  .loesung { display:none; margin-top:20px; padding:16px; border-radius:12px; background:var(--ok-soft); border:2px solid var(--ok); color:var(--ok); font-size:clamp(22px, 3.6vw, 36px); font-weight:800; }
+  .loesung.on { display:block; }
+  .loesung small { display:block; font-size:14px; font-weight:500; color:var(--ink-soft); margin-top:4px; }
+
+  .zug { max-width:900px; margin:18px auto 0; padding:16px; border:3px solid var(--c); border-radius:16px; background:var(--dark); }
+  .zug .ansage { margin:0 0 12px; }
+  .zug .knoepfe { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+  .zug .knoepfe .btn { font-size:15px; padding:14px 22px; }
+  .zug .warum { margin-top:10px; font-size:13px; color:var(--muted); }
+  .btn.ok { border-color:var(--ok); color:var(--ok); }
+  .btn.nein { border-color:#FF6B6B; color:#FF8A8A; }
+  .schon { margin-top:10px; font-size:14px; color:var(--muted); }
+  /* Nur für den Gamemaster (Handy-Modus) */
+  .gmzettel { max-width:900px; margin:14px auto 0; padding:12px 16px; border:2px dashed var(--gold-hi); border-radius:12px; background:#000; color:#fff; font-size:22px; font-weight:800; }
+  .gmzettel small { display:block; font-size:13px; font-weight:500; color:var(--muted); }
+
+  /* Zwischenrunde und Ende */
+  .gross { font:400 clamp(40px, 9vw, 86px) var(--display); color:var(--gold-hi); line-height:1.05; margin:10px 0; }
+  .rang { max-width:520px; margin:18px auto 0; text-align:left; }
+  .rang div { display:flex; justify-content:space-between; padding:12px 4px; border-top:1px solid var(--rule-soft); font-size:22px; }
+  .rang div:first-child { font-weight:800; color:var(--gold-hi); }
+
+  /* Gamemaster-Fenster */
+  body.gm .wrap > :not(#gm) { display:none !important; }
+  #gm { display:none; }
+  body.gm #gm { display:block; text-align:center; padding-top:30px; }
+  #gm .frage { font-size:clamp(22px, 4vw, 40px); }
+  #gm .loesung { display:block; }
+  #gmDran { font-size:20px; font-weight:800; margin-top:14px; }
+
+  @media (max-width:640px) {
+    .brett .kopf { min-height:64px; border-radius:8px; }
+    .feld { border-radius:8px; }
+    .team { min-width:0; padding:6px 10px; }
+    .team .p { font-size:22px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="mast">
+    <div class="edition left"></div>
+    <div class="brand">Ab<em>räumen</em></div>
+    <div class="edition right"></div>
+  </header>
+
+  <div class="subhead">
+    <a class="back" href="index.html" aria-label="Zurück zur Startseite"><span class="arrow">&larr;</span><span>Zurück zur Startseite</span></a>
+    <a class="back meta" id="gmLink" href="?gm" target="_blank" hidden>Gamemaster-Fenster ↗</a>
+  </div>
+
+  <main>
+    <!-- SETUP -->
+    <section class="screen on" id="screen-setup">
+      <div class="setting">
+        <h3><span>Teams</span><span id="teamZahl"></span></h3>
+        <form class="add-row" id="teamForm">
+          <input id="teamIn" placeholder="Teamname" maxlength="18" autocomplete="off" aria-label="Teamname">
+          <button class="btn" type="submit">+ Dazu</button>
+        </form>
+        <div class="chips" id="teamChips"></div>
+      </div>
+      <div class="setting">
+        <h3><span>Kategorien</span><span id="katZahl"></span></h3>
+        <div class="chips" id="katChips"></div>
+        <details class="extra" id="extraKats"><summary>Erweitert: Wissensfragen aus „Der Dümmste fliegt“</summary><div class="chips" id="katChipsExtra"></div></details>
+        <div class="cta-row" style="justify-content:flex-start;margin-top:12px"><button class="btn ghost" id="zufallBtn" type="button">🎲 Zufällig</button></div>
+      </div>
+      <div class="setting">
+        <h3><span>Wie viele Fragen?</span></h3>
+        <div class="chips umfang" id="umfangChips"></div>
+      </div>
+      <div class="setting">
+        <label class="check"><input type="checkbox" id="streamerIn">
+          <span>Streamer-Modus<small>Für den Stream vom PC: Die Lösung steht nur im Gamemaster-Fenster, nie im Spielfenster. Ohne Haken (Handy-Modus) deckst du die Lösung auf dem Handy kurz für dich auf.</small></span>
+        </label>
+      </div>
+      <div class="cta-row"><button class="btn primary" id="startBtn" disabled>Los geht's →</button></div>
+      <p class="note">Die Teams wählen und antworten immer abwechselnd. Falsch oder keine Antwort kostet die Hälfte der Punkte, dann darf ein anderes Team freiwillig abräumen.</p>
+    </section>
+
+    <!-- BRETT -->
+    <section class="screen" id="screen-brett">
+      <div class="teams" id="teams1"></div>
+      <div class="kicker" id="rundeTitel"></div>
+      <div class="brett" id="brett"></div>
+      <div class="ansage" id="wer"></div>
+      <div class="cta-row"><button class="btn ghost" id="abbrechenBtn">Spiel beenden</button></div>
+    </section>
+
+    <!-- FRAGE -->
+    <section class="screen" id="screen-frage">
+      <div class="teams" id="teams2"></div>
+      <div class="frage-box">
+        <div class="kicker" id="fKat"></div>
+        <div class="frage" id="fText"></div>
+        <div class="sub" id="fSub"></div>
+        <div class="medien" id="fMedien"></div>
+        <div class="loesung" id="fLoesung"></div>
+      </div>
+      <div class="gmzettel" id="gmZettel" hidden></div>
+      <div class="zug" id="zug"></div>
+      <div class="cta-row">
+        <button class="btn" id="gmBtn">👁 Lösung aufdecken (nur GM)</button>
+        <button class="btn ghost" id="aufloesenBtn">Keiner weiß es · Auflösen</button>
+        <button class="btn primary" id="zurueckBtn" hidden>Zurück zum Brett →</button>
+      </div>
+    </section>
+
+    <!-- ZWISCHENRUNDE -->
+    <section class="screen" id="screen-pause">
+      <div class="kicker" id="pauseKicker"></div>
+      <div class="gross" id="pauseTitel"></div>
+      <p class="sub" id="pauseText"></p>
+      <div class="teams" id="teams3" style="margin-top:22px"></div>
+      <div class="cta-row"><button class="btn primary" id="weiterRundeBtn">Los geht's →</button></div>
+    </section>
+
+    <!-- ENDE -->
+    <section class="screen" id="screen-ende">
+      <div class="kicker">Abgeräumt hat</div>
+      <div class="gross" id="sieger"></div>
+      <div class="rang" id="rang"></div>
+      <div class="cta-row"><button class="btn primary" id="nochmalBtn">Neues Spiel ↺</button></div>
+    </section>
+  </main>
+
+  <!-- Gamemaster-Fenster (abraeumen.html?gm) -->
+  <section id="gm">
+    <div class="kicker" id="gmKat">Warte auf die nächste Frage …</div>
+    <div class="frage" id="gmFrage"></div>
+    <div class="loesung" id="gmAntwort" hidden></div>
+    <div id="gmDran"></div>
+    <p class="note">Dieses Fenster zeigt die Lösung, sobald im Spielfenster eine Frage offen ist. Beide Fenster müssen im selben Browser offen sein. Nur das Spielfenster in den Stream nehmen.</p>
+  </section>
+</div>
+
+<aside class="ads-side left" aria-hidden="true"><div class="ad-slot" id="adSlotLeft"></div></aside>
+<aside class="ads-side right" aria-hidden="true"><div class="ad-slot" id="adSlotRight"></div></aside>
+<script src="site.js"></script>
+<script src="abraeumen-kategorien.js"></script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const mischen = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
+  const punkte = n => n.toLocaleString('de-DE');
+
+  // Punktwerte pro Runde, je nach gewähltem Umfang
+  const UMFANG = {
+    kurz:      { name: 'Kurz',      info: '100 · 300 · 500, nur eine Runde',          runden: [[100, 300, 500]] },
+    standard:  { name: 'Standard',  info: '100 · 300 · 500, dann 1000 · 1500',        runden: [[100, 300, 500], [1000, 1500]] },
+    erweitert: { name: 'Erweitert', info: '100 bis 500, dann 1000 · 1500 · 2000',     runden: [[100, 200, 300, 400, 500], [1000, 1500, 2000]] }
+  };
+  const STUFE = { 100: 1, 200: 2, 300: 3, 400: 4, 500: 5, 1000: 6, 1500: 7, 2000: 8 };
+  const FARBEN = ['#FF6B6B', '#4DABF7', '#69DB7C', '#FFD43B', '#DA77F2', '#FF922B', '#38D9A9', '#F783AC'];
+  const SPALTEN = 6;
+  const SPEICHER = 'abraeumen-spiel';
+  const kanal = 'BroadcastChannel' in window ? new BroadcastChannel('abraeumen') : null;
+
+  // Nur Kategorien, die für jeden Punktwert eine Frage liefern können
+  const KATS = KATEGORIEN.filter(k => k.frage || Object.keys(STUFE).every(w => k.fragen?.[w]?.length));
+  const katVon = id => KATS.find(k => k.id === id);
+
+  /* ————— Gamemaster-Fenster ————— */
+  if (new URLSearchParams(location.search).has('gm')) {
+    document.body.classList.add('gm');
+    kanal?.addEventListener('message', ({ data: d }) => {
+      $('gmKat').textContent = d.q ? `${d.kat} · ${punkte(d.wert)}` : 'Warte auf die nächste Frage …';
+      $('gmFrage').textContent = d.q || '';
+      $('gmAntwort').hidden = !d.q;
+      $('gmAntwort').innerHTML = d.q ? `${esc(d.a)}${d.info ? `<small>${esc(d.info)}</small>` : ''}` : '';
+      $('gmDran').innerHTML = d.dran ? `Dran: <span style="color:${d.farbe}">${esc(d.dran)}</span>` : '';
+    });
+    kanal?.postMessage({ hallo: true });
+    return;
+  }
+
+  /* ————— Zustand ————— */
+  // S wird gespeichert und übersteht Neuladen. Die geladenen Fragen (FRAGEN) nicht, die werden neu gezogen.
+  let S = null;
+  let teamsSetup = [];
+  const zufallsKats = () => mischen(KATS.filter(k => !k.extra).map(k => k.id)).slice(0, SPALTEN); // Erweiterte nur von Hand
+  let katsSetup = zufallsKats();
+  let umfangSetup = 'standard';
+  let FRAGEN = {};
+  let aktuell = null; // { k, w, q } der offenen Frage
+
+  const sichern = () => saveGame(SPEICHER, S);
+  const feldKey = (k, w) => `${S.runde}-${k}-${w}`;
+  const werte = () => S.runden[S.runde];
+  const rundeFertig = () => S.weg.length === SPALTEN * werte().length;
+
+  function zeige(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+    scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /* ————— Setup ————— */
+  function renderSetup() {
+    $('teamChips').innerHTML = teamsSetup.map((n, i) =>
+      `<span class="chip team" style="--c:${FARBEN[i % FARBEN.length]}">${fotoFeld(n)}${esc(n)}<button class="x" type="button" data-i="${i}" aria-label="${esc(n)} entfernen">×</button></span>`).join('');
+    const chip = k => `<button class="chip ${katsSetup.includes(k.id) ? 'sel' : ''}" data-id="${k.id}" type="button">${k.emoji} ${esc(k.name)}</button>`;
+    $('katChips').innerHTML = KATS.filter(k => !k.extra).map(chip).join('');
+    $('katChipsExtra').innerHTML = KATS.filter(k => k.extra).map(chip).join('');
+    $('umfangChips').innerHTML = Object.entries(UMFANG).map(([id, u]) =>
+      `<button class="chip ${id === umfangSetup ? 'sel' : ''}" data-u="${id}" type="button">${u.name}<small>${u.info}</small></button>`).join('');
+    $('teamZahl').textContent = `${teamsSetup.length} / ${FARBEN.length}`;
+    $('katZahl').textContent = `${katsSetup.length} / ${SPALTEN}`;
+    $('startBtn').disabled = teamsSetup.length < 2 || katsSetup.length !== SPALTEN;
+    $('teamForm').querySelector('button').disabled = teamsSetup.length >= FARBEN.length;
+  }
+  $('teamForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const n = $('teamIn').value.trim();
+    if (n && !teamsSetup.includes(n) && teamsSetup.length < FARBEN.length) teamsSetup.push(n);
+    $('teamIn').value = '';
+    $('teamIn').focus();
+    renderSetup();
+  });
+  $('teamChips').addEventListener('click', e => {
+    const x = e.target.closest('.x');
+    if (x) { teamsSetup.splice(+x.dataset.i, 1); renderSetup(); }
+  });
+
+  /* ————— Team-Fotos ————— */
+  // Liegen nur im Arbeitsspeicher dieses Geräts (Blob-URL): kein Upload, nicht im Spielstand, nach Neuladen weg.
+  const FOTOS = {};
+  const fotoFeld = name => `<label class="foto" title="Foto für ${esc(name)}">${FOTOS[name] ? `<img src="${FOTOS[name]}" alt="">` : '📷'}<input type="file" accept="image/*" data-name="${esc(name)}"></label>`;
+  document.addEventListener('change', e => {
+    const inp = e.target.closest('.foto input'), datei = inp?.files[0];
+    if (!datei) return;
+    const name = inp.dataset.name;
+    if (FOTOS[name]) URL.revokeObjectURL(FOTOS[name]);
+    FOTOS[name] = URL.createObjectURL(datei);
+    // Alle Stellen mit diesem Team (Setup, Punktestände) bekommen das Bild, das Eingabefeld bleibt
+    document.querySelectorAll('.foto input').forEach(i => {
+      if (i.dataset.name === name) i.closest('.foto').replaceChildren(Object.assign(new Image(), { src: FOTOS[name], alt: '' }), i);
+    });
+  });
+  const katKlick = e => {
+    const id = e.target.closest('.chip')?.dataset.id;
+    if (!id) return;
+    if (katsSetup.includes(id)) katsSetup = katsSetup.filter(x => x !== id);
+    else if (katsSetup.length < SPALTEN) katsSetup.push(id);
+    renderSetup();
+  };
+  $('katChips').addEventListener('click', katKlick);
+  $('katChipsExtra').addEventListener('click', katKlick);
+  $('umfangChips').addEventListener('click', e => {
+    const u = e.target.closest('.chip')?.dataset.u;
+    if (u) { umfangSetup = u; renderSetup(); }
+  });
+  $('zufallBtn').addEventListener('click', () => { katsSetup = zufallsKats(); renderSetup(); });
+
+  $('startBtn').addEventListener('click', () => {
+    S = {
+      teams: teamsSetup.map((name, i) => ({ name, farbe: FARBEN[i], punkte: 0 })),
+      kats: KATS.filter(k => katsSetup.includes(k.id)).map(k => k.id),
+      runden: UMFANG[umfangSetup].runden,
+      streamer: $('streamerIn').checked,
+      runde: 0, weg: [], benutzt: {}, offen: null,
+      waehlt: Math.floor(Math.random() * teamsSetup.length)
+    };
+    FRAGEN = {};
+    sichern();
+    brett();
+    window.fx?.toss(S.teams[S.waehlt].name, 'wählt zuerst!');
+    if (S.streamer) open('?gm', 'abraeumen-gm'); // Gamemaster-Fenster gleich mit öffnen
+  });
+
+  offerResume(SPEICHER, d => d.teams.map(t => `${t.name} ${punkte(t.punkte)}`).join(' · '), d => {
+    S = d;
+    S.runden ??= UMFANG.erweitert.runden; // Spielstände von vor der Umfang-Auswahl
+    if (S.offen) oeffnen(S.offen.k, S.offen.w);
+    else if (rundeFertig()) rundeVorbei();
+    else brett();
+  });
+
+  /* ————— Punktestand ————— */
+  // hervor: Index des leuchtenden Teams, tag: Text darunter („wählt“ / „ist dran“)
+  function renderTeams(id, hervor, tag) {
+    const el = $(id);
+    const key = S.teams.map(t => t.name).join('\n');
+    if (el.dataset.key !== key) {
+      el.dataset.key = key;
+      el.innerHTML = S.teams.map(t => `<div class="team" style="--c:${t.farbe}">${fotoFeld(t.name)}<div class="n">${esc(t.name)}</div><div class="p">${punkte(t.punkte)}</div><div class="tag"></div></div>`).join('');
+    }
+    el.classList.toggle('fokus', hervor >= 0);
+    [...el.children].forEach((div, i) => {
+      div.classList.toggle('dran', i === hervor);
+      div.querySelector('.tag').textContent = tag || '';
+      const p = div.querySelector('.p'), txt = punkte(S.teams[i].punkte);
+      if ((p.dataset.fxText ?? p.textContent) !== txt) window.fx ? fx.roll(p, txt) : p.textContent = txt;
+    });
+  }
+  const teamName = i => `<b style="--c:${S.teams[i].farbe}">${esc(S.teams[i].name)}</b>`;
+
+  /* ————— Fragen laden ————— */
+  // Zieht ein Element, das in diesem Spiel für diese Kategorie noch nicht dran war.
+  // Über Spiele hinweg merkt sich der Browser, was schon kam: erst Ungesehenes, sonst das am längsten her Gesehene.
+  const GESEHEN = 'abraeumen-gesehen', GESEHEN_MAX = 400;
+  let gesehen = {};
+  try { gesehen = JSON.parse(localStorage.getItem(GESEHEN)) || {}; } catch {}
+  const schluessel = x => String(x?.text ?? x?.q ?? JSON.stringify(x)).slice(0, 80);
+  function nimmFuer(katId) {
+    return liste => {
+      const schon = S.benutzt[katId] ||= [], alt = gesehen[katId] ||= [];
+      let frei = liste.filter(x => !schon.includes(schluessel(x)));
+      if (!frei.length) frei = liste;
+      const neu = frei.filter(x => !alt.includes(schluessel(x)));
+      const pool = neu.length ? neu
+        : [...frei].sort((a, b) => alt.indexOf(schluessel(a)) - alt.indexOf(schluessel(b))).slice(0, Math.ceil(frei.length / 3));
+      const x = pool[Math.floor(Math.random() * pool.length)], k = schluessel(x);
+      schon.push(k);
+      if (alt.includes(k)) alt.splice(alt.indexOf(k), 1);
+      alt.push(k);
+      if (alt.length > GESEHEN_MAX) alt.shift();
+      try { localStorage.setItem(GESEHEN, JSON.stringify(gesehen)); } catch {}
+      return x;
+    };
+  }
+  function laden(k, w) {
+    const key = feldKey(k, w);
+    return FRAGEN[key] ??= (async () => {
+      const kat = katVon(k), nimm = nimmFuer(k);
+      let q;
+      // Findet eine API zu einem Eintrag nichts, wird bis zu zweimal ein anderer gezogen
+      for (let versuch = 1; !q; versuch++) {
+        try { q = await kat.frage(STUFE[w], nimm); }
+        catch (e) { if (versuch >= 3) throw e; await new Promise(r => setTimeout(r, 700 * versuch)); } // kurz warten, falls die API bremst
+      }
+      [q.bild, q.loesungsbild].forEach(src => { if (src) new Image().src = src; }); // vorladen
+      return q;
+    })().catch(e => { delete FRAGEN[key]; throw e; });
+  }
+  // Alle offenen Felder nacheinander vorladen, damit die APIs nicht alle auf einmal gefragt werden
+  async function vorladen() {
+    const runde = S.runde;
+    for (const w of werte()) for (const k of S.kats) {
+      if (!S || S.runde !== runde) return;
+      if (!S.weg.includes(feldKey(k, w))) await laden(k, w).catch(() => {});
+    }
+  }
+
+  /* ————— Brett ————— */
+  function brett() {
+    $('rundeTitel').textContent = S.runden.length > 1 ? `Runde ${S.runde + 1} von ${S.runden.length}` : 'Eine Runde';
+    $('brett').innerHTML =
+      S.kats.map(id => { const k = katVon(id); return `<div class="kopf"><span>${k.emoji}</span>${esc(k.name)}</div>`; }).join('') +
+      werte().map(w => S.kats.map(k =>
+        `<button class="feld" data-k="${k}" data-w="${w}" ${S.weg.includes(feldKey(k, w)) ? 'disabled' : ''}>${punkte(w)}</button>`).join('')).join('');
+    $('wer').innerHTML = `🎯 ${teamName(S.waehlt)} wählt ein Feld`;
+    $('gmLink').hidden = !S.streamer;
+    zeige('screen-brett');
+    renderTeams('teams1', S.waehlt, 'wählt');
+    kanal?.postMessage({});
+    vorladen();
+  }
+  $('brett').addEventListener('click', e => {
+    const f = e.target.closest('.feld');
+    if (f && !f.disabled) oeffnen(f.dataset.k, +f.dataset.w);
+  });
+
+  /* ————— Frage ————— */
+  // Wer gewählt hat, antwortet. Liegt das Team falsch, darf ein anderes freiwillig abräumen (S.offen.klauer).
+  // -1 heißt: gerade ist niemand dran, der GM fragt, ob jemand abräumen will.
+  function dranIndex() {
+    if (S.offen.klauer != null) return S.offen.klauer;
+    return S.offen.versucht.length ? -1 : S.waehlt;
+  }
+  const uebrig = () => S.teams.map((_, i) => i).filter(i => !S.offen.versucht.includes(i));
+  function gmMelden() {
+    if (!aktuell) return kanal?.postMessage({});
+    const { q, k, w } = aktuell, kat = katVon(k), d = dranIndex();
+    kanal?.postMessage({ kat: `${kat.emoji} ${kat.name}`, wert: w, q: q.q, a: q.a, info: q.info,
+      dran: d >= 0 ? S.teams[d].name : 'Will jemand abräumen?', farbe: d >= 0 ? S.teams[d].farbe : 'var(--gold-hi)' });
+  }
+
+  async function oeffnen(k, w) {
+    const gleich = S.offen?.k === k && S.offen?.w === w;
+    S.offen = gleich ? S.offen : { k, w, versucht: [], klauer: null };
+    sichern();
+    const kat = katVon(k);
+    aktuell = null;
+    $('fKat').textContent = `${kat.emoji} ${kat.name} · ${punkte(w)} Punkte`;
+    $('fText').textContent = 'Frage wird geladen …';
+    $('fText').className = 'frage';
+    $('fSub').textContent = '';
+    $('fMedien').innerHTML = '';
+    $('fLoesung').className = 'loesung';
+    $('gmZettel').hidden = true;
+    $('zug').hidden = true;
+    $('gmBtn').hidden = true;
+    $('aufloesenBtn').hidden = true;
+    $('zurueckBtn').hidden = true;
+    zeige('screen-frage');
+    renderTeams('teams2', dranIndex(), 'ist dran');
+    let q;
+    try { q = await laden(k, w); }
+    catch (err) {
+      $('fText').textContent = 'Die Frage konnte nicht geladen werden.';
+      $('fSub').innerHTML = `${esc(err.message)}<div class="cta-row"><button class="btn primary" id="nochmalLaden">Neue Frage laden</button><button class="btn ghost" id="zumBrett">Zurück zum Brett</button></div>`;
+      $('nochmalLaden').onclick = () => oeffnen(k, w);
+      $('zumBrett').onclick = () => { S.offen = null; sichern(); brett(); };
+      return;
+    }
+    if (S.offen?.k !== k || S.offen?.w !== w) return; // inzwischen woanders
+    aktuell = { k, w, q };
+    $('fText').textContent = q.q;
+    $('fText').classList.toggle('emoji', !/[\p{L}\p{N}]/u.test(q.q)); // reine Emoji-Fragen groß
+    $('fText').classList.toggle('lang', q.q.length > 110);
+    $('fText').classList.toggle('schild', !!q.schild);
+    $('fSub').textContent = q.sub || '';
+    $('fMedien').innerHTML =
+      (q.bild && q.zoom ? `<div class="zoombox" style="--z:${q.zoom};--o:${zufall(25, 75)}% ${zufall(25, 75)}%"><img src="${esc(q.bild)}" alt=""></div>` : '') +
+      (q.bild && !q.zoom ? `<img src="${esc(q.bild)}" alt="" class="${q.silhouette ? 'silhouette' : ''} ${k === 'flaggen' ? 'flagge' : ''}">` : '') +
+      (q.audio ? `<audio controls preload="none" src="${esc(q.audio)}"></audio>` : '');
+    $('fLoesung').innerHTML = esc(q.a) + (q.info ? `<small>${esc(q.info)}</small>` : '');
+    $('gmZettel').innerHTML = `${esc(q.a)}<small>Nur für dich, vor dem Zeigen wieder zudecken${q.info ? ' · ' + esc(q.info) : ''}</small>`;
+    $('aufloesenBtn').hidden = false;
+    renderZug();
+  }
+
+  // Ist ein Team dran, gibt es nur ✔/✘ für dieses Team. Lag es falsch, wählt der GM, wer abräumen will (freiwillig).
+  function renderZug() {
+    const d = dranIndex(), { w } = aktuell;
+    const schon = S.offen.versucht.map(i => esc(S.teams[i].name)).join(', ');
+    $('zug').hidden = false;
+    $('zug').style.setProperty('--c', d >= 0 ? S.teams[d].farbe : 'var(--gold-hi)');
+    $('zug').innerHTML = (d >= 0 ? `
+      <div class="ansage">${teamName(d)} ${S.offen.klauer != null ? 'will abräumen' : 'ist dran'}</div>
+      <div class="knoepfe">
+        <button class="btn ok" data-r="1">✔ Richtig · +${punkte(w)}</button>
+        <button class="btn nein" data-r="0">✘ Falsch${S.offen.klauer != null ? '' : ' / keine Antwort'} · −${punkte(w / 2)}</button>
+      </div>` : `
+      <div class="ansage">Will ein anderes Team abräumen?</div>
+      <div class="knoepfe">${uebrig().map(i =>
+        `<button class="btn" style="border-color:${S.teams[i].farbe};color:${S.teams[i].farbe}" data-klau="${i}">${esc(S.teams[i].name)}</button>`).join('')}</div>
+      <div class="warum">Freiwillig: Wer richtig liegt, bekommt +${punkte(w)}, wer falsch liegt, verliert ${punkte(w / 2)}.</div>`)
+      + (schon ? `<div class="schon">Schon falsch: ${schon}</div>` : '');
+    $('aufloesenBtn').textContent = d >= 0 && !S.offen.versucht.length ? 'Keiner weiß es · Auflösen' : 'Keiner will · Auflösen';
+    $('gmBtn').hidden = S.streamer;
+    $('gmBtn').textContent = $('gmZettel').hidden ? '👁 Lösung ansehen (nur GM)' : '🙈 Lösung zudecken';
+    renderTeams('teams2', d, S.offen.klauer != null ? 'räumt ab?' : 'ist dran');
+    gmMelden();
+  }
+  $('gmBtn').addEventListener('click', () => {
+    if (!aktuell) return;
+    $('gmZettel').hidden = !$('gmZettel').hidden;
+    renderZug();
+  });
+  $('zug').addEventListener('click', e => {
+    if (!aktuell) return;
+    const klau = e.target.closest('button[data-klau]');
+    if (klau) { S.offen.klauer = +klau.dataset.klau; sichern(); return renderZug(); }
+    const b = e.target.closest('button[data-r]');
+    if (!b) return;
+    const t = dranIndex(), { w } = aktuell;
+    $('gmZettel').hidden = true; // nach dem Bewerten wieder zu
+    if (b.dataset.r === '1') {
+      S.teams[t].punkte += w;
+      window.fx?.burst('coins', w >= 1000 ? 1.5 : 1);
+      return aufloesen(t);
+    }
+    S.teams[t].punkte -= w / 2;
+    S.offen.versucht.push(t);
+    S.offen.klauer = null;
+    if (!uebrig().length) return aufloesen(-1);
+    sichern();
+    renderZug();
+  });
+
+  // Lösung für alle aufdecken. gewinner: Team-Index oder -1, wenn keiner richtig lag
+  function aufloesen(gewinner) {
+    if (!aktuell) return;
+    S.waehlt = (S.waehlt + 1) % S.teams.length; // strikt abwechselnd: nach jeder Frage wählt das nächste Team
+    S.weg.push(feldKey(aktuell.k, aktuell.w));
+    S.offen = null;
+    sichern();
+    $('fLoesung').classList.add('on');
+    $('gmZettel').hidden = true;
+    $('fMedien').querySelector('img')?.classList.remove('silhouette');
+    $('fMedien').querySelector('.zoombox')?.classList.add('auf');
+    if (aktuell.q.loesungsbild) $('fMedien').insertAdjacentHTML('beforeend', `<img src="${esc(aktuell.q.loesungsbild)}" alt="">`);
+    $('zug').style.setProperty('--c', gewinner >= 0 ? S.teams[gewinner].farbe : 'var(--rule-soft)');
+    $('zug').innerHTML = `<div class="ansage" style="margin:0">${gewinner >= 0 ? `${teamName(gewinner)} räumt ab: +${punkte(aktuell.w)}` : 'Keiner lag richtig'}</div>`;
+    $('gmBtn').hidden = true;
+    $('aufloesenBtn').hidden = true;
+    $('zurueckBtn').hidden = false;
+    renderTeams('teams2', gewinner, gewinner >= 0 ? 'räumt ab' : '');
+    aktuell = null;
+    gmMelden();
+  }
+  $('aufloesenBtn').addEventListener('click', () => aufloesen(-1));
+  $('zurueckBtn').addEventListener('click', () => {
+    $('fMedien').querySelector('audio')?.pause();
+    rundeFertig() ? rundeVorbei() : brett();
+  });
+
+  /* ————— Rundenende und Sieg ————— */
+  function rundeVorbei() {
+    kanal?.postMessage({});
+    if (S.runde < S.runden.length - 1) {
+      const naechste = S.runden[S.runde + 1];
+      $('pauseKicker').textContent = `Runde ${S.runde + 1} ist durch`;
+      $('pauseTitel').textContent = `Runde ${S.runde + 2}`;
+      $('pauseText').textContent = `Jetzt wird's teuer: ${naechste.map(punkte).join(', ')} Punkte. Jeder kann noch aufholen.`;
+      zeige('screen-pause');
+      renderTeams('teams3', -1);
+      return;
+    }
+    const rang = [...S.teams].sort((a, b) => b.punkte - a.punkte);
+    const sieger = rang.filter(t => t.punkte === rang[0].punkte);
+    $('sieger').textContent = sieger.map(t => t.name).join(' & ');
+    $('rang').innerHTML = rang.map(t => `<div><span style="color:${t.farbe}">${esc(t.name)}</span><span>${punkte(t.punkte)}</span></div>`).join('');
+    zeige('screen-ende');
+    clearGame(SPEICHER);
+    window.fx?.burst('confetti', 1.5);
+  }
+  $('weiterRundeBtn').addEventListener('click', () => {
+    S.runde++;
+    S.weg = [];
+    sichern();
+    brett();
+  });
+  $('nochmalBtn').addEventListener('click', () => {
+    teamsSetup = S.teams.map(t => t.name);
+    S = null;
+    renderSetup();
+    zeige('screen-setup');
+  });
+  $('abbrechenBtn').addEventListener('click', () => {
+    if (!confirm('Spiel wirklich beenden? Der Spielstand geht verloren.')) return;
+    clearGame(SPEICHER);
+    kanal?.postMessage({});
+    $('nochmalBtn').click();
+  });
+
+  // Gamemaster-Fenster, das später geöffnet wird, bekommt die aktuelle Frage
+  kanal?.addEventListener('message', ({ data }) => { if (data.hallo) gmMelden(); });
+
+  renderSetup();
+})();
+</script>
+</body>
+</html>

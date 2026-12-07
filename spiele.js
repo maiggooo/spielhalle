@@ -4,6 +4,7 @@
 // n: Name, p: Datei, bg/fg: Farben, d: Symbol (ein SVG-Pfad, viewBox 64)
 const SPIELE = [
   { n: 'Der Dümmste fliegt',  p: 'derduemmstefliegt.html', bg: '#2B4BFF', fg: '#FFFFFF', d: 'M4 30l56-22-20 48-9-19z' },
+  { n: 'Abräumen',            p: 'abraeumen.html',         bg: '#0E6B4A', fg: '#FFC531', d: 'M6 8h16v14H6zM24 8h16v14H24zM42 8h16v14H42zM6 25h16v14H6zM24 25h16v14H24zM42 25h16v14H42zM6 42h52v14H6z' },
   { n: 'Zündschnur',          p: 'zuendschnur.html',       bg: '#C8371D', fg: '#FFFFFF', d: 'M10 38a18 18 0 1 0 36 0a18 18 0 1 0-36 0zM38 22l8-10 4 4-8 10zM54 0l2 5 5 2-5 2-2 5-2-5-5-2 5-2z' },
   { n: 'Stirnraten',          p: 'stirnraten.html',        bg: '#FF86BC', fg: '#16161A', d: 'M15 44a17 17 0 1 0 34 0a17 17 0 1 0-34 0zM18 6h28v18H18z' },
   { n: 'Wizard',              p: 'wizard.html',            bg: '#5B33C4', fg: '#FFC531', d: 'M34 4l13 37H17zM5 49a27 7 0 1 0 54 0a27 7 0 1 0-54 0z' },
