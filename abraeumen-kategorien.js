@@ -102,16 +102,18 @@ const OHNE_UMRISS = ['xk', 'tv', 'mh', 'fm'];
 // Stadtstaaten: Frage nach der Hauptstadt wäre geschenkt
 const STADTSTAATEN = ['lu', 'sg', 'mc', 'sm', 'va', 'dj'];
 
-/* ————— Pokémon: bekannteste zuerst, dann nach Generation ————— */
+/* ————— Pokémon: nur die ersten 151 plus die bekanntesten späteren, leicht → schwer ————— */
 const POKEMON_LEICHT = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 16, 19, 23, 24, 25, 26, 27, 35, 37, 38, 39, 41, 43, 50, 52, 54, 58, 59, 60, 63, 66, 68, 74,
   77, 79, 81, 92, 93, 94, 95, 98, 104, 106, 107, 109, 113, 116, 121, 122, 124, 125, 126, 129, 130, 131, 132, 133, 134, 135, 136,
-  137, 138, 143, 144, 145, 146, 147, 149, 150, 151, 152, 155, 158, 175, 196, 197, 249, 250, 384, 448, 470, 471, 658, 700, 778
+  137, 138, 143, 144, 145, 146, 147, 149, 150, 151
 ];
-const POKEMON_STUFEN = [
-  POKEMON_LEICHT, bereich(1, 151), bereich(152, 251), bereich(252, 386), bereich(387, 493),
-  bereich(494, 649), bereich(650, 809), bereich(810, 1025)
+const POKEMON_SPAETER = [
+  152, 155, 158, 172, 175, 196, 197, 202, 212, 214, 243, 244, 245, 248, 249, 250, 251, 252, 255, 257, 258, 282, 306, 359, 373,
+  376, 380, 381, 382, 383, 384, 385, 386, 393, 445, 448, 470, 471, 483, 484, 487, 491, 493, 494, 571, 643, 644, 658, 700, 722,
+  725, 728, 778, 888, 889, 906, 909, 912, 1007, 1008
 ];
+const POKEMON = [...new Set([...POKEMON_LEICHT, ...bereich(1, 151), ...POKEMON_SPAETER])];
 
 /* ————— Songs (Suchbegriffe für iTunes), bekannteste zuerst ————— */
 const SONGS = [
@@ -630,7 +632,7 @@ const KATEGORIEN = [
   {
     id: 'pokemon', name: 'Wer ist das Pokémon?', emoji: '⚡',
     async frage(stufe, nimm) {
-      const id = nimm(POKEMON_STUFEN[stufe - 1]);
+      const id = nimm(fenster(POKEMON, stufe));
       const d = await holeJSON(`https://pokeapi.co/api/v2/pokemon-species/${id}`);
       return {
         q: 'Wer ist das Pokémon?',
@@ -719,7 +721,7 @@ const KATEGORIEN = [
     }
   },
   {
-    id: 'zuerst', name: 'Was war zuerst?', emoji: '⏳',
+    id: 'zuerst', name: 'Was war zuerst?', emoji: '⏳', joker: false,
     async frage(stufe, nimm) {
       const [min, max] = ZUERST_ABSTAND[stufe - 1];
       const { ev, datum } = await ereignisse();

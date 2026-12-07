@@ -132,6 +132,43 @@
   .btn.ok { border-color:var(--ok); color:var(--ok); }
   .btn.nein { border-color:#FF6B6B; color:#FF8A8A; }
   .schon { margin-top:10px; font-size:14px; color:var(--muted); }
+
+  /* Richtig / Falsch: Karte hüpft grün, wackelt rot, Punkte fliegen hoch */
+  .team { position:relative; }
+  .teams.fokus .team.jubel, .team.jubel { animation:jubel .9s cubic-bezier(.34,1.56,.64,1); }
+  .teams.fokus .team.patzer, .team.patzer { animation:wackeln .6s; }
+  .zug.richtig { animation:gruen 1.1s ease-out; }
+  .zug.falsch { animation:wackeln .6s, rot 1.1s ease-out; }
+  .loesung.on { animation:aufpoppen .6s cubic-bezier(.34,1.56,.64,1); }
+  .schwebe { position:absolute; left:50%; top:50%; z-index:5; pointer-events:none; white-space:nowrap;
+    font:400 clamp(26px, 4vw, 40px) var(--display); animation:schweben 1.4s ease-out forwards; }
+  .schwebe.plus { color:var(--ok); text-shadow:0 0 14px var(--ok); }
+  .schwebe.minus { color:#FF6B6B; text-shadow:0 0 14px #FF6B6B; }
+  @keyframes jubel { 0% { transform:scale(1); } 35% { transform:scale(1.3) rotate(-3deg); box-shadow:0 0 0 4px var(--ok), 0 0 50px var(--ok); } 100% { transform:scale(1.08); } }
+  @keyframes wackeln { 0%, 100% { translate:0; } 15%, 55% { translate:-10px; } 35%, 75% { translate:10px; } }
+  @keyframes gruen { from { background:var(--ok-soft); box-shadow:0 0 0 4px var(--ok), 0 0 60px var(--ok); } }
+  @keyframes rot { from { background:#4A0E12; box-shadow:0 0 0 4px #FF6B6B, 0 0 60px #FF6B6B; } }
+  @keyframes aufpoppen { from { transform:scale(.6); opacity:0; } }
+  @keyframes schweben { from { transform:translate(-50%, -50%) scale(.5); opacity:0; } 25% { transform:translate(-50%, -50%) scale(1.4); opacity:1; } to { transform:translate(-50%, -110%) scale(1.6); opacity:0; } }
+  @media (prefers-reduced-motion: reduce) { .team.jubel, .team.patzer, .zug.richtig, .zug.falsch, .loesung.on, .schwebe { animation:none; } .schwebe { display:none; } }
+
+  /* Ganz nah dran: GM zieht das Bild zurecht */
+  .zoombox { position:relative; touch-action:none; cursor:grab; }
+  .zoombox:active { cursor:grabbing; }
+  .zoombox.auf { cursor:auto; }
+  .zoombox:not(.auf)::after { content:'✋ ziehen zum Verschieben'; position:absolute; right:8px; bottom:8px; padding:3px 10px; border-radius:999px;
+    background:rgba(0,0,0,.6); color:#fff; font-size:12px; pointer-events:none; }
+
+  /* Joker: Lücken für die Lösung, je Klick ein Buchstabe mehr */
+  .joker { margin-top:16px; font:700 clamp(22px, 4vw, 38px) 'Courier New', monospace; letter-spacing:.25em; white-space:pre-wrap; color:var(--gold-hi); }
+  .joker:empty { display:none; }
+  .joker.richtig { animation:aufpoppen .4s; }
+
+  /* Punkte nachträglich ändern */
+  dialog.punkte { margin:auto; border:2px solid var(--rule); border-radius:18px; background:var(--paper-2); color:inherit; padding:22px; width:min(420px, 92vw); }
+  dialog.punkte::backdrop { background:rgba(0,0,0,.6); }
+  dialog.punkte label { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:10px 0; font-weight:800; color:var(--c); }
+  dialog.punkte input { width:130px; padding:8px 10px; border-radius:10px; border:2px solid var(--c); background:var(--dark); color:#fff; font:400 22px var(--display); text-align:right; }
   /* Nur für den Gamemaster (Handy-Modus) */
   .gmzettel { max-width:900px; margin:14px auto 0; padding:12px 16px; border:2px dashed var(--gold-hi); border-radius:12px; background:#000; color:#fff; font-size:22px; font-weight:800; }
   .gmzettel small { display:block; font-size:13px; font-weight:500; color:var(--muted); }
@@ -207,7 +244,7 @@
       <div class="kicker" id="rundeTitel"></div>
       <div class="brett" id="brett"></div>
       <div class="ansage" id="wer"></div>
-      <div class="cta-row"><button class="btn ghost" id="abbrechenBtn">Spiel beenden</button></div>
+      <div class="cta-row"><button class="btn ghost punkteBtn">✎ Punkte anpassen</button><button class="btn ghost" id="abbrechenBtn">Spiel beenden</button></div>
     </section>
 
     <!-- FRAGE -->
@@ -218,12 +255,15 @@
         <div class="frage" id="fText"></div>
         <div class="sub" id="fSub"></div>
         <div class="medien" id="fMedien"></div>
+        <div class="joker" id="fJoker"></div>
         <div class="loesung" id="fLoesung"></div>
       </div>
       <div class="gmzettel" id="gmZettel" hidden></div>
       <div class="zug" id="zug"></div>
       <div class="cta-row">
+        <button class="btn" id="jokerBtn" hidden>🃏 Joker: ein Buchstabe</button>
         <button class="btn" id="gmBtn">👁 Lösung aufdecken (nur GM)</button>
+        <button class="btn ghost punkteBtn" id="punkteBtn2" hidden>✎ Punkte anpassen</button>
         <button class="btn ghost" id="aufloesenBtn">Keiner weiß es · Auflösen</button>
         <button class="btn primary" id="zurueckBtn" hidden>Zurück zum Brett →</button>
       </div>
@@ -246,6 +286,13 @@
       <div class="cta-row"><button class="btn primary" id="nochmalBtn">Neues Spiel ↺</button></div>
     </section>
   </main>
+  <dialog class="punkte" id="punkteDlg">
+    <form method="dialog">
+      <div class="kicker">Punkte anpassen</div>
+      <div id="punkteFelder"></div>
+      <div class="cta-row"><button class="btn primary">Fertig</button></div>
+    </form>
+  </dialog>
 
   <!-- Gamemaster-Fenster (abraeumen.html?gm) -->
   <section id="gm">
@@ -429,10 +476,44 @@
     [...el.children].forEach((div, i) => {
       div.classList.toggle('dran', i === hervor);
       div.querySelector('.tag').textContent = tag || '';
-      const p = div.querySelector('.p'), txt = punkte(S.teams[i].punkte);
-      if ((p.dataset.fxText ?? p.textContent) !== txt) window.fx ? fx.roll(p, txt) : p.textContent = txt;
     });
+    zahlenZeigen();
   }
+  function zahlenZeigen() {
+    document.querySelectorAll('.teams').forEach(el => [...el.children].forEach((div, i) => {
+      const p = div.querySelector('.p'), txt = S.teams[i] && punkte(S.teams[i].punkte);
+      if (p && txt && (p.dataset.fxText ?? p.textContent) !== txt) window.fx ? fx.roll(p, txt) : p.textContent = txt;
+    }));
+  }
+  // Animation neu anstoßen (auch wenn sie gerade läuft)
+  function effekt(el, cls) {
+    if (!el) return;
+    el.classList.remove('richtig', 'falsch', 'jubel', 'patzer');
+    void el.offsetWidth;
+    el.classList.add(cls);
+    clearTimeout(el[cls]);
+    el[cls] = setTimeout(() => el.classList.remove(cls), 1200);
+  }
+  function schwebe(t, text, art) {
+    const div = $('teams2').children[t];
+    div?.insertAdjacentHTML('beforeend', `<div class="schwebe ${art}">${text}</div>`);
+    setTimeout(() => div?.querySelector('.schwebe')?.remove(), 1500);
+  }
+
+  /* ————— Punkte nachträglich anpassen ————— */
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.punkteBtn') || !S) return;
+    $('punkteFelder').innerHTML = S.teams.map((t, i) =>
+      `<label style="--c:${t.farbe}">${esc(t.name)}<input type="number" step="50" inputmode="numeric" data-i="${i}" value="${t.punkte}"></label>`).join('');
+    $('punkteDlg').showModal();
+  });
+  $('punkteFelder').addEventListener('input', e => {
+    const i = e.target.dataset.i, v = e.target.valueAsNumber;
+    if (i == null || !Number.isFinite(v)) return;
+    S.teams[i].punkte = v;
+    sichern();
+    zahlenZeigen();
+  });
   const teamName = i => `<b style="--c:${S.teams[i].farbe}">${esc(S.teams[i].name)}</b>`;
 
   /* ————— Fragen laden ————— */
@@ -527,6 +608,9 @@
     $('fText').className = 'frage';
     $('fSub').textContent = '';
     $('fMedien').innerHTML = '';
+    $('fJoker').textContent = '';
+    $('jokerBtn').hidden = true;
+    $('punkteBtn2').hidden = true;
     $('fLoesung').className = 'loesung';
     $('gmZettel').hidden = true;
     $('zug').hidden = true;
@@ -552,14 +636,52 @@
     $('fText').classList.toggle('schild', !!q.schild);
     $('fSub').textContent = q.sub || '';
     $('fMedien').innerHTML =
-      (q.bild && q.zoom ? `<div class="zoombox" style="--z:${q.zoom};--o:${zufall(25, 75)}% ${zufall(25, 75)}%"><img src="${esc(q.bild)}" alt=""></div>` : '') +
+      (q.bild && q.zoom ? `<div class="zoombox" style="--z:${q.zoom};--o:${zufall(25, 75)}% ${zufall(25, 75)}%"><img src="${esc(q.bild)}" alt="" draggable="false"></div>` : '') +
       (q.bild && !q.zoom ? `<img src="${esc(q.bild)}" alt="" class="${q.silhouette ? 'silhouette' : ''} ${k === 'flaggen' ? 'flagge' : ''}">` : '') +
       (q.audio ? `<audio controls preload="none" src="${esc(q.audio)}"></audio>` : '');
     $('fLoesung').innerHTML = esc(q.a) + (q.info ? `<small>${esc(q.info)}</small>` : '');
     $('gmZettel').innerHTML = `${esc(q.a)}<small>Nur für dich, vor dem Zeigen wieder zudecken${q.info ? ' · ' + esc(q.info) : ''}</small>`;
     $('aufloesenBtn').hidden = false;
+    $('jokerBtn').hidden = kat.joker === false || (q.a.match(/\p{L}/gu) || []).length < 3; // Zahlen-Antworten: kein Joker
+    zeigJoker();
     renderZug();
   }
+
+  /* ————— Joker: Lücken für die Lösung, jeder Klick deckt einen Buchstaben auf (einer bleibt immer zu) ————— */
+  const zeichen = () => [...aktuell.q.a];
+  const istLuecke = c => /[\p{L}\p{N}]/u.test(c);
+  function zeigJoker() {
+    const tipp = S.offen.tipp || [];
+    $('fJoker').textContent = tipp.length ? zeichen().map((c, i) => istLuecke(c) && !tipp.includes(i) ? '_' : c).join('') : '';
+    $('jokerBtn').disabled = zeichen().filter((c, i) => istLuecke(c) && !tipp.includes(i)).length <= 1;
+  }
+  $('jokerBtn').addEventListener('click', () => {
+    if (!aktuell) return;
+    const tipp = S.offen.tipp ||= [];
+    const zu = zeichen().map((c, i) => i).filter(i => istLuecke(zeichen()[i]) && !tipp.includes(i));
+    if (zu.length > 1) tipp.push(zu[Math.floor(Math.random() * zu.length)]);
+    sichern();
+    zeigJoker();
+    effekt($('fJoker'), 'richtig');
+  });
+
+  /* ————— Ganz nah dran: GM zieht den Ausschnitt zurecht, solange nicht aufgelöst ————— */
+  $('fMedien').addEventListener('pointerdown', e => {
+    const box = e.target.closest('.zoombox');
+    if (!box || box.classList.contains('auf')) return;
+    e.preventDefault();
+    box.setPointerCapture(e.pointerId);
+    const z = +box.style.getPropertyValue('--z'), x0 = e.clientX, y0 = e.clientY;
+    const [ox, oy] = box.style.getPropertyValue('--o').split(' ').map(parseFloat);
+    const klemm = v => Math.min(100, Math.max(0, v));
+    // Bild folgt dem Finger: Ursprung wandert entgegen, umgerechnet über die Vergrößerung
+    const zieh = ev => box.style.setProperty('--o',
+      `${klemm(ox - (ev.clientX - x0) / (box.clientWidth * (z - 1)) * 100)}% ${klemm(oy - (ev.clientY - y0) / (box.clientHeight * (z - 1)) * 100)}%`);
+    const los = () => { box.removeEventListener('pointermove', zieh); box.removeEventListener('pointerup', los); box.removeEventListener('pointercancel', los); };
+    box.addEventListener('pointermove', zieh);
+    box.addEventListener('pointerup', los);
+    box.addEventListener('pointercancel', los);
+  });
 
   // Ist ein Team dran, gibt es nur ✔/✘ für dieses Team. Lag es falsch, wählt der GM, wer abräumen will (freiwillig).
   function renderZug() {
@@ -600,14 +722,21 @@
     if (b.dataset.r === '1') {
       S.teams[t].punkte += w;
       window.fx?.burst('coins', w >= 1000 ? 1.5 : 1);
-      return aufloesen(t);
+      if (w >= 1000) window.fx?.burst('confetti', .7);
+      aufloesen(t);
+      effekt($('zug'), 'richtig');
+      effekt($('teams2').children[t], 'jubel');
+      return schwebe(t, `+${punkte(w)}`, 'plus');
     }
     S.teams[t].punkte -= w / 2;
     S.offen.versucht.push(t);
     S.offen.klauer = null;
-    if (!uebrig().length) return aufloesen(-1);
-    sichern();
-    renderZug();
+    navigator.vibrate?.(200);
+    if (!uebrig().length) aufloesen(-1);
+    else { sichern(); renderZug(); }
+    effekt($('zug'), 'falsch');
+    effekt($('teams2').children[t], 'patzer');
+    schwebe(t, `−${punkte(w / 2)}`, 'minus');
   });
 
   // Lösung für alle aufdecken. gewinner: Team-Index oder -1, wenn keiner richtig lag
@@ -626,6 +755,9 @@
     $('zug').innerHTML = `<div class="ansage" style="margin:0">${gewinner >= 0 ? `${teamName(gewinner)} räumt ab: +${punkte(aktuell.w)}` : 'Keiner lag richtig'}</div>`;
     $('gmBtn').hidden = true;
     $('aufloesenBtn').hidden = true;
+    $('jokerBtn').hidden = true;
+    $('fJoker').textContent = '';
+    $('punkteBtn2').hidden = false;
     $('zurueckBtn').hidden = false;
     renderTeams('teams2', gewinner, gewinner >= 0 ? 'räumt ab' : '');
     aktuell = null;
