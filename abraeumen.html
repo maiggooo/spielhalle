@@ -183,6 +183,34 @@
   /* Ton an/aus, immer erreichbar */
   .tonBtn { position:fixed; right:14px; bottom:14px; z-index:50; width:46px; height:46px; border-radius:50%; border:2px solid var(--rule); background:var(--dark); font-size:20px; cursor:pointer; }
 
+  /* Streamer-Modus: GM-Werkzeuge nur im GM-Fenster */
+  body.streamer .gmnur { display:none !important; }
+
+  /* Online: Raum-Leiste beim GM */
+  .raum { max-width:900px; margin:0 auto 10px; padding:8px 14px; border:2px dashed var(--gold-hi); border-radius:14px; font-size:14px; text-align:left; }
+  .raum[hidden] { display:none; }
+  .raum summary { cursor:pointer; font-weight:800; }
+  .raum .code { font:400 22px var(--display); color:var(--gold-hi); letter-spacing:.12em; }
+  .raum ul { margin:8px 0 0; padding-left:20px; }
+  .raum .btn { padding:6px 12px; font-size:12px; margin-left:6px; }
+  .raum .buzz { margin-top:6px; color:var(--gold-hi); font-weight:800; }
+
+  /* Online: Mitspieler-Ansicht */
+  #spieler { display:none; }
+  body.spieler #spieler { display:block; }
+  body.spieler .wrap > :not(#spieler):not(.tonBtn), body.spieler .ads-side { display:none !important; }
+  body.spieler .zoombox::after { display:none; }
+  body.spieler .zoombox { cursor:auto; }
+  #spieler .ich { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:6px 0 10px; font-size:13px; color:var(--ink-soft); }
+  #spieler .feld { cursor:default; }
+  #spieler .feld:hover { transform:none; }
+  .buzzer { display:block; width:min(260px, 70vw); aspect-ratio:1; margin:22px auto 0; border-radius:50%; border:6px solid #fff;
+    background:radial-gradient(circle at 35% 30%, #ff7b7b, #c4142a 70%); color:#fff; font:400 clamp(34px, 9vw, 56px) var(--display);
+    box-shadow:0 10px 0 #7a0a18, 0 0 40px rgba(255,60,60,.6); cursor:pointer; touch-action:manipulation; }
+  .buzzer:active { transform:translateY(8px); box-shadow:0 2px 0 #7a0a18, 0 0 30px rgba(255,60,60,.6); }
+  .buzzer:disabled { filter:grayscale(1); opacity:.5; }
+  .teamwahl { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:14px; }
+
   /* Punkte nachträglich ändern */
   dialog.punkte { margin:auto; border:2px solid var(--rule); border-radius:18px; background:var(--paper-2); color:inherit; padding:22px; width:min(420px, 92vw); }
   dialog.punkte::backdrop { background:rgba(0,0,0,.6); }
@@ -235,6 +263,7 @@
   </div>
 
   <main>
+    <div class="raum" id="raum" hidden></div>
     <!-- SETUP -->
     <section class="screen on" id="screen-setup">
       <div class="setting">
@@ -274,6 +303,11 @@
         </label>
       </div>
       <div class="setting">
+        <label class="check"><input type="checkbox" id="onlineIn">
+          <span>Online-Raum<small>Mitspieler machen mit dem eigenen Handy mit: Sie sehen Brett und Fragen, hören die Musik und buzzern, wenn ein Team danebenliegt. Du bist Gamemaster auf diesem Gerät, ein Fenster reicht.</small></span>
+        </label>
+      </div>
+      <div class="setting">
         <label class="check"><input type="checkbox" id="streamerIn">
           <span>Streamer-Modus<small>Für den Stream vom PC: Die Lösung steht nur im Gamemaster-Fenster, nie im Spielfenster. Ohne Haken (Handy-Modus) deckst du die Lösung auf dem Handy kurz für dich auf.</small></span>
         </label>
@@ -300,15 +334,15 @@
         <div class="sub" id="fSub"></div>
         <div class="medien" id="fMedien"></div>
         <div class="joker" id="fJoker"></div>
-        <div class="uhr" id="uhr" hidden><button class="btn" id="uhrBtn" type="button"></button><div class="balken" hidden><i></i></div><b></b></div>
+        <div class="uhr" id="uhr" hidden><button class="btn gmnur" id="uhrBtn" type="button"></button><div class="balken" hidden><i></i></div><b></b></div>
         <div class="loesung" id="fLoesung"></div>
       </div>
       <div class="gmzettel" id="gmZettel" hidden></div>
       <div class="zug" id="zug"></div>
       <div class="cta-row">
-        <button class="btn" id="jokerBtn" hidden>🃏 Joker: ein Buchstabe</button>
-        <button class="btn ghost" id="uhrStopBtn" hidden>⏹ Timer stoppen</button>
-        <button class="btn ghost" id="neuFrageBtn" hidden>🔄 Andere Frage</button>
+        <button class="btn gmnur" id="jokerBtn" hidden>🃏 Joker: ein Buchstabe</button>
+        <button class="btn ghost gmnur" id="uhrStopBtn" hidden>⏹ Timer stoppen</button>
+        <button class="btn ghost gmnur" id="neuFrageBtn" hidden>🔄 Andere Frage</button>
         <button class="btn" id="gmBtn">👁 Lösung aufdecken (nur GM)</button>
         <button class="btn ghost punkteBtn" id="punkteBtn2" hidden>✎ Punkte anpassen</button>
         <button class="btn ghost" id="aufloesenBtn">Keiner weiß es · Auflösen</button>
@@ -347,6 +381,9 @@
       <div class="cta-row"><button class="btn primary">Fertig</button></div>
     </form>
   </dialog>
+
+  <!-- Mitspieler (abraeumen.html?raum=CODE), wird von abraeumen-online.js gefüllt -->
+  <section id="spieler"><p class="sub">Verbinde mit dem Raum …</p></section>
 
   <!-- Gamemaster-Fenster (abraeumen.html?gm) -->
   <section id="gm">
@@ -388,6 +425,60 @@
   // Nur Kategorien, die für jeden Punktwert eine Frage liefern können
   const KATS = KATEGORIEN.filter(k => k.frage || Object.keys(STUFE).every(w => k.fragen?.[w]?.length));
   const katVon = id => KATS.find(k => k.id === id);
+
+  /* ————— Töne: im Browser erzeugt, kein Download. 🔊/🔇 unten rechts, wird gemerkt ————— */
+  let tonAn = localStorage.getItem('abraeumen-ton') !== 'aus', ac;
+  const TOENE = { // [Frequenz, Start s, Wellenform, Dauer s]
+    richtig: [[523, 0], [659, .09], [784, .18], [1047, .27, 'triangle', .4]],
+    falsch: [[196, 0, 'sawtooth', .35], [147, .2, 'sawtooth', .5]],
+    joker: [[880, 0], [1320, .07]],
+    feld: [[392, 0, 'sine', .12], [587, .06, 'sine', .2]],
+    tick: [[1400, 0, 'square', .04]],
+    um: [[880, 0, 'square', .15], [660, .2, 'square', .15], [880, .4, 'square', .15], [660, .6, 'square', .35]],
+    sieg: [[523, 0], [659, .14], [784, .28], [1047, .42, 'triangle', .3], [784, .62, 'triangle', .12], [1047, .74, 'triangle', .7]]
+  };
+  function ton(art) {
+    if (!tonAn) return;
+    try {
+      ac ??= new (window.AudioContext || window.webkitAudioContext)();
+      ac.resume();
+      const t0 = ac.currentTime;
+      for (const [f, t, typ = 'triangle', d = .18] of TOENE[art]) {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = typ;
+        o.frequency.value = f;
+        g.gain.setValueAtTime(.0001, t0 + t);
+        g.gain.exponentialRampToValueAtTime(typ === 'triangle' || typ === 'sine' ? .3 : .12, t0 + t + .01);
+        g.gain.exponentialRampToValueAtTime(.0001, t0 + t + d);
+        o.connect(g).connect(ac.destination);
+        o.start(t0 + t);
+        o.stop(t0 + t + d + .02);
+      }
+    } catch {}
+  }
+  const tonZeigen = () => { $('tonBtn').textContent = tonAn ? '🔊' : '🔇'; $('tonBtn').title = tonAn ? 'Ton aus' : 'Ton an'; };
+  tonZeigen();
+  $('tonBtn').addEventListener('click', () => {
+    tonAn = !tonAn;
+    localStorage.setItem('abraeumen-ton', tonAn ? 'an' : 'aus');
+    tonZeigen();
+    ton('feld');
+  });
+
+  /* ————— Online: Firebase und abraeumen-online.js erst laden, wenn jemand einen Raum öffnet oder beitritt ————— */
+  const FIREBASE = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-';
+  const onlineLaden = () => window.abrOnlineGeladen ??= [`${FIREBASE}app-compat.js`, `${FIREBASE}database-compat.js`, `${FIREBASE}auth-compat.js`, 'multiplayer.js', 'abraeumen-online.js']
+    .reduce((kette, src) => kette.then(() => new Promise((ok, fehler) => document.head.append(Object.assign(document.createElement('script'),
+      { src, onload: ok, onerror: () => fehler(new Error(`${src} lädt nicht`)) })))), Promise.resolve());
+
+  /* ————— Mitspieler-Ansicht (abraeumen.html?raum=CODE): eigenes Handy, Brett, Frage, Buzzer ————— */
+  const RAUM = new URLSearchParams(location.search).get('raum');
+  if (RAUM) {
+    document.body.classList.add('spieler');
+    onlineLaden().then(() => abrSpieler(RAUM.toUpperCase(), { $, esc, punkte, ton }))
+      .catch(e => { $('spieler').innerHTML = `<p class="sub">Online geht gerade nicht: ${esc(e.message)}</p>`; });
+    return;
+  }
 
   /* ————— Gamemaster-Fenster ————— */
   if (new URLSearchParams(location.search).has('gm')) {
@@ -554,6 +645,7 @@
       kats2: KATS.filter(k => kats2Setup.includes(k.id)).map(k => k.id),
       runden: UMFANG[umfangSetup].runden,
       streamer: $('streamerIn').checked,
+      online: $('onlineIn').checked || null, // wird zum Raumcode, sobald der Raum steht
       timer: $('timerIn').checked ? Math.max(5, +$('timerSek').value || 20) : 0,
       runde: 0, weg: [], benutzt: {}, offen: null,
       waehlt: Math.floor(Math.random() * teamsSetup.length)
@@ -563,11 +655,13 @@
     brett();
     window.fx?.toss(S.teams[S.waehlt].name, 'wählt zuerst!');
     if (S.streamer) open('?gm', 'abraeumen-gm'); // Gamemaster-Fenster gleich mit öffnen
+    if (S.online) onlineStarten();
   });
 
   offerResume(SPEICHER, d => d.teams.map(t => `${t.name} ${punkte(t.punkte)}`).join(' · '), d => {
     S = d;
     S.runden ??= UMFANG.erweitert.runden; // Spielstände von vor der Umfang-Auswahl
+    if (S.online) onlineStarten();
     if (S.offen) oeffnen(S.offen.k, S.offen.w);
     else if (rundeFertig()) rundeVorbei();
     else brett();
@@ -683,6 +777,7 @@
         `<button class="feld" data-k="${k}" data-w="${w}" ${S.weg.includes(feldKey(k, w)) ? 'disabled' : ''}>${punkte(w)}</button>`).join('')).join('');
     $('wer').innerHTML = `🎯 ${teamName(S.waehlt)} wählt ein Feld`;
     $('gmLink').hidden = !S.streamer;
+    document.body.classList.toggle('streamer', !!S.streamer);
     zeige('screen-brett');
     renderTeams('teams1', S.waehlt, 'wählt');
     kanal?.postMessage({});
@@ -763,52 +858,14 @@
     renderZug();
   }
 
-  /* ————— Töne: im Browser erzeugt, kein Download. 🔊/🔇 unten rechts, wird gemerkt ————— */
-  let tonAn = localStorage.getItem('abraeumen-ton') !== 'aus', ac;
-  const TOENE = { // [Frequenz, Start s, Wellenform, Dauer s]
-    richtig: [[523, 0], [659, .09], [784, .18], [1047, .27, 'triangle', .4]],
-    falsch: [[196, 0, 'sawtooth', .35], [147, .2, 'sawtooth', .5]],
-    joker: [[880, 0], [1320, .07]],
-    feld: [[392, 0, 'sine', .12], [587, .06, 'sine', .2]],
-    tick: [[1400, 0, 'square', .04]],
-    um: [[880, 0, 'square', .15], [660, .2, 'square', .15], [880, .4, 'square', .15], [660, .6, 'square', .35]],
-    sieg: [[523, 0], [659, .14], [784, .28], [1047, .42, 'triangle', .3], [784, .62, 'triangle', .12], [1047, .74, 'triangle', .7]]
-  };
-  function ton(art) {
-    if (!tonAn) return;
-    try {
-      ac ??= new (window.AudioContext || window.webkitAudioContext)();
-      ac.resume();
-      const t0 = ac.currentTime;
-      for (const [f, t, typ = 'triangle', d = .18] of TOENE[art]) {
-        const o = ac.createOscillator(), g = ac.createGain();
-        o.type = typ;
-        o.frequency.value = f;
-        g.gain.setValueAtTime(.0001, t0 + t);
-        g.gain.exponentialRampToValueAtTime(typ === 'triangle' || typ === 'sine' ? .3 : .12, t0 + t + .01);
-        g.gain.exponentialRampToValueAtTime(.0001, t0 + t + d);
-        o.connect(g).connect(ac.destination);
-        o.start(t0 + t);
-        o.stop(t0 + t + d + .02);
-      }
-    } catch {}
-  }
-  const tonZeigen = () => { $('tonBtn').textContent = tonAn ? '🔊' : '🔇'; $('tonBtn').title = tonAn ? 'Ton aus' : 'Ton an'; };
-  tonZeigen();
-  $('tonBtn').addEventListener('click', () => {
-    tonAn = !tonAn;
-    localStorage.setItem('abraeumen-ton', tonAn ? 'an' : 'aus');
-    tonZeigen();
-    ton('feld');
-  });
-
   /* ————— Timer: startet 5 s nach dem Aufdecken (Zeit zum Vorlesen), GM kann früher starten.
      Kategorie kann eine eigene Zeit haben (Zahlenreihen 10 s, Kopfrechnen 15 s) ————— */
-  let uhrLauf = null;
+  let uhrLauf = null, uhrInfo = null; // uhrInfo: { ende, sek } der laufenden Uhr, für die Mitspieler
   const uhrSek = () => aktuell && (katVon(aktuell.k).timer || S.timer);
   const uhrStop = () => { clearInterval(uhrLauf); uhrLauf = null; $('uhrStopBtn').hidden = true; };
   function uhrBereit(auto = true) {
     uhrStop();
+    uhrInfo = null;
     const sek = uhrSek();
     $('uhr').hidden = !sek;
     $('uhr').className = 'uhr';
@@ -832,6 +889,7 @@
     const sek = uhrSek(), ende = Date.now() + sek * 1000, balken = $('uhr').querySelector('i'), zahl = $('uhr').querySelector('b');
     $('uhrBtn').hidden = true;
     $('uhr').querySelector('.balken').hidden = false;
+    uhrInfo = { ende, sek };
     let zuletzt;
     const schritt = () => {
       const rest = Math.max(0, ende - Date.now()), sekunden = Math.ceil(rest / 1000);
@@ -1022,6 +1080,7 @@
     brett();
   });
   $('nochmalBtn').addEventListener('click', () => {
+    window.abrOnline?.schliessen();
     teamsSetup = S.teams.map(t => t.name);
     S = null;
     renderSetup();
@@ -1046,7 +1105,7 @@
     if (!S?.streamer || !kanal) return;
     const screen = document.querySelector('.screen.on');
     const knoepfe = [...screen.querySelectorAll('button')].filter(b =>
-      b.offsetParent && !b.closest('.teams') && b.id !== 'abbrechenBtn' && !b.classList.contains('punkteBtn')); // die öffnen Dialoge im Spielfenster
+      (b.offsetParent || b.classList.contains('gmnur') && !b.closest('[hidden]')) && !b.closest('.teams') && b.id !== 'abbrechenBtn' && !b.classList.contains('punkteBtn')); // die öffnen Dialoge im Spielfenster
     document.querySelectorAll('[data-gm]').forEach(b => { delete b.dataset.gm; }); // alte Nummern an inzwischen versteckten Knöpfen weg
     knoepfe.forEach((b, i) => { b.dataset.gm = i; });
     kanal.postMessage({
@@ -1058,8 +1117,17 @@
     });
   }
   let sendePlan;
-  new MutationObserver(() => { clearTimeout(sendePlan); sendePlan = setTimeout(knoepfeSenden, 80); })
+  new MutationObserver(() => { clearTimeout(sendePlan); sendePlan = setTimeout(() => { knoepfeSenden(); window.abrOnline?.senden(); }, 80); })
     .observe(document.querySelector('main'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'disabled', 'class'] });
+
+  // Was der Online-Host (abraeumen-online.js) vom Spiel lesen darf
+  const ABR = {
+    get S() { return S; }, get aktuell() { return aktuell; }, get uhr() { return uhrInfo; },
+    dranIndex, uebrig, katVon, werte, sichern, ton, esc, punkte, $
+  };
+  function onlineStarten() {
+    onlineLaden().then(() => abrHost(ABR)).catch(e => alert(`Der Online-Raum geht gerade nicht: ${e.message}`));
+  }
 
   renderSetup();
 })();
