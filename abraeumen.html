@@ -199,6 +199,13 @@
   #gm .frage { font-size:clamp(22px, 4vw, 40px); }
   #gm .loesung { display:block; }
   #gmDran { font-size:20px; font-weight:800; margin-top:14px; }
+  #gmKnoepfe { max-width:900px; margin:18px auto 0; }
+  #gmKnoepfe .reihe { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:12px; }
+  #gmKnoepfe .brett .kopf { min-height:56px; }
+  #gmKnoepfe .feld { font-size:clamp(14px, 2.6vw, 28px); }
+  .gmteams { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:22px; }
+  .gmteams label { display:flex; flex-direction:column; gap:4px; font-weight:800; color:var(--c); font-size:13px; text-transform:uppercase; }
+  .gmteams input { width:120px; padding:6px 8px; border-radius:10px; border:2px solid var(--c); background:var(--dark); color:#fff; font:400 20px var(--display); text-align:right; }
 
   @media (max-width:640px) {
     .brett .kopf { min-height:64px; border-radius:8px; }
@@ -242,12 +249,22 @@
         <h3><span>Wie viele Fragen?</span></h3>
         <div class="chips umfang" id="umfangChips"></div>
       </div>
+      <div class="setting" id="kats2">
+        <h3><span>Kategorien Runde 2</span><span id="katZahl2"></span></h3>
+        <p class="note" style="margin:0 0 10px">Leer lassen heißt: dieselben wie in Runde 1. Vor Runde 2 kannst du noch tauschen.</p>
+        <div class="chips" id="katChips2"></div>
+        <details class="extra"><summary>Erweitert: Wissensfragen aus „Der Dümmste fliegt“</summary><div class="chips" id="katChips2Extra"></div></details>
+        <div class="cta-row" style="justify-content:flex-start;margin-top:12px">
+          <button class="btn ghost" id="zufall2Btn" type="button">🎲 Andere als Runde 1</button>
+          <button class="btn ghost" id="leeren2Btn" type="button">Wie Runde 1</button>
+        </div>
+      </div>
       <div class="setting">
         <label class="check"><input type="checkbox" id="timerIn">
-          <span>Timer<small>Nach dem Vorlesen startest du die Zeit. Ist sie um, piept es. Zahlenreihen haben immer 10 Sekunden.</small></span>
+          <span>Timer<small>Startet 5 Sekunden nach dem Aufdecken der Frage, Zeit zum Vorlesen. Ist sie um, piept es. Zahlenreihen haben immer 10, Kopfrechnen 15 Sekunden.</small></span>
         </label>
         <label class="check" id="timerZeit" hidden style="margin-top:10px;font-weight:500">Sekunden pro Frage:
-          <input type="number" id="timerSek" min="5" max="300" step="5" value="30" style="width:80px;height:auto;padding:6px 8px;border-radius:10px;border:2px solid var(--rule);background:var(--dark);color:#fff;font:inherit">
+          <input type="number" id="timerSek" min="5" max="300" step="5" value="20" style="width:80px;height:auto;padding:6px 8px;border-radius:10px;border:2px solid var(--rule);background:var(--dark);color:#fff;font:inherit">
         </label>
       </div>
       <div class="setting">
@@ -329,7 +346,10 @@
     <div class="frage" id="gmFrage"></div>
     <div class="loesung" id="gmAntwort" hidden></div>
     <div id="gmDran"></div>
-    <p class="note">Dieses Fenster zeigt die Lösung, sobald im Spielfenster eine Frage offen ist. Beide Fenster müssen im selben Browser offen sein. Nur das Spielfenster in den Stream nehmen.</p>
+    <div class="uhr"><b id="gmUhr"></b></div>
+    <div id="gmKnoepfe"></div>
+    <div class="gmteams" id="gmTeams"></div>
+    <p class="note">Dieses Fenster zeigt die Lösung und steuert das Spiel: Feld wählen, Richtig/Falsch, Joker, Timer, Punkte. Beide Fenster müssen im selben Browser offen sein. Nur das Spielfenster in den Stream nehmen.</p>
   </section>
 </div>
 
@@ -364,11 +384,30 @@
   if (new URLSearchParams(location.search).has('gm')) {
     document.body.classList.add('gm');
     kanal?.addEventListener('message', ({ data: d }) => {
+      if (d.knoepfe) return gmKnoepfe(d);
       $('gmKat').textContent = d.q ? `${d.kat} · ${punkte(d.wert)}` : 'Warte auf die nächste Frage …';
       $('gmFrage').textContent = d.q || '';
       $('gmAntwort').hidden = !d.q;
       $('gmAntwort').innerHTML = d.q ? `${esc(d.a)}${d.info ? `<small>${esc(d.info)}</small>` : ''}` : '';
       $('gmDran').innerHTML = d.dran ? `Dran: <span style="color:${d.farbe}">${esc(d.dran)}</span>` : '';
+    });
+    // Spiegel der Knöpfe im Spielfenster: Feld wählen, Richtig/Falsch, Joker, Timer, Auflösen, Weiter …
+    function gmKnoepfe(d) {
+      const knopf = (b, i) => `<button class="${esc(b.c)}" style="${esc(b.s)}" data-i="${i}" type="button" ${b.d ? 'disabled' : ''}>${esc(b.t)}</button>`;
+      const felder = d.knoepfe.map((b, i) => b.feld ? knopf(b, i) : '').join(''), rest = d.knoepfe.map((b, i) => b.feld ? '' : knopf(b, i)).join('');
+      $('gmKnoepfe').innerHTML = (d.kopf ? `<div class="brett">${d.kopf.map(k => `<div class="kopf">${esc(k)}</div>`).join('')}${felder}</div>` : '') + `<div class="reihe">${rest}</div>`;
+      $('gmUhr').textContent = d.uhr || d.wer || '';
+      if (!$('gmTeams').contains(document.activeElement)) // nicht beim Tippen überschreiben
+        $('gmTeams').innerHTML = d.teams.map(([name, farbe, p], i) =>
+          `<label style="--c:${farbe}">${esc(name)}<input type="number" step="50" data-t="${i}" value="${p}"></label>`).join('');
+    }
+    $('gmKnoepfe').addEventListener('click', e => {
+      const b = e.target.closest('button[data-i]');
+      if (b) kanal?.postMessage({ klick: +b.dataset.i });
+    });
+    $('gmTeams').addEventListener('change', e => {
+      const v = e.target.valueAsNumber;
+      if (e.target.dataset.t != null && Number.isFinite(v)) kanal?.postMessage({ punkte: [+e.target.dataset.t, v] });
     });
     kanal?.postMessage({ hallo: true });
     return;
@@ -397,6 +436,7 @@
 
   const zufallsKats = () => mischen(KATS.filter(k => !k.extra).map(k => k.id)).slice(0, SPALTEN); // Erweiterte nur von Hand
   let katsSetup = zufallsKats();
+  let kats2Setup = []; // leer: Runde 2 wie Runde 1
   let umfangSetup = 'standard';
   let FRAGEN = {};
   let aktuell = null; // { k, w, q } der offenen Frage
@@ -415,11 +455,14 @@
   function renderSetup() {
     $('teamChips').innerHTML = teamsSetup.map((n, i) =>
       `<span class="chip team" style="--c:${FARBEN[i % FARBEN.length]}">${fotoFeld(n)}${esc(n)}<button class="x" type="button" data-i="${i}" aria-label="${esc(n)} entfernen">×</button></span>`).join('');
-    katChipsZeigen('katChips', 'katChipsExtra', 'katZahl');
+    katChipsZeigen(katsSetup, 'katChips', 'katChipsExtra', 'katZahl');
+    katChipsZeigen(kats2Setup, 'katChips2', 'katChips2Extra', 'katZahl2');
+    if (!kats2Setup.length) $('katZahl2').textContent = 'wie Runde 1';
+    $('kats2').hidden = UMFANG[umfangSetup].runden.length < 2;
     $('umfangChips').innerHTML = Object.entries(UMFANG).map(([id, u]) =>
       `<button class="chip ${id === umfangSetup ? 'sel' : ''}" data-u="${id}" type="button">${u.name}<small>${u.info}</small></button>`).join('');
     $('teamZahl').textContent = `${teamsSetup.length} / ${FARBEN.length}`;
-    $('startBtn').disabled = teamsSetup.length < 2 || katsSetup.length !== SPALTEN;
+    $('startBtn').disabled = teamsSetup.length < 2 || katsSetup.length !== SPALTEN || ![0, SPALTEN].includes(kats2Setup.length);
     $('teamForm').querySelector('button').disabled = teamsSetup.length >= FARBEN.length;
   }
   $('teamForm').addEventListener('submit', e => {
@@ -451,24 +494,30 @@
     });
   });
   // Kategorie-Auswahl: im Setup und vor Runde 2 (dort mit den bisherigen vorausgewählt)
-  function katChipsZeigen(haupt, extra, zahl) {
-    const chip = k => `<button class="chip ${katsSetup.includes(k.id) ? 'sel' : ''}" data-id="${k.id}" data-tipp="${esc(k.erklaerung || '')}" type="button">${k.emoji} ${esc(k.name)}</button>`;
+  function katChipsZeigen(liste, haupt, extra, zahl) {
+    const chip = k => `<button class="chip ${liste.includes(k.id) ? 'sel' : ''}" data-id="${k.id}" data-tipp="${esc(k.erklaerung || '')}" type="button">${k.emoji} ${esc(k.name)}</button>`;
     $(haupt).innerHTML = KATS.filter(k => !k.extra).map(chip).join('');
     $(extra).innerHTML = KATS.filter(k => k.extra).map(chip).join('');
-    $(zahl).textContent = `${katsSetup.length} / ${SPALTEN}`;
+    $(zahl).textContent = `${liste.length} / ${SPALTEN}`;
   }
   const renderPauseKats = () => {
-    katChipsZeigen('pauseKats', 'pauseKatsExtra', 'pauseKatZahl');
+    katChipsZeigen(katsSetup, 'pauseKats', 'pauseKatsExtra', 'pauseKatZahl');
     $('weiterRundeBtn').disabled = katsSetup.length !== SPALTEN;
   };
   const katKlick = e => {
     const id = e.target.closest('.chip')?.dataset.id;
     if (!id) return;
-    if (katsSetup.includes(id)) katsSetup = katsSetup.filter(x => x !== id);
-    else if (katsSetup.length < SPALTEN) katsSetup.push(id);
+    const r2 = !!e.target.closest('#kats2'), liste = r2 ? kats2Setup : katsSetup;
+    if (liste.includes(id)) liste.splice(liste.indexOf(id), 1);
+    else if (liste.length < SPALTEN) liste.push(id);
     S ? renderPauseKats() : renderSetup();
   };
-  ['katChips', 'katChipsExtra', 'pauseKats', 'pauseKatsExtra'].forEach(id => $(id).addEventListener('click', katKlick));
+  ['katChips', 'katChipsExtra', 'katChips2', 'katChips2Extra', 'pauseKats', 'pauseKatsExtra'].forEach(id => $(id).addEventListener('click', katKlick));
+  $('zufall2Btn').addEventListener('click', () => {
+    kats2Setup = mischen(KATS.filter(k => !k.extra && !katsSetup.includes(k.id)).map(k => k.id)).slice(0, SPALTEN);
+    renderSetup();
+  });
+  $('leeren2Btn').addEventListener('click', () => { kats2Setup = []; renderSetup(); });
   $('pauseZufallBtn').addEventListener('click', () => { katsSetup = zufallsKats(); renderPauseKats(); });
   $('timerIn').addEventListener('change', () => { $('timerZeit').hidden = !$('timerIn').checked; });
   $('umfangChips').addEventListener('click', e => {
@@ -481,9 +530,10 @@
     S = {
       teams: teamsSetup.map((name, i) => ({ name, farbe: FARBEN[i], punkte: 0 })),
       kats: KATS.filter(k => katsSetup.includes(k.id)).map(k => k.id),
+      kats2: KATS.filter(k => kats2Setup.includes(k.id)).map(k => k.id),
       runden: UMFANG[umfangSetup].runden,
       streamer: $('streamerIn').checked,
-      timer: $('timerIn').checked ? Math.max(5, +$('timerSek').value || 30) : 0,
+      timer: $('timerIn').checked ? Math.max(5, +$('timerSek').value || 20) : 0,
       runde: 0, weg: [], benutzt: {}, offen: null,
       waehlt: Math.floor(Math.random() * teamsSetup.length)
     };
@@ -728,19 +778,29 @@
     ton('feld');
   });
 
-  /* ————— Timer: GM startet nach dem Vorlesen. Kategorie kann eine eigene Zeit haben (Zahlenreihen: immer 10 s) ————— */
+  /* ————— Timer: startet 5 s nach dem Aufdecken (Zeit zum Vorlesen), GM kann früher starten.
+     Kategorie kann eine eigene Zeit haben (Zahlenreihen 10 s, Kopfrechnen 15 s) ————— */
   let uhrLauf = null;
   const uhrSek = () => aktuell && (katVon(aktuell.k).timer || S.timer);
   const uhrStop = () => { clearInterval(uhrLauf); uhrLauf = null; };
-  function uhrBereit() {
+  function uhrBereit(auto = true) {
     uhrStop();
     const sek = uhrSek();
     $('uhr').hidden = !sek;
     $('uhr').className = 'uhr';
     $('uhrBtn').hidden = false;
-    $('uhrBtn').textContent = `⏱ Vorgelesen · ${sek} Sekunden starten`;
+    $('uhrBtn').textContent = `⏱ ${sek} Sekunden starten`;
     $('uhr').querySelector('.balken').hidden = true;
     $('uhr').querySelector('b').textContent = '';
+    if (!sek || !auto) return;
+    const los = Date.now() + 5000;
+    const warten = () => {
+      const rest = Math.ceil((los - Date.now()) / 1000);
+      if (rest <= 0) return $('uhrBtn').click();
+      $('uhrBtn').textContent = `⏱ ${sek} s · los in ${rest} … (sofort starten)`;
+    };
+    warten();
+    uhrLauf = setInterval(warten, 200);
   }
   $('uhrBtn').addEventListener('click', () => {
     if (!aktuell) return;
@@ -835,7 +895,7 @@
   $('zug').addEventListener('click', e => {
     if (!aktuell) return;
     const klau = e.target.closest('button[data-klau]');
-    if (klau) { S.offen.klauer = +klau.dataset.klau; sichern(); return renderZug(); }
+    if (klau) { S.offen.klauer = +klau.dataset.klau; sichern(); renderZug(); return uhrBereit(); }
     const b = e.target.closest('button[data-r]');
     if (!b) return;
     const t = dranIndex(), { w } = aktuell;
@@ -856,7 +916,7 @@
     navigator.vibrate?.(200);
     ton('falsch');
     if (!uebrig().length) aufloesen(-1);
-    else { sichern(); renderZug(); uhrBereit(); } // nächstes Team bekommt eine frische Uhr
+    else { sichern(); renderZug(); uhrBereit(false); } // frische Uhr, läuft erst, wenn jemand abräumen will
     effekt($('zug'), 'falsch');
     effekt($('teams2').children[t], 'patzer');
     schwebe(t, `−${punkte(w / 2)}`, 'minus');
@@ -904,7 +964,7 @@
       $('pauseText').textContent = `Jetzt wird's teuer: ${naechste.map(punkte).join(', ')} Punkte. Jeder kann noch aufholen.`;
       zeige('screen-pause');
       renderTeams('teams3', -1);
-      katsSetup = [...S.kats];
+      katsSetup = [...(S.kats2?.length ? S.kats2 : S.kats)]; // im Setup gewählt, sonst wie bisher
       renderPauseKats();
       return;
     }
@@ -938,7 +998,31 @@
   });
 
   // Gamemaster-Fenster, das später geöffnet wird, bekommt die aktuelle Frage
-  kanal?.addEventListener('message', ({ data }) => { if (data.hallo) gmMelden(); });
+  kanal?.addEventListener('message', ({ data }) => {
+    if (data.hallo) { gmMelden(); knoepfeSenden(); }
+    if (data.klick != null) document.querySelector(`.screen.on [data-gm="${data.klick}"]`)?.click();
+    if (data.punkte && S) { S.teams[data.punkte[0]].punkte = data.punkte[1]; sichern(); zahlenZeigen(); knoepfeSenden(); }
+  });
+
+  // Streamer-Modus: alle sichtbaren Knöpfe des Spielfensters ans GM-Fenster, bei jeder Änderung neu
+  function knoepfeSenden() {
+    if (!S?.streamer || !kanal) return;
+    const screen = document.querySelector('.screen.on');
+    const knoepfe = [...screen.querySelectorAll('button')].filter(b =>
+      b.offsetParent && !b.closest('.teams') && b.id !== 'abbrechenBtn' && !b.classList.contains('punkteBtn')); // die öffnen Dialoge im Spielfenster
+    document.querySelectorAll('[data-gm]').forEach(b => { delete b.dataset.gm; }); // alte Nummern an inzwischen versteckten Knöpfen weg
+    knoepfe.forEach((b, i) => { b.dataset.gm = i; });
+    kanal.postMessage({
+      knoepfe: knoepfe.map(b => ({ t: b.textContent.trim(), c: b.className, s: b.getAttribute('style') || '', d: b.disabled, feld: b.classList.contains('feld') })),
+      kopf: screen.id === 'screen-brett' ? [...$('brett').querySelectorAll('.kopf')].map(k => k.textContent.trim()) : null,
+      uhr: screen.id === 'screen-frage' && !$('uhr').hidden ? $('uhr').querySelector('b').textContent : '',
+      wer: screen.id === 'screen-brett' ? $('wer').textContent : '',
+      teams: S.teams.map(t => [t.name, t.farbe, t.punkte])
+    });
+  }
+  let sendePlan;
+  new MutationObserver(() => { clearTimeout(sendePlan); sendePlan = setTimeout(knoepfeSenden, 80); })
+    .observe(document.querySelector('main'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'disabled', 'class'] });
 
   renderSetup();
 })();

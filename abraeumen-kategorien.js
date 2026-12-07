@@ -835,17 +835,17 @@ const KATEGORIEN = [
     }
   },
   {
-    id: 'kopfrechnen', name: 'Kopfrechnen', emoji: '🧮',
+    id: 'kopfrechnen', name: 'Kopfrechnen', emoji: '🧮', timer: 15,
     async frage(stufe) {
       const aufgaben = [
-        () => { const a = zufall(3, 30), b = zufall(3, 30); return [`${a} + ${b}`, a + b]; },
-        () => { const a = zufall(3, 10), b = zufall(3, 10); return [`${a} × ${b}`, a * b]; },
-        () => { const a = zufall(20, 99), b = zufall(10, 99), c = zufall(5, 50); return [`${a} + ${b} − ${c}`, a + b - c]; },
-        () => { const a = zufall(11, 19), b = zufall(3, 9); return [`${a} × ${b}`, a * b]; },
-        () => { const b = zufall(3, 12), e = zufall(6, 25); return [`${b * e} : ${b}`, e]; },
-        () => { const a = zufall(21, 49), b = zufall(6, 9); return [`${a} × ${b}`, a * b]; },
-        () => { const a = zufall(12, 29), b = zufall(12, 29); return [`${a} × ${b}`, a * b]; },
-        () => { const a = zufall(13, 25), b = zufall(13, 25), c = zufall(50, 300); return [`${a} × ${b} − ${c}`, a * b - c]; }
+        () => { const a = zufall(24, 69), b = zufall(17, 58); return [`${a} + ${b}`, a + b]; },
+        () => { const a = zufall(6, 12), b = zufall(6, 12); return [`${a} × ${b}`, a * b]; },
+        () => { const a = zufall(120, 480), b = zufall(55, 199), c = zufall(27, 99); return [`${a} + ${b} − ${c}`, a + b - c]; },
+        () => { const a = zufall(13, 19), b = zufall(6, 9); return [`${a} × ${b}`, a * b]; },
+        () => { const b = zufall(6, 15), e = zufall(13, 32); return [`${b * e} : ${b}`, e]; },
+        () => { const a = zufall(26, 79), b = zufall(6, 9); return [`${a} × ${b}`, a * b]; },
+        () => { const a = zufall(14, 29), b = zufall(14, 29); return [`${a} × ${b}`, a * b]; },
+        () => { const a = zufall(16, 35), b = zufall(16, 35), c = zufall(120, 480); return [`${a} × ${b} − ${c}`, a * b - c]; }
       ];
       const [rechnung, ergebnis] = aufgaben[stufe - 1]();
       return { q: `${rechnung} = ?`, a: zahlDE(ergebnis), sub: 'Ohne Taschenrechner!' };
@@ -939,7 +939,7 @@ const ERKLAERUNGEN = {
   buchstaben: 'Die Buchstaben eines Worts sind durcheinander: Welches Wort steckt dahinter?',
   wetter: 'Wie warm ist es gerade in einer Stadt irgendwo auf der Welt? Live-Wetter, ±4 °C zählt.',
   jahr: 'Ein bekanntes Ereignis: In welchem Jahr war das? Ein paar Jahre daneben zählen noch.',
-  kopfrechnen: 'Eine Rechenaufgabe ohne Taschenrechner, mit mehr Punkten schwerer.',
+  kopfrechnen: 'Eine Rechenaufgabe ohne Taschenrechner, mit mehr Punkten schwerer. Nur 15 Sekunden Zeit.',
   zuerst: 'Zwei bekannte Ereignisse: Welches war früher? Je mehr Punkte, desto enger liegen sie beieinander.',
   tiere: 'Foto eines Tiers: Welches ist es?',
   hunde: 'Foto eines Hundes: Welche Rasse ist das?',
