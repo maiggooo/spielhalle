@@ -250,6 +250,21 @@
   .jokerleiste .btn { font-size:14px; padding:9px 14px; border-color:var(--gold); color:var(--gold-hi); }
   .jokerleiste .btn:disabled { opacity:.35; }
   .klauinfo { margin-top:10px; font-weight:700; color:var(--gold-hi); }
+  /* TV: alles größer, kein Team, kein Buzzer */
+  body.tv .wrap { max-width:1800px; padding-top:10px; padding-bottom:10px; }
+  /* zoom vergrößert auch vh: Bildhöhe so, dass Frage, Bild und Lösung auf einen Fernseher passen */
+  body.tv .medien img { max-height:34vh; margin-top:10px; }
+  body.tv .frage-box { max-width:1100px; padding:14px 24px; }
+  body.tv #spieler .teams { margin-bottom:10px; }
+  body.tv #spieler .team { max-width:220px; padding:4px 10px; }
+  body.tv #spieler .zug { margin-top:10px; padding:10px 16px; }
+  @media (min-width:1100px) { body.tv #spieler { zoom:1.35; } body.tv .medien img { max-height:23vh; } }
+  @media (min-width:1700px) { body.tv #spieler { zoom:1.7; } body.tv .medien img { max-height:19vh; } }
+  .tvcode { text-align:center; margin:6px 0 4px; }
+  .tvcode .code { display:block; font:400 clamp(60px, 13vw, 120px) var(--display); letter-spacing:.15em; color:var(--gold-hi); text-shadow:0 0 30px var(--gold-hi); }
+  .tvbuzz { margin-top:18px; color:var(--gold-hi); font-size:clamp(28px, 5vw, 44px); animation:aufpoppen .5s; }
+  #gmWeg { position:fixed; left:50%; bottom:14px; transform:translateX(-50%); z-index:80; pointer-events:none; padding:8px 16px; border-radius:999px;
+    background:rgba(26,10,13,.94); border:2px solid var(--gold-hi); color:var(--gold-hi); font:700 14px Outfit, sans-serif; white-space:nowrap; box-shadow:0 4px 18px rgba(0,0,0,.5); }
   #tonAn { position:fixed; top:8px; left:50%; transform:translateX(-50%); z-index:80; pointer-events:none; padding:6px 14px; border-radius:999px;
     background:var(--gold-hi); color:#1A0A0D; font:700 13px Outfit, sans-serif; box-shadow:0 4px 18px rgba(0,0,0,.4); white-space:nowrap; }
   .tfoto { width:26px; height:26px; border-radius:50%; object-fit:cover; border:2px solid var(--c, #fff); display:block; margin:0 auto 2px; }
@@ -476,6 +491,8 @@
         <input id="codeIn" placeholder="Raumcode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Raumcode" required>
         <input id="spielerNameIn" placeholder="Dein Name" maxlength="20" autocomplete="off" aria-label="Dein Name" required>
         <button class="btn primary" type="submit">Beitreten →</button>
+        <button class="btn ghost" type="button" id="tvBtn">📺 Als TV-Bildschirm</button>
+        <p class="note" style="margin:4px 0 0">Am Fernseher oder Laptop: nur den Code eingeben und „Als TV-Bildschirm“. Dort laufen Brett, Fragen und Siegerehrung groß mit.</p>
       </form>
     </section>
 
@@ -687,7 +704,8 @@
 
   /* ————— Online: Firebase und abraeumen-online.js erst laden, wenn jemand einen Raum öffnet oder beitritt ————— */
   const FIREBASE = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-';
-  const onlineLaden = () => window.abrOnlineGeladen ??= [`${FIREBASE}app-compat.js`, `${FIREBASE}database-compat.js`, `${FIREBASE}auth-compat.js`, 'multiplayer.js', 'abraeumen-online.js']
+  const VERSION = '2026-12-08'; // bei Änderungen an den Online-Dateien hochsetzen, sonst mischt der Browser-Cache alt und neu
+  const onlineLaden = () => window.abrOnlineGeladen ??= [`${FIREBASE}app-compat.js`, `${FIREBASE}database-compat.js`, `${FIREBASE}auth-compat.js`, `multiplayer.js?v=${VERSION}`, `abraeumen-online.js?v=${VERSION}`]
     .reduce((kette, src) => kette.then(() => new Promise((ok, fehler) => document.head.append(Object.assign(document.createElement('script'),
       { src, onload: ok, onerror: () => fehler(new Error(`${src} lädt nicht`)) })))), Promise.resolve());
 
@@ -701,15 +719,17 @@
   }
   document.addEventListener('visibilitychange', () => { if (wachAn) wachHalten(); }); // nach dem Zurückkommen neu anfordern
 
-  function spielerStarten(code) {
+  // tv: großer Bildschirm für alle, ohne Team und Buzzer
+  function spielerStarten(code, tv = false) {
     wachHalten();
     document.body.classList.add('spieler');
+    document.body.classList.toggle('tv', tv);
     scrollTo(0, 0);
-    onlineLaden().then(() => abrSpieler(code.toUpperCase(), { $, esc, punkte, ton, rangfolge, ranglisteHtml, siegerHtml }))
+    onlineLaden().then(() => abrSpieler(code.toUpperCase(), { $, esc, punkte, ton, rangfolge, ranglisteHtml, siegerHtml, tv }))
       .catch(e => { $('spieler').innerHTML = `<p class="sub">Online geht gerade nicht: ${esc(e.message)}</p>`; });
   }
   const RAUM = new URLSearchParams(location.search).get('raum');
-  if (RAUM) return spielerStarten(RAUM);
+  if (RAUM) return spielerStarten(RAUM, new URLSearchParams(location.search).has('tv'));
 
   /* ————— Gamemaster-Fenster ————— */
   if (new URLSearchParams(location.search).has('gm')) {
@@ -901,9 +921,15 @@
     e.preventDefault();
     const code = $('codeIn').value.trim().toUpperCase(), name = $('spielerNameIn').value.trim();
     if (!code || !name) return;
-    sessionStorage.setItem(`abraeumen-raum-${code}`, JSON.stringify({ name, team: null }));
+    localStorage.setItem(`abraeumen-raum-${code}`, JSON.stringify({ name, team: null, zeit: Date.now() }));
     history.replaceState(null, '', `?raum=${code}`); // Neuladen bringt zurück in den Raum
     spielerStarten(code);
+  });
+  $('tvBtn').addEventListener('click', () => {
+    const code = $('codeIn').value.trim().toUpperCase();
+    if (!code) return $('codeIn').reportValidity();
+    history.replaceState(null, '', `?raum=${code}&tv`);
+    spielerStarten(code, true);
   });
 
   const jokerSetup = () => ({ b: Math.max(0, Math.min(5, +$('jokerB').value || 0)), k: Math.max(0, Math.min(5, +$('jokerK').value || 0)) });

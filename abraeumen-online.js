@@ -57,7 +57,8 @@ async function abrHost(A) {
   let buzzer = null;    // wer zuletzt am schnellsten war: { name, team }
   let frageKey = '';
 
-  const mitspieler = () => Object.entries(raum?.players || {}).filter(([id]) => id !== raum.hostId);
+  const mitspieler = () => Object.entries(raum?.players || {}).filter(([id, p]) => id !== raum.hostId && !p.data?.tv);
+  const tvDa = () => Object.values(raum?.players || {}).some(p => p.data?.tv);
 
   // Vor dem Start (Setup = Lobby): nur die Teams, damit sich alle schon eins aussuchen können
   const teamsJetzt = () => A.S ? A.S.teams : A.lobbyTeams;
@@ -165,9 +166,10 @@ async function abrHost(A) {
     const html = !A.S
       ? `<div class="lobby"><div class="kicker">Raumcode</div><span class="code">${esc(code)}</span>
           <div>Die anderen öffnen Abräumen, tippen auf <b>Raum beitreten</b> und geben den Code ein.
-          <button class="btn ghost" type="button" data-teilen>Link schicken</button></div></div>
+          <button class="btn ghost" type="button" data-teilen>Link schicken</button></div>
+          <div>${tvDa() ? '📺 TV ist verbunden.' : '📺 Großer Bildschirm? Am TV oder Laptop Abräumen öffnen, Code eingeben, <b>Als TV-Bildschirm</b>.'}</div></div>
         <b>${leute.length} ${leute.length === 1 ? 'Mitspieler ist' : 'Mitspieler sind'} da</b>${teams.length ? liste : '<div>Leg unten Teams an, dann können sich alle eins aussuchen.</div>'}`
-      : `<details ${offen ? 'open' : ''}><summary>📡 <span class="code">${esc(code)}</span> · ${leute.length} Mitspieler</summary>${liste}</details>
+      : `<details ${offen ? 'open' : ''}><summary>📡 <span class="code">${esc(code)}</span> · ${leute.length} Mitspieler${tvDa() ? ' · 📺 TV' : ''}</summary>${liste}</details>
         ${buzz ? '<div class="buzz">⚡ Buzzer ist offen …</div>' : buzzer ? `<div class="buzz">⚡ ${esc(buzzer.name)} (${esc(A.S.teams[buzzer.team]?.name)}) war am schnellsten</div>` : ''}`;
     $('raum').hidden = false;
     if (html !== raumHtml) { raumHtml = html; $('raum').innerHTML = html; }
@@ -225,9 +227,12 @@ async function abrSpieler(code, H) {
   const box = $('spieler');
   // H außerdem: rangfolge, ranglisteHtml, siegerHtml (siehe abraeumen.html)
   const mp = Multiplayer.create(ONLINE_SPIEL, { maxPlayers: 40 });
+  const tv = !!H.tv;
+  // Name und Team pro Raum merken, auch wenn der Tab zu war (iPhone schließt gern Tabs); nach 12 Stunden vergessen
   const MERK = `abraeumen-raum-${code}`;
   let ich = null;
-  try { ich = JSON.parse(sessionStorage.getItem(MERK)); } catch {}
+  if (tv) ich = { name: '📺 TV', team: null };
+  else try { const m = JSON.parse(localStorage.getItem(MERK)); if (m && Date.now() - (m.zeit || 0) < 12 * 3600e3) ich = m; } catch {}
   let st = null, raum = null, fotos = [], fotosPrivat = null, meinBuzz = null, alteTeams = null, medienKey = '', musikKey = '', umGemeldet = 0;
 
   // Ein Audio-Element für alles; der erste Tipper schaltet es frei (sonst blockt vor allem iOS den Ton).
@@ -235,10 +240,11 @@ async function abrSpieler(code, H) {
   const audio = new Audio();
   audio.preload = 'auto';
   const tonHinweis = () => {
-    if (!document.getElementById('tonAn')) document.body.insertAdjacentHTML('beforeend', '<div id="tonAn">🔊 Einmal tippen für Ton & Musik</div>');
-    document.addEventListener('pointerdown', freischalten, { once: true });
+    if (!document.getElementById('tonAn')) document.body.insertAdjacentHTML('beforeend', `<div id="tonAn">🔊 ${tv ? 'Einmal klicken oder OK drücken für Ton & Musik' : 'Einmal tippen für Ton & Musik'}</div>`);
+    ['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, freischalten, { once: true }));
   };
   const freischalten = () => {
+    ['pointerdown', 'keydown'].forEach(t => document.removeEventListener(t, freischalten));
     document.getElementById('tonAn')?.remove();
     audio.play().then(() => { if (!st?.frage?.musik?.an) audio.pause(); }).catch(() => {});
     ton('feld');
@@ -266,8 +272,9 @@ async function abrSpieler(code, H) {
     try { await mp.join(code, name); }
     catch (e) { return beitretenForm(e.message === 'Raum nicht gefunden' ? `Raum ${code} gibt es nicht (mehr). Code richtig?` : e.message); }
     ich = { name, team: ich?.team ?? null, teamName: ich?.teamName ?? null };
-    sessionStorage.setItem(MERK, JSON.stringify(ich));
-    if (Number.isInteger(ich.team)) mp.setMine({ team: ich.team });
+    merken();
+    if (tv) mp.setMine({ tv: true });
+    else if (Number.isInteger(ich.team)) mp.setMine({ team: ich.team });
     mp.onChange(r => {
       raum = r;
       st = r?.state?.spiel || null;
@@ -279,7 +286,7 @@ async function abrSpieler(code, H) {
     firebase.database().ref(`games/${ONLINE_SPIEL}/fotos/${code}`).on('value',
       s => { fotosPrivat = s.val(); if (fotosPrivat) { fotos = fotosPrivat; zeichnen(); } }, () => {});
   }
-  const merken = () => sessionStorage.setItem(MERK, JSON.stringify(ich));
+  function merken() { if (!tv) localStorage.setItem(MERK, JSON.stringify({ ...ich, zeit: Date.now() })); }
   function teamSetzen(i) {
     ich.team = i;
     ich.teamName = i == null ? null : st.teams[i]?.n ?? null;
@@ -301,9 +308,10 @@ async function abrSpieler(code, H) {
 
   // Vor dem Start: Team aussuchen, sehen wer schon wo ist
   function lobby(team) {
-    const leute = Object.entries(raum.players || {}).filter(([id]) => id !== raum.hostId).map(([, p]) => p);
-    return `<div class="gross lobbytitel">Lobby</div>
-      <p class="sub">${st.teams.length ? (team == null ? 'Such dir ein Team aus.' : 'Du bist drin.') + ' Der Gamemaster startet, sobald alle da sind' : 'Der Gamemaster legt gerade die Teams an'}<span class="punkte3"><i>.</i><i>.</i><i>.</i></span></p>
+    const leute = Object.entries(raum.players || {}).filter(([id, p]) => id !== raum.hostId && !p.data?.tv).map(([, p]) => p);
+    return `${tv ? `<div class="tvcode"><div class="kicker">Raumcode</div><span class="code">${esc(code)}</span>
+        <p class="sub">Mitspielen: ${esc(location.host + location.pathname)} öffnen, <b>Raum beitreten</b>, Code eingeben</p></div>` : '<div class="gross lobbytitel">Lobby</div>'}
+      <p class="sub">${st.teams.length ? (tv ? 'Sucht euch am Handy ein Team aus.' : team == null ? 'Such dir ein Team aus.' : 'Du bist drin.') + ' Der Gamemaster startet, sobald alle da sind' : 'Der Gamemaster legt gerade die Teams an'}<span class="punkte3"><i>.</i><i>.</i><i>.</i></span></p>
       <div class="teamwahl lobbyteams">${st.teams.map((t, i) => {
         const wer = leute.filter(p => p.data?.team === i).map(p => `<span class="namechip">${esc(p.name)}</span>`).join('');
         return `<button class="btn${i === team ? ' primary' : ''}" type="button" data-team="${i}" style="--i:${i};--c:${t.f};border-color:${t.f};${i === team ? '' : `color:${t.f}`}">${fotoHtml(i)}${esc(t.n)}<span class="namen">${wer || '<span class="leer">noch keiner</span>'}</span></button>`;
@@ -327,7 +335,15 @@ async function abrSpieler(code, H) {
   // Animationen nur beim Wechsel der Ansicht, nicht bei jedem Neuzeichnen (das passiert bei jeder Änderung im Raum)
   let letzteAnsicht = '', altZu = null, altLoesung = null, altBuzzN = null, altBuzzer = '', jubelEnde = '', altEv;
 
+  // Ist der GM weg (Handy gesperrt, Tab zu), steht sonst einfach alles still
+  function gmHinweis(an) {
+    const el = document.getElementById('gmWeg');
+    if (an && !el) document.body.insertAdjacentHTML('beforeend', '<div id="gmWeg">⏳ Der Gamemaster ist kurz weg, gleich geht’s weiter …</div>');
+    if (!an) el?.remove();
+  }
+
   function zeichnen() {
+    gmHinweis(!!raum && !!st && !['zu', 'ende'].includes(st.screen) && !raum.players?.[raum.hostId]);
     if (!raum || st?.screen === 'zu') return void (audio.pause(), box.innerHTML = '<p class="sub">Der Raum ist zu. Der Gamemaster hat das Spiel beendet.</p>');
     if (!st) return void (box.innerHTML = '<p class="sub">Warte auf den Gamemaster …</p>');
     teamAbgleichen();
@@ -337,13 +353,14 @@ async function abrSpieler(code, H) {
     letzteAnsicht = ansicht;
     const diff = punkteDiff();
     const aktiv = aktivesTeam();
-    const kopf = `<div class="ich"><span>Raum <b>${esc(code)}</b> · ${esc(ich.name)}${team != null ? ` · <b style="color:${st.teams[team].f}">${esc(st.teams[team].n)}</b>` : ''}</span>
+    const kopf = tv ? `<div class="ich"><span>📺 Raum <b>${esc(code)}</b></span><span>Mitmachen: Abräumen öffnen, Code <b>${esc(code)}</b></span></div>`
+      : `<div class="ich"><span>Raum <b>${esc(code)}</b> · ${esc(ich.name)}${team != null ? ` · <b style="color:${st.teams[team].f}">${esc(st.teams[team].n)}</b>` : ''}</span>
       ${team != null && st.screen !== 'ende' ? '<button class="btn ghost" type="button" data-wechseln style="padding:4px 10px;font-size:11px">Team wechseln</button>' : ''}</div>`;
     const teams = `<div class="teams">${st.teams.map((t, i) =>
       `<div class="team${i === aktiv ? ' aktiv' : ''}${i === team ? ' mein' : ''}" style="--c:${t.f}">${fotoHtml(i)}<div class="n">${esc(t.n)}</div><div class="p">${punkte(diff ? diff.alt[i] ?? t.p : t.p)}</div>${t.j ? `<div class="jz">🔤${t.j.b || 0} 🦝${t.j.k || 0}</div>` : ''}</div>`).join('')}</div>`;
     let inhalt = '';
     if (st.screen === 'lobby') inhalt = lobby(team);
-    else if (team == null) inhalt = teamWahl();
+    else if (team == null && !tv) inhalt = teamWahl();
     else if (st.screen === 'brett' && st.brett) inhalt = brett(st.brett, neu);
     else if (st.screen === 'frage' && st.frage) inhalt = frage(st.frage, team);
     else if (st.screen === 'pause') inhalt = `<div class="gross slam">Runde vorbei!</div><p class="sub">${esc(st.pause || '')}</p>${rangliste(team)}`;
@@ -352,7 +369,7 @@ async function abrSpieler(code, H) {
 
     // Medien (Bilder, Audio) nur neu bauen, wenn sie sich ändern, sonst flackert es und Musik bricht ab
     const alteMedien = box.querySelector('#sMedien');
-    box.innerHTML = `<div class="ansicht${neu ? ' neu' : ''}">${kopf}${st.screen === 'lobby' || st.screen === 'ende' ? '' : teams}${inhalt}</div>`;
+    box.innerHTML = `<div class="ansicht${neu ? ' neu' : ''}">${tv && st.screen === 'lobby' ? '' : kopf}${st.screen === 'lobby' || st.screen === 'ende' ? '' : teams}${inhalt}</div>`;
     const neueMedien = box.querySelector('#sMedien');
     if (neueMedien) {
       const f = st.frage, key = JSON.stringify([f.bilder, f.zoom && f.zoom.replace(/--o:[^;]*;?/, '')]);
@@ -453,7 +470,7 @@ async function abrSpieler(code, H) {
       </div>
       ${f.dran ? `<div class="zug" style="--c:${esc(f.farbe || 'var(--gold-hi)')}"><div class="ansage" style="margin:0">${esc(f.dran)}</div>
         ${st.buzzer && !f.loesung ? `<div class="warum">⚡ ${esc(st.buzzer.name)} war am schnellsten</div>` : ''}</div>` : ''}
-      ${st.buzz ? (darf
+      ${st.buzz && tv ? '<div class="ansage tvbuzz">⚡ Buzzer offen!</div>' : st.buzz ? (darf
         ? `<button class="buzzer" type="button" data-buzz ${gebuzzert ? 'disabled' : ''}>${gebuzzert ? 'Gebuzzert!' : 'BUZZ!'}</button>`
         : '<p class="sub">Dein Team lag schon falsch, jetzt sind die anderen dran.</p>') : ''}
       ${jokerLeiste(f, team)}`;
@@ -560,6 +577,7 @@ async function abrSpieler(code, H) {
   }
 
   box.addEventListener('click', e => {
+    if (tv) return; // der Fernseher spielt nicht mit
     const t = e.target.closest('[data-team]');
     if (t) { teamSetzen(+t.dataset.team); return zeichnen(); }
     if (e.target.closest('[data-wechseln]')) { teamSetzen(null); return zeichnen(); }
