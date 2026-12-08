@@ -383,6 +383,24 @@ async function abrSpieler(code, H) {
     ereignisse(team);
     uhrZeigen();
     musikSteuern();
+    tvEinpassen();
+  }
+
+  // TV: alles so groß wie möglich, aber ohne Scrollen. TV-Browser melden sehr verschiedene Größen
+  // (960×540 bis 1920×1080), deshalb messen statt fester Stufen. Mehr Zoom heißt schmaler und damit
+  // mehr Zeilenumbrüche, die Höhe wächst also nicht gleichmäßig: größten passenden Zoom per Halbierung suchen.
+  // Gemessen wird nur die Box, nicht die Seite (fallendes Konfetti macht die Seite kurz höher).
+  function tvEinpassen() {
+    if (!tv) return;
+    const passt = z => { box.style.zoom = z; return box.getBoundingClientRect().bottom <= innerHeight - 8; };
+    let lo = .4, hi = Math.min(innerWidth / 900, 2.4);
+    if (passt(hi)) return;
+    for (let i = 0; i < 8; i++) { const m = (lo + hi) / 2; if (passt(m)) lo = m; else hi = m; }
+    box.style.zoom = lo;
+  }
+  if (tv) {
+    addEventListener('resize', tvEinpassen);
+    box.addEventListener('load', tvEinpassen, true); // Bilder ändern die Höhe erst nach dem Laden
   }
 
   // Beim Wechsel: Ton und ein bisschen Show
