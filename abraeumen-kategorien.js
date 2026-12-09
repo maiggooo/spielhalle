@@ -2,7 +2,8 @@
 //
 // Jede Kategorie ist ein Eintrag in KATEGORIEN:
 //    { id:'xyz', name:'Name', emoji:'🎲', async frage(stufe, nimm) { … return { q, a, … }; } }
-//    stufe: 1–5 = 100–500 (Runde 1), 6–8 = 1000/1500/2000 (Runde 2). Je höher, desto schwerer.
+//    stufe: 1–8, je höher, desto schwerer. Im Schwer-Modus 1–5 = 100–500 (Runde 1), 6–8 = 1000/1500/2000 (Runde 2),
+//    sonst höchstens 5 (Zuordnung: STUFE und STUFE_NORMAL in abraeumen.html).
 //    nimm(liste): zufälliges Element, das in diesem Spiel noch nicht dran war (und möglichst auch in
 //    früheren Spielen nicht, das merkt sich der Browser).
 //    extra: true  → steht im Setup unter „Erweitert“ und wird nicht zufällig gewählt.
