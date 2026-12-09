@@ -95,8 +95,10 @@ async function abrHost(A) {
         }
       }
       if (A.uhr && !$('uhr').hidden) st.uhr = { ende: A.uhr.ende + uhr.versatz, sek: A.uhr.sek };
+      if (A.zoomLauf && zb) { st.frage.zl = { ...A.zoomLauf, um: A.zoomLauf.um + uhr.versatz }; st.frage.zoom = st.frage.zoom.replace(/--z:[^;]*/, `--z:${A.zoomLauf.z0}`); } // Stand fest, die Handys rechnen selbst
       if (musik && au && musik.src === au.src) st.frage.musik = musik;
     }
+    if (screen === 'finale' && S.fin) st.fin = A.finaleStand();
     if (screen === 'pause') st.pause = `${$('pauseTitel').textContent}: ${$('pauseText').textContent}`;
     if (screen === 'ende') { st.ende = $('sieger').textContent; st.awards = A.awards(); }
     if (buzz) st.buzz = { n: buzz.n, gesperrt: A.S.offen?.versucht || [] };
@@ -196,11 +198,19 @@ async function abrHost(A) {
     }
   }
 
+  // Wett-Finale: Einsatz und Antwort vom Handy ({ id, e, a, n }), älteste zuerst, damit die neueste Meldung je Team gilt
+  function finalePruefen() {
+    if (!A.S?.fin) return;
+    mitspieler().map(([, p]) => p).filter(p => p.data?.fin && Number.isInteger(p.data.team))
+      .sort((a, b) => a.data.fin.n - b.data.fin.n).forEach(p => A.finaleVomHandy(p.data.team, p.data.fin));
+  }
+
   mp.onChange(r => {
     if (!r) return;
     raum = r;
     buzzPruefen();
     jokerPruefen();
+    finalePruefen();
     raumZeigen();
   });
 
@@ -233,6 +243,7 @@ async function abrSpieler(code, H) {
   let ich = null;
   if (tv) ich = { name: '📺 TV', team: null };
   else try { const m = JSON.parse(localStorage.getItem(MERK)); if (m && Date.now() - (m.zeit || 0) < 12 * 3600e3) ich = m; } catch {}
+  let finMein = null; // was dieses Handy fürs Wett-Finale geschickt hat: { id, e, a, n }
   let st = null, raum = null, fotos = [], fotosPrivat = null, meinBuzz = null, alteTeams = null, medienKey = '', musikKey = '', umGemeldet = 0;
 
   // Ein Audio-Element für alles; der erste Tipper schaltet es frei (sonst blockt vor allem iOS den Ton).
@@ -348,7 +359,7 @@ async function abrSpieler(code, H) {
     if (!st) return void (box.innerHTML = '<p class="sub">Warte auf den Gamemaster …</p>');
     teamAbgleichen();
     const team = Number.isInteger(ich.team) && st.teams[ich.team] ? ich.team : null;
-    const ansicht = [st.screen, st.brett?.titel, st.frage?.kat, st.frage?.q].join('|');
+    const ansicht = [st.screen, st.brett?.titel, st.frage?.kat, st.frage?.q, st.fin?.phase].join('|');
     const neu = ansicht !== letzteAnsicht;
     letzteAnsicht = ansicht;
     const diff = punkteDiff();
@@ -363,21 +374,25 @@ async function abrSpieler(code, H) {
     else if (team == null && !tv) inhalt = teamWahl();
     else if (st.screen === 'brett' && st.brett) inhalt = brett(st.brett, neu);
     else if (st.screen === 'frage' && st.frage) inhalt = frage(st.frage, team);
+    else if (st.screen === 'finale' && st.fin) inhalt = finale(st.fin, team);
     else if (st.screen === 'pause') inhalt = `<div class="gross slam">Runde vorbei!</div><p class="sub">${esc(st.pause || '')}</p>${rangliste(team)}`;
     else if (st.screen === 'ende') inhalt = ende(team);
     else inhalt = '<p class="sub">Gleich geht’s los …</p>';
 
     // Medien (Bilder, Audio) nur neu bauen, wenn sie sich ändern, sonst flackert es und Musik bricht ab
     const alteMedien = box.querySelector('#sMedien');
+    const tippt = document.activeElement?.id === 'finIn' ? document.activeElement.value : null; // Eingabe überlebt das Neuzeichnen
     box.innerHTML = `<div class="ansicht${neu ? ' neu' : ''}">${tv && st.screen === 'lobby' ? '' : kopf}${st.screen === 'lobby' || st.screen === 'ende' ? '' : teams}${inhalt}</div>`;
     const neueMedien = box.querySelector('#sMedien');
     if (neueMedien) {
-      const f = st.frage, key = JSON.stringify([f.bilder, f.zoom && f.zoom.replace(/--o:[^;]*;?/, '')]);
+      const f = st.frage, key = JSON.stringify([f.bilder, f.zoom && f.zoom.replace(/--[oz]:[^;]*;?/g, '')]);
       if (alteMedien && key === medienKey) neueMedien.replaceWith(alteMedien);
       else { medienKey = key; neueMedien.innerHTML = medien(f); }
       const zb = box.querySelector('#sMedien .zoombox');
       if (zb) { zb.setAttribute('style', f.zoom); zb.classList.toggle('auf', f.auf); }
     }
+    zoomZeigen();
+    if (tippt != null && $('finIn')) { $('finIn').value = tippt; $('finIn').focus(); }
     if (diff) punkteZeigen(diff, team);
     if (neu) ansichtNeu(team);
     ereignisse(team);
@@ -494,6 +509,45 @@ async function abrSpieler(code, H) {
       ${jokerLeiste(f, team)}`;
   }
 
+  // Wett-Finale: erst Einsatz setzen, dann Antwort tippen, am Ende alle Ergebnisse. TV sieht nur, wer schon so weit ist.
+  function finale(f, team) {
+    const mein = team != null && !tv ? f.teams[team] : null, ichSchon = finMein?.id === f.id ? finMein : {};
+    const stand = was => `<div class="finteams">${f.teams.map((t, i) => `<div style="--c:${esc(st.teams[i]?.f || '')}">${esc(st.teams[i]?.n || '')}
+      <small>${t[was] ? '✔ fertig' : '… überlegt noch'}</small></div>`).join('')}</div>`;
+    let h = `<div class="kicker">Wett-Finale · ${esc(f.kat)}</div>`;
+    if (f.phase === 'einsatz') {
+      h += `<div class="gross slam">Wie viel setzt ihr?</div><p class="sub">Richtig: Einsatz dazu. Falsch: Einsatz weg. Die anderen sehen ihn erst am Ende.</p>`;
+      if (mein) h += `${mein.g ? `<div class="ansage">✔ Euer Einsatz${ichSchon.e != null ? `: ${punkte(ichSchon.e)}` : ' ist drin'}</div>` : ''}
+        <form class="add-row finform" data-fin="e"><input id="finIn" type="number" inputmode="numeric" min="0" max="${f.max[team]}" step="50" placeholder="0 – ${punkte(f.max[team])}" aria-label="Einsatz" required>
+        <button class="btn primary" type="submit">${mein.g ? 'Ändern' : 'Setzen'}</button></form>`;
+      return h + stand('g');
+    }
+    h += `<div class="frage-box"><div class="frage${f.q.length > 110 ? ' lang' : ''}">${esc(f.q)}</div>${f.a ? `<div class="loesung zeigt">${esc(f.a)}</div>` : ''}</div>`;
+    if (f.phase === 'frage') {
+      if (mein) h += `<form class="add-row finform" data-fin="a"><input id="finIn" maxlength="120" placeholder="Eure Antwort" autocomplete="off" aria-label="Antwort" required>
+        <button class="btn primary" type="submit">${mein.b ? 'Ändern' : 'Abschicken'}</button></form>${mein.b ? `<p class="sub">✔ Beim Gamemaster: „${esc(ichSchon.a || '…')}“</p>` : ''}`;
+      return h + stand('b');
+    }
+    return h + `<div class="finteams">${f.teams.map((t, i) => `<div style="--c:${esc(st.teams[i]?.f || '')}">${esc(st.teams[i]?.n || '')}
+      ${t.a ? `<span class="antwort">„${esc(t.a)}“</span>` : ''}<span class="${t.r ? 'plus' : 'minus'}">${t.r ? '+' : '−'}${punkte(t.e || 0)}</span></div>`).join('')}</div>`;
+  }
+  box.addEventListener('submit', e => {
+    const form = e.target.closest('[data-fin]'), f = st?.fin;
+    if (!form || !f || tv) return;
+    e.preventDefault();
+    const v = $('finIn').value.trim();
+    if (!v || !Number.isInteger(ich.team)) return;
+    finMein = finMein?.id === f.id ? finMein : { id: f.id };
+    if (form.dataset.fin === 'e') finMein.e = Math.max(0, Math.min(f.max[ich.team] ?? 0, Math.round(+v) || 0));
+    else finMein.a = v.slice(0, 120);
+    finMein.n = Multiplayer.NOW(); // Serverzeit: bei mehreren Handys im Team gilt die neueste Meldung
+    mp.setMine({ fin: finMein });
+    $('finIn').value = '';
+    $('finIn').blur();
+    navigator.vibrate?.(40);
+    ton('joker');
+  });
+
   // Eigene Joker: Buchstaben nur fürs Team am Zug, Punkte-Klau nur gegen ein anderes Team, solange es noch nicht gewertet ist
   function jokerLeiste(f, team) {
     const j = st.teams[team]?.j;
@@ -555,6 +609,18 @@ async function abrSpieler(code, H) {
       navigator.vibrate?.(200);
       if (minus === team) { document.body.classList.remove('autsch'); void document.body.offsetWidth; document.body.classList.add('autsch'); }
     }
+  }
+
+  // Zoom-Duell: Bild zoomt heraus wie beim GM, gerechnet mit Serverzeit
+  let zoomTakt = null;
+  function zoomZeigen() {
+    clearInterval(zoomTakt);
+    const zl = st.screen === 'frage' && st.frage?.zl, zb = box.querySelector('#sMedien .zoombox');
+    if (!zl || !zb || st.frage.auf) return;
+    zb.classList.toggle('laeuft', zl.an);
+    const schritt = () => zb.style.setProperty('--z', zoomBei(zl, Date.now() + versatz));
+    schritt();
+    if (zl.an) zoomTakt = setInterval(schritt, 50);
   }
 
   let uhrTakt = null;

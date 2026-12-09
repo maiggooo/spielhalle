@@ -26,6 +26,8 @@
 //    loesungsbild Bild-URL, die erst beim Auflösen erscheint
 //    zoom         Zahl: Bild so stark vergrößert zeigen (Ausschnitt), beim Auflösen ganz
 //    schild       true: Frage als Autokennzeichen darstellen
+//    karte        [Breite, Länge, Zoom]: beim Auflösen eine Karte mit Stecknadel zeigen
+// Kategorie mit duell: true: alle Teams dürfen sofort antworten (Buzzer bzw. reinrufen), siehe Zoom-Duell.
 
 const MIN_FRAGEN = 30;
 const holeJSON = async url => {
@@ -108,6 +110,37 @@ const LAENDER = [
 const OHNE_UMRISS = ['xk', 'tv', 'mh', 'fm'];
 // Stadtstaaten: Frage nach der Hauptstadt wäre geschenkt
 const STADTSTAATEN = ['lu', 'sg', 'mc', 'sm', 'va', 'dj'];
+
+// Karte beim Auflösen: Land [Breite, Länge, Hauptstadt-Breite, Hauptstadt-Länge] (Wikidata, gerundet)
+const LAND_ORT = {
+  de:[51.5,10.5,52.52,13.38], fr:[47,2,48.86,2.35], it:[42.5,12.5,41.89,12.48], es:[40.2,-3.5,40.42,-3.7], us:[39.83,-98.58,38.9,-77.04], gb:[54.6,-2,51.51,-0.13], jp:[35,136,35.69,139.69], br:[-14,-53,-15.79,-47.88],
+  ca:[56,-109,45.42,-75.69], ch:[46.8,8.23,46.95,7.45], at:[48,14,48.21,16.37], tr:[39,36,39.94,32.84], gr:[38.5,23,37.98,23.73], nl:[52.37,4.88,52.37,4.88], cn:[35.84,103.45,39.9,116.41], ru:[66.42,94.25,55.75,37.62],
+  pl:[52,19,52.23,21.01], se:[61,15,59.33,18.07], no:[59.93,10.68,59.91,10.74], dk:[56,10,55.68,12.57], pt:[38.7,-9.18,38.71,-9.14], be:[50.64,4.67,50.85,4.35], ie:[53,-8,53.35,-6.26], fi:[65,27,60.17,24.94],
+  au:[-25,133,-35.29,149.13], in:[22.8,83,28.61,77.21], mx:[23,-102,19.35,-99.14], ar:[-34,-64,-34.6,-58.38], eg:[27,29,30.04,31.24], kr:[36,128,37.56,126.99], za:[-29,24,-25.75,28.19], cz:[50,15,50.09,14.42],
+  hu:[47,19,47.5,19.04], hr:[45.25,15.47,45.81,15.98], ua:[49,32,50.45,30.52], il:[31,35,31.78,35.23], th:[14,101,13.75,100.52], ma:[32,-6,34.02,-6.84], tn:[34,10,36.8,10.18], sa:[23.72,44.12,24.64,46.72],
+  ae:[24.4,54.3,24.45,54.4], is:[65,-19,64.15,-21.93], nz:[-41.2,174,-41.29,174.78], cl:[-33,-71,-33.44,-70.65], co:[4,-73.25,4.61,-74.08], pe:[-9.4,-76,-12.06,-77.04], cu:[22,-79.5,23.14,-82.36], jm:[18.18,-77.4,17.97,-76.79],
+  ro:[46,25,44.41,26.1], bg:[42.75,25.5,42.7,23.32], rs:[43.95,20.93,44.82,20.46], si:[46,15,46.05,14.51], sk:[48.7,19.7,48.15,17.11], lu:[49.77,6.13,49.61,6.13], mt:[35.9,14.4,35.9,14.51], cy:[35,33,35.17,33.37],
+  ee:[59,26,59.44,24.75], lv:[57,25,56.95,24.11], lt:[55.2,24,54.69,25.28], ve:[8,-67,10.51,-66.91], id:[-2,118,-6.18,106.83], ph:[12,123,14.6,120.98], vn:[16,108,21.02,105.84], sg:[1.3,103.8,1.3,103.8],
+  my:[3.78,102.31,3.15,101.7], pk:[30,71,33.7,73.04], ir:[32,53,35.69,51.39], iq:[33,43,33.32,44.37], af:[33,66,34.53,69.17], sy:[35.22,38.58,33.51,36.29], lb:[33.83,35.77,33.89,35.51], jo:[31.2,36.5,31.95,35.93],
+  qa:[25.27,51.21,25.29,51.53], kw:[29.17,47.6,29.38,47.98], ng:[9,8,9.06,7.49], ke:[0.1,38,-1.29,36.82], et:[9,40,9.04,38.75], gh:[7.95,-1.02,5.56,-0.2], sn:[14.37,-14.28,14.67,-17.43], dz:[28,1,36.78,3.06],
+  ly:[27,17,32.89,13.19], kp:[40,127,39.02,125.75], mn:[46,105,47.92,106.91], np:[28,84,27.71,85.32], bd:[24.02,89.87,23.73,90.39], lk:[7,81,6.93,79.86], mm:[22,96,19.75,96.12], kh:[12.5,105,11.57,104.92],
+  la:[18.2,104.1,17.98,102.63], kz:[48,68,51.13,71.43], uz:[41,66,41.31,69.28], ge:[42,44,41.72,44.79], am:[40.38,44.95,40.18,44.51], az:[40.3,47.7,40.37,49.84], by:[53.53,28.05,53.9,27.56], md:[47.25,28.52,47.02,28.84],
+  al:[41,20,41.33,19.82], mk:[41.65,21.72,42,21.43], ba:[44,18,43.86,18.41], me:[42.77,19.22,42.44,19.26], xk:[42.55,20.83,42.67,21.17], ad:[42.54,1.6,42.51,1.52], mc:[43.73,7.42,43.73,7.42], sm:[43.93,12.47,43.93,12.45],
+  li:[47.15,9.55,47.14,9.52], va:[41.9,12.45,41.9,12.45], bo:[-17.06,-64.99,-16.5,-68.13], py:[-23.5,-58,-25.28,-57.63], uy:[-33,-56,-34.91,-56.19], ec:[-1,-78,-0.22,-78.51], pa:[8.62,-80.37,8.97,-79.53], cr:[10,-84,9.93,-84.08],
+  gt:[15.5,-90.25,14.64,-90.51], hn:[14.63,-86.82,14.11,-87.2], sv:[13.67,-88.87,13.7,-89.19], ni:[13,-85,12.15,-86.27], do:[18.8,-70.2,18.46,-69.94], ht:[19,-72.8,18.55,-72.34], bs:[25,-77.4,25.08,-77.34], tz:[-6.31,34.85,-6.18,35.75],
+  ug:[1.28,32.39,0.31,32.58], rw:[-2,30,-1.95,30.12], cm:[5.13,12.65,3.86,11.52], ci:[8,-6,6.82,-5.27], sd:[15,32,15.6,32.53], ss:[7,30,4.85,31.58], so:[6,47,2.04,45.34], ao:[-12.35,17.35,-8.81,13.23],
+  mz:[-19,35,-25.97,32.57], zw:[-19,30,-17.83,31.05], zm:[-14,28,-15.42,28.28], na:[-23,17,-22.57,17.08], bw:[-22.2,23.7,-24.66,25.91], mg:[-20,47,-18.91,47.53], cd:[-2.88,23.66,-4.32,15.31], cg:[-0.75,15.38,-4.27,15.27],
+  ml:[17,-4,12.65,-7.99], ne:[17,10,13.52,2.12], td:[15.47,19.4,12.11,15.05], bf:[12.27,-2.07,12.37,-1.53], mr:[21,-11,18.09,-15.98], ye:[15.5,48,12.8,45.03], om:[21,57,23.61,58.59], bh:[26.07,50.55,26.22,50.58],
+  tm:[39,60,37.95,58.38], kg:[41,75,42.87,74.57], tj:[38.58,71.37,38.57,68.79], bt:[27.45,90.5,27.47,89.63], mv:[4.18,73.51,4.18,73.51], bn:[4.4,114.57,4.92,114.92], tl:[-8.97,125.75,-8.55,125.58], pg:[-6.3,147,-9.48,147.15],
+  fj:[-18,178,-18.13,178.44], ws:[-13.74,-172.22,-13.83,-171.83], to:[-20.59,-174.81,-21.13,-175.2], vu:[-16.63,168.02,-17.73,168.32], sb:[-9.47,159.82,-9.43,159.95], sc:[-7.1,52.77,-4.62,55.45], mu:[-20.2,57.5,-20.16,57.5], km:[-12.3,43.7,-11.7,43.25],
+  dj:[11.8,42.43,11.6,43.15], er:[15.48,38.25,15.33,38.92], bi:[-3.67,29.82,-3.43,29.93], mw:[-13,34,-13.99,33.77], ls:[-29.55,28.25,-29.32,27.48], sz:[-26.48,31.43,-26.32,31.13], gm:[13.5,-15.5,13.45,-16.58], gn:[10,-11,9.51,-13.71],
+  gw:[12,-15,11.86,-15.58], sl:[8.5,-12.1,8.49,-13.24], lr:[6.53,-9.75,6.31,-10.8], tg:[8.25,1.18,6.13,1.22], bj:[8.83,2.18,6.48,2.62], ga:[-0.68,11.5,0.41,9.44], gq:[1.5,10,1.59,10.82], cf:[6.7,20.9,4.37,18.56],
+  st:[0.32,6.6,0.34,6.73], cv:[15.3,-23.7,14.92,-23.51], lc:[13.88,-60.97,14.01,-60.99], vc:[13.25,-61.2,13.16,-61.23], gd:[12.1,-61.7,12.05,-61.75], kn:[17.27,-62.67,17.3,-62.73], ag:[17.12,-61.85,17.12,-61.84], dm:[15.42,-61.33,15.3,-61.38],
+  bb:[13.17,-59.55,13.1,-59.62], tt:[10.67,-61.52,10.67,-61.52], bz:[17.07,-88.7,17.25,-88.77], gy:[5.73,-59.32,6.81,-58.15], sr:[4,-56,5.87,-55.17], ki:[1.47,173.03,1.33,172.97], tv:[-7.47,178.01,-8.5,179.12], nr:[-0.53,166.94,-0.55,166.92],
+  mh:[9.82,169.29,7.09,171.38], fm:[6.92,158.18,6.92,158.19], pw:[7.47,134.55,7.5,134.62]
+};
+// [Breite, Länge, Kartenzoom] fürs Land, mit hauptstadt: true für die Hauptstadt (näher dran)
+const landKarte = (code, hauptstadt = false) => { const o = LAND_ORT[code]; return o && (hauptstadt ? [o[2], o[3], 5] : [o[0], o[1], 3]); };
 
 /* ————— Pokémon: nur die ersten 151 plus die bekanntesten späteren, leicht → schwer ————— */
 const POKEMON_LEICHT = [
@@ -310,6 +343,10 @@ const wikiBild = async titel => (await wikiBilder(titel)).bild;
 // Das kleine Vorschaubild wird abgetastet: Punkte gibt es für Farben, die im Bild selten sind (Himmel und
 // Hintergrund sind häufig, das Motiv nicht), mal Struktur (keine glatten Flächen), etwas mehr in der Mitte.
 // Ergebnis: transform-origin für die Zoombox („x% y%“). Bei scale(z) sieht man ab o·(1 − 1/z) ein Stück der Breite 1/z.
+// Zoom-Duell: zl = { z0, d, pos, um, an }. pos Sekunden schon gezoomt, seit um (ms) weiter, wenn an.
+// In d Sekunden von z0 auf 1, gleichmäßig fürs Auge (exponentiell).
+const ZOOM_DAUER = 30;
+const zoomBei = (zl, jetzt) => zl.z0 ** (1 - Math.min(1, (zl.pos + (zl.an ? (jetzt - zl.um) / 1000 : 0)) / zl.d));
 async function guteStelle(src, zoom) {
   const img = new Image();
   img.crossOrigin = 'anonymous'; // Wikimedia erlaubt das, sonst ließe sich das Bild nicht auslesen
@@ -832,6 +869,28 @@ const KENNZEICHEN = [
   ['GZ', 'Günzburg'], ['OA', 'Oberallgäu'], ['AA', 'Ostalbkreis (Aalen)'], ['SHA', 'Schwäbisch Hall'], ['GP', 'Göppingen']
 ];
 
+// Karte beim Auflösen: Ort des Kennzeichens [Breite, Länge] (Wikidata; bei Landkreisen ohne Treffer der Mittelpunkt der Gemeinden)
+const KZ_ORT = {
+  B:[52.52,13.38], M:[48.14,11.58], HH:[53.55,10], K:[50.94,6.96], F:[50.11,8.68], S:[48.78,9.18], D:[51.23,6.78], DO:[51.51,7.47], E:[51.45,7.01], HB:[53.08,8.81],
+  H:[52.37,9.74], L:[51.34,12.37], DD:[51.08,13.77], N:[49.45,11.08], DU:[51.43,6.76], BO:[51.48,7.22], W:[51.27,7.18], BI:[52.02,8.53], BN:[50.74,7.1], MS:[51.96,7.63],
+  KA:[49.02,8.4], MA:[49.49,8.47], A:[48.37,10.9], WI:[50.08,8.24], GE:[51.51,7.09], MG:[51.2,6.43], BS:[52.27,10.52], KI:[54.32,10.14], C:[50.83,12.92], AC:[50.78,6.08],
+  HL:[53.87,10.69], HAL:[51.48,11.97], MD:[52.13,11.64], FR:[48,7.85], KR:[51.33,6.57], OB:[51.47,6.85], MZ:[50,8.27], HRO:[54.08,12.13], KS:[51.32,9.5], HAM:[51.68,7.82],
+  SB:[49.23,7], P:[52.4,13.07], OL:[53.14,8.21], LEV:[51.03,6.98], OS:[52.28,8.04], HD:[49.41,8.69], DA:[49.87,8.65], R:[49.02,12.08], IN:[48.76,11.43], "WÜ":[49.79,9.93],
+  UL:[48.4,9.99], WOB:[52.42,10.79], "GÖ":[51.53,9.94], TR:[49.76,6.64], J:[50.93,11.59], EF:[50.98,11.03], SN:[53.63,11.42], KO:[50.36,7.6], FL:[54.78,9.44], GAP:[47.5,11.08],
+  MH:[51.43,6.88], SG:[51.17,7.08], PB:[51.72,8.77], ER:[49.59,11.01], HN:[49.14,9.22], PF:[48.89,8.72], BOT:[51.52,6.93], RE:[51.62,7.2], CB:[51.76,14.33], G:[50.88,12.08],
+  WE:[50.98,11.33], LU:[49.48,8.44], OF:[50.1,8.77], HGW:[54.08,13.38], GT:[51.9,8.38], HER:[51.54,7.22], SI:[50.88,8.02], BAD:[48.76,8.24], KN:[47.66,9.18], "TÜ":[48.52,9.06],
+  BT:[49.95,11.58], BA:[49.89,10.89], PA:[48.57,13.46], RO:[47.86,12.13], FS:[48.4,11.75], DAH:[48.32,11.37], STA:[48,11.34], FFB:[48.18,11.2], "TÖL":[47.76,11.56], BGL:[47.63,13],
+  LA:[48.54,12.15], KE:[47.73,10.32], NU:[48.38,10], SW:[50.05,10.23], AB:[49.97,9.15], "FÜ":[49.48,10.99], CO:[50.26,10.96], HO:[50.32,11.92], ES:[48.74,9.31], LB:[48.9,9.19],
+  BB:[48.68,9], RT:[48.48,9.22], RV:[47.78,9.61], FN:[47.73,9.38], "LÖ":[47.68,7.77], OG:[48.42,8], VS:[48.02,8.43], NE:[51.17,6.67], ME:[51.25,6.97], SU:[50.75,7.25],
+  EN:[51.35,7.31], HSK:[51.25,8.33], BOR:[51.84,6.86], WAF:[51.95,7.99], MI:[52.29,8.92], NF:[54.61,8.89], SL:[54.52,9.57], RD:[54.3,9.66], PI:[53.66,9.8], OH:[54.18,10.84],
+  NMS:[54.07,9.99], CUX:[53.87,8.7], STD:[53.6,9.48], LG:[53.25,10.41], CE:[52.63,10.08], SZ:[52.15,10.36], GS:[51.91,10.43], HI:[52.15,9.95], AUR:[53.47,7.48], EMD:[53.37,7.21],
+  LER:[53.23,7.45], WHV:[53.53,8.11], DEL:[53.05,8.63], VEC:[52.73,8.29], CLP:[52.85,8.04], EL:[52.76,7.45], NOH:[52.43,7.07], COC:[50.15,7.17], AW:[50.42,7.21], "SÜW":[49.18,8.05],
+  LOS:[52.27,14.23], "PLÖ":[54.27,10.41], OD:[53.81,10.37], IZ:[53.93,9.52], HEI:[54.2,9.09], RZ:[53.7,10.76], WL:[53.37,10.22], ROW:[53.11,9.41], OHZ:[53.23,8.79], WST:[53.25,7.92],
+  BRA:[53.33,8.48], FRI:[53.53,7.98], "MÜ":[48.24,12.37], "AÖ":[48.23,12.68], TS:[47.87,12.64], MB:[47.79,11.83], WM:[47.79,11.06], ED:[48.3,11.91], EBE:[48.08,11.97], PAF:[48.59,11.52],
+  ND:[48.66,11.22], EI:[48.89,11.18], KEH:[48.92,11.89], DEG:[48.84,12.96], CHA:[49.22,12.67], SAD:[49.32,12.1], AM:[49.44,11.85], WEN:[49.67,12.17], AN:[49.3,10.58], WUG:[49.05,10.91],
+  KG:[50.2,10.07], NES:[50.32,10.22], DON:[48.72,10.78], GZ:[48.45,10.27], OA:[47.61,10.27], AA:[48.87,10.1], SHA:[49.11,9.74], GP:[48.7,9.65]
+};
+
 /* ————— Chemische Elemente: Symbol, Name; bekannteste zuerst ————— */
 const ELEMENTE = (
   'H Wasserstoff|O Sauerstoff|C Kohlenstoff|N Stickstoff|Fe Eisen|Au Gold|Ag Silber|Cu Kupfer|Na Natrium|Cl Chlor|He Helium|Ca Calcium|' +
@@ -957,14 +1016,15 @@ let fragenDB = null;
 const holeFragen = () => fragenDB ??= holeJSON('fragen.json').catch(e => { fragenDB = null; throw e; });
 const QUIZ_STUFEN = { 1: ['einfach'], 2: ['einfach'], 3: ['mittel'], 4: ['mittel'], 5: ['mittel'], 6: ['mittel', 'schwer'], 7: ['schwer'], 8: ['schwer'] };
 const QUIZ_AUFFUELLEN = { einfach: 'mittel', mittel: 'schwer', schwer: 'mittel' }; // falls eine Stufe zu wenig Fragen hat
-function quizKategorie(id, thema, name, emoji) {
+// themen: Themen aus fragen.json, die diese Kategorie zusammenfasst; info: wofür sie steht (Erklärung im Setup)
+function quizKategorie(id, themen, name, emoji, info) {
   return {
-    id, name, emoji, extra: true, erklaerung: `Wissensfragen zum Thema ${name}, aus „Der Dümmste fliegt“.`,
+    id, name, emoji, extra: true, quiz: true, erklaerung: `Wissensfragen aus „Der Dümmste fliegt“: ${info}.`,
     async frage(stufe, nimm) {
       const db = (await holeFragen()).fragen;
       const stufen = QUIZ_STUFEN[stufe];
-      let pool = stufen.flatMap(s => db[s].filter(f => f.t === thema));
-      if (pool.length < MIN_FRAGEN) pool = pool.concat(db[QUIZ_AUFFUELLEN[stufen[0]]].filter(f => f.t === thema));
+      let pool = stufen.flatMap(s => db[s].filter(f => themen.includes(f.t)));
+      if (pool.length < MIN_FRAGEN) pool = pool.concat(db[QUIZ_AUFFUELLEN[stufen[0]]].filter(f => themen.includes(f.t)));
       const f = nimm(pool);
       return { q: f.q, a: f.a };
     }
@@ -1047,14 +1107,14 @@ const KATEGORIEN = [
     }
   },
   listenKategorie('flaggen', 'Flaggen', '🏳️', LAENDER, ([code, land]) =>
-    ({ q: 'Welches Land hat diese Flagge?', a: land, bild: `https://flagcdn.com/w640/${code}.png` })),
+    ({ q: 'Welches Land hat diese Flagge?', a: land, bild: `https://flagcdn.com/w640/${code}.png`, karte: landKarte(code) })),
   listenKategorie('umrisse', 'Länder-Umrisse', '🗺️', LAENDER.filter(l => !OHNE_UMRISS.includes(l[0])), ([code, land]) =>
-    ({ q: 'Welches Land hat diese Form?', a: land, bild: `https://raw.githubusercontent.com/djaiss/mapsicon/master/all/${code}/512.png`, silhouette: true })),
+    ({ q: 'Welches Land hat diese Form?', a: land, bild: `https://raw.githubusercontent.com/djaiss/mapsicon/master/all/${code}/512.png`, silhouette: true, karte: landKarte(code) })),
   // Andersrum nur, wenn der Stadtname das Land nicht verrät (Mexiko-Stadt, Andorra la Vella …)
-  listenKategorie('hauptstaedte', 'Hauptstädte', '🏙️', LAENDER.filter(l => !STADTSTAATEN.includes(l[0])), ([, land, stadt, info]) =>
-    Math.random() < .5 && !stadt.includes(land.split(' ')[0])
+  listenKategorie('hauptstaedte', 'Hauptstädte', '🏙️', LAENDER.filter(l => !STADTSTAATEN.includes(l[0])), ([code, land, stadt, info]) =>
+    ({ ...Math.random() < .5 && !stadt.includes(land.split(' ')[0])
       ? { q: `${stadt} ist die Hauptstadt von welchem Land?`, a: land, info }
-      : { q: `Wie heißt die Hauptstadt von ${land}?`, a: stadt, info }),
+      : { q: `Wie heißt die Hauptstadt von ${land}?`, a: stadt, info }, karte: landKarte(code, true) })),
   { ...listenKategorie('songs', 'Hör mal!', '🎧', SONGS, async suche => {
     const p = new URLSearchParams({ term: suche, entity: 'song', country: 'DE', limit: '10' });
     const klein = t => t.toLowerCase().replace(/[^a-z0-9äöüß]/g, '');
@@ -1146,6 +1206,12 @@ const KATEGORIEN = [
     const o = await guteStelle(klein, zoom).catch(() => undefined); // klappt das nicht, wählt abraeumen.html zufällig
     return { q: 'Was ist das?', sub: 'Ein Tier oder ein berühmter Ort, ganz nah herangezoomt.', a: name, bild, zoom, o };
   }),
+  // Wie „Ganz nah dran“, aber das Bild zoomt langsam heraus und alle Teams dürfen: wer zuerst buzzert oder reinruft
+  { ...listenKategorie('zoomduell', 'Zoom-Duell', '🔎', NAH, async ([titel, name], stufe) => {
+    const { bild, klein } = await wikiBilder(titel), zoom = [8, 10, 12, 14, 16, 18, 20, 24][stufe - 1];
+    const o = await guteStelle(klein, zoom).catch(() => undefined);
+    return { q: 'Was ist das?', sub: 'Das Bild zoomt heraus. Wer es zuerst erkennt, buzzert oder ruft rein.', a: name, bild, zoom, o };
+  }), duell: true, timer: 0, joker: false },
   listenKategorie('spiele', 'Videospiele', '🎮', VIDEOSPIELE, ([app, name, bilder]) =>
     ({ q: 'Aus welchem Videospiel ist dieses Bild?', a: name, bild: `${STEAM_BILD}${app}/${bilder[zufall(0, bilder.length - 1)]}` })),
   listenKategorie('sprachen', 'Welche Sprache?', '🗣️', SPRACHEN, async ([code, sprache]) => {
@@ -1161,7 +1227,7 @@ const KATEGORIEN = [
   }),
   listenKategorie('kennzeichen', 'Kennzeichen', '🚗', KENNZEICHEN, ([kz, ort]) => {
     const B = 'ABCDEFGHJKLMNPRSTUVXYZ', b = () => B[zufall(0, B.length - 1)];
-    return { q: `${kz}-${b()}${Math.random() < .5 ? b() : ''} ${zufall(1, 999)}`, schild: true, sub: 'Für welche Stadt oder welchen Landkreis steht das Kennzeichen?', a: ort };
+    return { q: `${kz}-${b()}${Math.random() < .5 ? b() : ''} ${zufall(1, 999)}`, schild: true, sub: 'Für welche Stadt oder welchen Landkreis steht das Kennzeichen?', a: ort, karte: KZ_ORT[kz] && [...KZ_ORT[kz], 6] };
   }),
   listenKategorie('elemente', 'Chemische Elemente', '⚗️', ELEMENTE, ([zeichen, name]) =>
     Math.random() < .5 ? { q: `Welches Element hat das Zeichen ${zeichen}?`, a: name } : { q: `Welches chemische Zeichen hat ${name}?`, a: zeichen }),
@@ -1199,15 +1265,9 @@ const KATEGORIEN = [
       };
     }
   },
-  quizKategorie('geo', 'geo', 'Geografie', '🌍'),
-  quizKategorie('gesch', 'gesch', 'Geschichte', '🏛️'),
-  quizKategorie('wiss', 'wiss', 'Wissenschaft & Natur', '🔬'),
-  quizKategorie('kunst', 'kunst', 'Kunst & Literatur', '🎨'),
-  quizKategorie('pop', 'pop', 'Popkultur', '🎬'),
-  quizKategorie('sport', 'sport', 'Sport', '⚽'),
-  quizKategorie('essen', 'essen', 'Essen & Trinken', '🍕'),
-  quizKategorie('marken', 'marken', 'Marken', '🏷️'),
-  quizKategorie('alltag', 'alltag', 'Alltag', '🏠')
+  quizKategorie('wissen', ['geo', 'gesch', 'wiss', 'kunst'], 'Allgemeinwissen', '🧠', 'Geografie, Geschichte, Wissenschaft, Kunst und Literatur'),
+  quizKategorie('popsport', ['pop', 'sport'], 'Pop & Sport', '🎬', 'Filme, Musik, Promis und Sport'),
+  quizKategorie('alltag', ['alltag', 'essen', 'marken'], 'Alltag & Genuss', '🍕', 'Alltag, Essen und Trinken, Marken')
 ];
 
 const ERKLAERUNGEN = {
@@ -1227,6 +1287,7 @@ const ERKLAERUNGEN = {
   hunde: 'Foto eines Hundes: Welche Rasse ist das?',
   orte: 'Foto eines Bauwerks oder Naturwunders: Was ist das?',
   nah: 'Ein Tier oder berühmter Ort, stark herangezoomt. Beim Auflösen zoomt das Bild heraus.',
+  zoomduell: 'Ein Bild zoomt langsam heraus. Alle Teams spielen mit: Wer es zuerst erkennt, buzzert (online) oder ruft rein.',
   spiele: 'Ein Screenshot aus einem bekannten Videospiel: Welches ist es?',
   wofuer: 'Foto von einem Gegenstand: Wofür benutzt man ihn? Der Zweck reicht, der Name nicht.',
   preis: 'Foto und Name von etwas: Was kostet es ungefähr? Ein Stück daneben zählt noch.',

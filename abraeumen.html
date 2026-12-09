@@ -124,6 +124,12 @@
   .zoombox { width:fit-content; max-width:100%; margin:18px auto 0; overflow:hidden; border-radius:12px; }
   .zoombox img { margin:0 !important; transform:scale(var(--z)); transform-origin:var(--o); transition:transform 1.2s ease; }
   .zoombox.auf img { transform:none; }
+  .zoombox.laeuft img { transition:none; } /* Zoom-Duell: zoomt in kleinen Schritten heraus, ohne Nachziehen */
+  /* Karte beim Auflösen (Länder, Hauptstädte, Kennzeichen) */
+  .karte { position:relative; width:min(100%, 480px); aspect-ratio:480 / 300; margin:12px auto 0; overflow:hidden; border-radius:12px; border:2px solid var(--ok); background:#aad3df; }
+  .karte img { position:absolute; display:block; max-width:none; max-height:none; margin:0; border-radius:0; }
+  .karte .nadel { position:absolute; left:50%; top:50%; transform:translate(-50%, -100%); font-size:34px; line-height:1; filter:drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
+  .loesung .karte small { position:absolute; right:4px; bottom:2px; margin:0; padding:0 4px; border-radius:4px; font-size:10px; color:#333; background:rgba(255,255,255,.75); }
   .sub { margin-top:10px; color:var(--ink-soft); font-size:16px; }
   .medien img { display:block; max-width:100%; max-height:46vh; margin:18px auto 0; border-radius:12px; object-fit:contain; }
   .medien img.silhouette { filter:brightness(0) drop-shadow(0 0 2px rgba(255,255,255,.5)); }
@@ -404,6 +410,18 @@
   .gmzettel { max-width:900px; margin:14px auto 0; padding:12px 16px; border:2px dashed var(--gold-hi); border-radius:12px; background:#000; color:#fff; font-size:22px; font-weight:800; }
   .gmzettel small { display:block; font-size:13px; font-weight:500; color:var(--muted); }
 
+  /* Wett-Finale */
+  .finteams { display:flex; flex-wrap:wrap; gap:12px; justify-content:center; margin:18px 0; }
+  .finteams > * { display:flex; flex-direction:column; align-items:center; gap:6px; min-width:150px; padding:10px 14px; border:2px solid var(--c); border-radius:14px; background:var(--dark); color:var(--c); font-weight:800; }
+  .finteams input { width:140px; padding:8px; border-radius:10px; border:2px solid var(--c); background:#000; color:#fff; font:400 22px var(--display); text-align:right; }
+  .finteams small { font-weight:500; color:var(--ink-soft); }
+  .finteams .antwort { color:#fff; font-weight:600; }
+  .finteams .plus { color:var(--ok); font:400 26px var(--display); } .finteams .minus { color:#FF6B6B; font:400 26px var(--display); }
+  .finteams .knoepfe { display:flex; gap:6px; }
+  .finteams .gewertet .btn:not(.an) { opacity:.4; }
+  .finteams .btn.an { box-shadow:0 0 0 3px #fff; }
+  .finform { max-width:420px; margin:16px auto 0; }
+
   /* Zwischenrunde und Ende */
   .gross { font:400 clamp(40px, 9vw, 86px) var(--display); color:var(--gold-hi); line-height:1.05; margin:10px 0; }
 
@@ -542,6 +560,11 @@
           <input type="number" id="timerSek" min="5" max="300" step="5" value="20" style="width:80px;height:auto;padding:6px 8px;border-radius:10px;border:2px solid var(--rule);background:var(--dark);color:#fff;font:inherit">
         </label>
       </div>
+      <div class="setting">
+        <label class="check"><input type="checkbox" id="finaleIn">
+          <span>Wett-Finale<small>Nach der letzten Runde setzt jedes Team einen Teil seiner Punkte auf eine letzte Wissensfrage: richtig gibt den Einsatz dazu, falsch zieht ihn ab. Online setzen und antworten die Teams geheim am Handy.</small></span>
+        </label>
+      </div>
       <div class="setting" id="jokerSetting">
         <h3><span>Joker pro Team</span></h3>
         <div class="jokerwahl">
@@ -608,6 +631,14 @@
         <div class="cta-row" style="justify-content:flex-start;margin-top:12px"><button class="btn ghost" id="pauseZufallBtn" type="button">🎲 Alle neu auslosen</button></div>
       </div>
       <div class="cta-row"><button class="btn primary" id="weiterRundeBtn">Los geht's →</button></div>
+    </section>
+
+    <!-- WETT-FINALE -->
+    <section class="screen" id="screen-finale">
+      <div class="teams" id="teams4"></div>
+      <div class="kicker" id="finKicker"></div>
+      <div class="gross" id="finTitel"></div>
+      <div id="finInhalt"></div>
     </section>
 
     <!-- ENDE -->
@@ -751,7 +782,7 @@
     document.body.classList.add('gm');
     kanal?.addEventListener('message', ({ data: d }) => {
       if (d.knoepfe) return gmKnoepfe(d);
-      $('gmKat').textContent = d.q ? `${d.kat} · ${punkte(d.wert)}` : 'Warte auf die nächste Frage …';
+      $('gmKat').textContent = d.q ? `${d.kat}${d.wert ? ` · ${punkte(d.wert)}` : ''}` : 'Warte auf die nächste Frage …';
       $('gmFrage').textContent = d.q || '';
       $('gmFrage').className = d.schild ? 'frage kfz' : 'frage';
       $('gmMusik').hidden = !d.audio;
@@ -969,6 +1000,7 @@
       runden: UMFANG[umfangSetup].runden,
       streamer: $('streamerIn').checked,
       schwer: $('schwerIn').checked,
+      finale: $('finaleIn').checked,
       online: window.abrOnline?.code || null, // Raumcode, der Raum steht schon seit der Lobby
       timer: $('timerIn').checked ? Math.max(5, +$('timerSek').value || 20) : 0,
       runde: 0, weg: [], benutzt: {}, offen: null,
@@ -1132,10 +1164,12 @@
   // -1 heißt: gerade ist niemand dran, der GM fragt, ob jemand abräumen will.
   function dranIndex() {
     if (S.offen.klauer != null) return S.offen.klauer;
-    return S.offen.versucht.length ? -1 : S.waehlt;
+    return S.offen.versucht.length || S.offen.frei ? -1 : S.waehlt; // frei: Zoom-Duell, alle dürfen sofort
   }
   const uebrig = () => S.teams.map((_, i) => i).filter(i => !S.offen.versucht.includes(i));
   function gmMelden() {
+    const fin = S?.fin?.q && !S.fin.fertig && $('screen-finale').classList.contains('on') ? S.fin : null;
+    if (fin) return kanal?.postMessage({ kat: `🏁 Wett-Finale · ${katVon(fin.kat).name}`, q: fin.q, a: fin.a });
     if (!aktuell) return kanal?.postMessage({});
     const { q, k, w } = aktuell, kat = katVon(k), d = dranIndex();
     const au = $('fMedien').querySelector('audio');
@@ -1146,7 +1180,7 @@
 
   async function oeffnen(k, w) {
     const gleich = S.offen?.k === k && S.offen?.w === w;
-    S.offen = gleich ? S.offen : { k, w, versucht: [], klauer: null };
+    S.offen = gleich ? S.offen : { k, w, versucht: [], klauer: null, ...(katVon(k).duell && { frei: true }) };
     sichern();
     const kat = katVon(k);
     aktuell = null;
@@ -1192,7 +1226,8 @@
       (q.bild && q.zoom ? `<div class="zoombox" style="--z:${q.zoom};--o:${q.o}"><img src="${esc(q.bild)}" alt="" draggable="false"></div>` : '') +
       (q.bild && !q.zoom ? `<img src="${esc(q.bild)}" alt="" class="${q.silhouette ? 'silhouette' : ''} ${k === 'flaggen' ? 'flagge' : ''}">` : '') +
       (q.audio ? `<audio controls preload="none" src="${esc(q.audio)}"></audio>` : '');
-    $('fLoesung').innerHTML = esc(q.a) + (q.info ? `<small>${esc(q.info)}</small>` : '');
+    $('fLoesung').innerHTML = esc(q.a) + (q.info ? `<small>${esc(q.info)}</small>` : '') + (q.karte ? karteHtml(q.karte) : '');
+    zoomLauf = S.offen.frei && q.zoom ? { z0: q.zoom, d: ZOOM_DAUER, pos: 0, um: Date.now(), an: false } : null;
     $('gmZettel').innerHTML = `${esc(q.a)}<small>Nur für dich, vor dem Zeigen wieder zudecken${q.info ? ' · ' + esc(q.info) : ''}</small>`;
     $('aufloesenBtn').hidden = false;
     $('neuFrageBtn').hidden = false;
@@ -1330,6 +1365,30 @@
     box.addEventListener('pointercancel', los);
   });
 
+  /* ————— Zoom-Duell: Bild zoomt heraus, solange niemand antwortet. Handys und TV rechnen mit zoomBei() selbst mit ————— */
+  let zoomLauf = null, zoomTakt = null;
+  function zoomSetzen(an) {
+    const zb = $('fMedien').querySelector('.zoombox');
+    clearInterval(zoomTakt);
+    if (!zoomLauf || !zb) return;
+    const jetzt = Date.now();
+    if (zoomLauf.an !== an) Object.assign(zoomLauf, { pos: zoomLauf.pos + (zoomLauf.an ? (jetzt - zoomLauf.um) / 1000 : 0), um: jetzt, an });
+    zb.classList.toggle('laeuft', an); // Klasse statt nur Stil: weckt den MutationObserver, der den Mitspielern Bescheid gibt
+    const schritt = () => zb.style.setProperty('--z', zoomBei(zoomLauf, Date.now()));
+    schritt();
+    if (an) zoomTakt = setInterval(schritt, 50);
+  }
+
+  // Karte mit Stecknadel aus OpenStreetMap-Kacheln. Alles in Prozent, damit sie mit der Box wächst (Handy, TV-Zoom).
+  function karteHtml([lat, lon, z]) {
+    const W = 480, H = 300, n = 2 ** z, rad = lat * Math.PI / 180;
+    const x0 = (lon + 180) / 360 * n * 256 - W / 2, y0 = (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * n * 256 - H / 2;
+    let kacheln = '';
+    for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + H) / 256); ty++) for (let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + W) / 256); tx++)
+      if (ty >= 0 && ty < n) kacheln += `<img src="https://tile.openstreetmap.org/${z}/${(tx % n + n) % n}/${ty}.png" alt="" loading="lazy" style="left:${(tx * 256 - x0) / W * 100}%;top:${(ty * 256 - y0) / H * 100}%;width:${25600 / W}%;height:${25600 / H}%">`;
+    return `<div class="karte">${kacheln}<span class="nadel">📍</span><small>© OpenStreetMap</small></div>`;
+  }
+
   // Ist ein Team dran, gibt es nur ✔/✘ für dieses Team. Lag es falsch, wählt der GM, wer abräumen will (freiwillig).
   function renderZug() {
     const d = dranIndex(), { w } = aktuell, klau = S.offen.klau;
@@ -1347,12 +1406,13 @@
       </div>${klau ? `<div class="klau">🦝 ${teamName(klau.von)} klaut die Punkte, wenn ${teamName(klau.gegen)} richtig liegt</div>` : ''}
       ${klauBar.length ? `<div class="klaubar">🦝 Punkte-Klau setzen für ${klauBar.map(i =>
         `<button class="btn" data-jk="${i}" style="border-color:${S.teams[i].farbe};color:${S.teams[i].farbe}">${esc(S.teams[i].name)} (${restJoker(i, 'k')})</button>`).join('')}</div>` : ''}` : `
-      <div class="ansage">Will ein anderes Team abräumen?</div>
+      <div class="ansage">${S.offen.frei ? 'Wer weiß es? Wer zuerst buzzert oder reinruft' : 'Will ein anderes Team abräumen?'}</div>
       <div class="knoepfe">${uebrig().map(i =>
         `<button class="btn" style="border-color:${S.teams[i].farbe};color:${S.teams[i].farbe}" data-klau="${i}">${esc(S.teams[i].name)}</button>`).join('')}</div>
-      <div class="warum">Freiwillig: Wer richtig liegt, bekommt +${punkte(w)}, wer falsch liegt, verliert ${punkte(w / 2)}.</div>`)
+      <div class="warum">${S.offen.frei ? 'Team antippen, das zuerst dran war. ' : 'Freiwillig: '}Wer richtig liegt, bekommt +${punkte(w)}, wer falsch liegt, verliert ${punkte(w / 2)}.</div>`)
       + (schon ? `<div class="schon">Schon falsch: ${schon}</div>` : '');
-    $('aufloesenBtn').textContent = d >= 0 && !S.offen.versucht.length ? 'Keiner weiß es · Auflösen' : 'Keiner will · Auflösen';
+    $('aufloesenBtn').textContent = d >= 0 && !S.offen.versucht.length || S.offen.frei && !S.offen.versucht.length ? 'Keiner weiß es · Auflösen' : 'Keiner will · Auflösen';
+    zoomSetzen(d === -1);
     $('gmBtn').hidden = S.streamer;
     $('gmBtn').textContent = $('gmZettel').hidden ? '👁 Lösung ansehen (nur GM)' : '🙈 Lösung zudecken';
     renderTeams('teams2', d, S.offen.klauer != null ? 'räumt ab?' : 'ist dran');
@@ -1414,6 +1474,8 @@
     $('fLoesung').classList.add('on');
     $('gmZettel').hidden = true;
     $('fMedien').querySelector('img')?.classList.remove('silhouette');
+    zoomSetzen(false);
+    zoomLauf = null;
     $('fMedien').querySelector('.zoombox')?.classList.add('auf');
     if (aktuell.q.loesungsbild) $('fMedien').insertAdjacentHTML('beforeend', `<img src="${esc(aktuell.q.loesungsbild)}" alt="">`);
     $('zug').style.setProperty('--c', gewinner >= 0 ? S.teams[gewinner].farbe : 'var(--rule-soft)');
@@ -1494,9 +1556,118 @@
     </div>`;
   }
 
+  /* ————— Wett-Finale (optional, S.finale) —————
+     S.fin = { id, kat, phase: 'einsatz' | 'frage' | 'auf', einsatz: [], antwort: [], richtig: [], n: [], q, a, fertig }
+     Eine Wissensfrage aus „Der Dümmste fliegt“, die Kategorie steht vorher fest. Online kommen Einsatz und Antwort
+     von den Handys (abraeumen-online.js ruft finaleVomHandy), n: Zeitstempel der zuletzt übernommenen Handy-Meldung je Team. */
+  const finaleMax = t => Math.max(S.teams[t].punkte, 500); // wer wenig oder nichts hat, darf trotzdem bis 500 setzen
+  const finaleKat = () => { const q = KATS.filter(k => k.quiz && k.id !== S.fin?.kat); return q[Math.floor(Math.random() * q.length)].id; };
+  let finZettel = false;
+  function finaleStart() {
+    S.fin ||= { id: Date.now(), kat: finaleKat(), phase: 'einsatz', einsatz: [], antwort: [], richtig: [], n: [] };
+    sichern();
+    zeige('screen-finale');
+    renderFinale();
+    ton('joker');
+  }
+  function renderFinale() {
+    const f = S.fin, kat = katVon(f.kat), alle = S.teams.map((_, i) => i), farbe = i => `--c:${S.teams[i].farbe}`;
+    const fokus = document.activeElement?.dataset?.einsatz; // Neuzeichnen (Handy-Meldung) nimmt dem GM sonst das Eingabefeld weg
+    renderTeams('teams4', -1);
+    $('finKicker').textContent = `Wett-Finale · ${kat.emoji} ${kat.name}`;
+    const frage = () => `<div class="frage-box"><div class="frage${f.q.length > 110 ? ' lang' : ''}">${esc(f.q)}</div>
+      <div class="loesung${f.phase === 'auf' ? ' on' : ''}">${esc(f.a)}</div></div>`;
+    if (f.phase === 'einsatz') {
+      $('finTitel').textContent = 'Wie viel setzt ihr?';
+      $('finInhalt').innerHTML = `<p class="sub">Jedes Team setzt geheim, höchstens alle eigenen Punkte (wer wenig hat: bis 500). Richtig gibt den Einsatz dazu, falsch zieht ihn ab.
+        ${S.online ? 'Die Teams setzen am Handy, du kannst hier auch selbst eintragen.' : 'Sagt dem Gamemaster leise, wie viel.'}</p>
+        <div class="finteams">${alle.map(i => `<label style="${farbe(i)}">${esc(S.teams[i].name)}
+          <input type="number" min="0" max="${finaleMax(i)}" step="50" data-einsatz="${i}" value="${f.einsatz[i] ?? ''}" placeholder="0 – ${punkte(finaleMax(i))}">
+          <small>${f.einsatz[i] != null ? '✔ gesetzt' : 'noch offen'}</small></label>`).join('')}</div>
+        <div class="cta-row"><button class="btn ghost" type="button" data-fin="kat">🎲 Andere Kategorie</button>
+          <button class="btn primary" type="button" data-fin="frage" ${alle.every(i => f.einsatz[i] != null) ? '' : 'disabled'}>Frage zeigen →</button></div>`;
+      if (fokus != null) $('finInhalt').querySelector(`[data-einsatz="${fokus}"]`)?.focus();
+    } else if (f.phase === 'frage') {
+      $('finTitel').textContent = 'Die Finalfrage';
+      $('finInhalt').innerHTML = frage() + `<div class="finteams">${alle.map(i => `<div class="${f.richtig[i] != null ? 'gewertet' : ''}" style="${farbe(i)}">${esc(S.teams[i].name)}
+          <small>Einsatz ${punkte(f.einsatz[i])}</small>${S.online ? `<span class="antwort">${f.antwort[i] ? `„${esc(f.antwort[i])}“` : '<small>… schreibt noch</small>'}</span>` : ''}
+          <div class="knoepfe"><button class="btn ok${f.richtig[i] === true ? ' an' : ''}" type="button" data-wert="${i}" data-r="1">✔ ${esc(S.teams[i].name)}</button>
+          <button class="btn nein${f.richtig[i] === false ? ' an' : ''}" type="button" data-wert="${i}" data-r="0">✘ ${esc(S.teams[i].name)}</button></div></div>`).join('')}</div>
+        ${finZettel && !S.streamer ? `<div class="gmzettel">${esc(f.a)}<small>Nur für dich</small></div>` : ''}
+        <div class="cta-row">${S.streamer ? '' : `<button class="btn ghost" type="button" data-fin="zettel">${finZettel ? '🙈 Lösung zudecken' : '👁 Lösung ansehen (nur GM)'}</button>`}
+          <button class="btn primary" type="button" data-fin="auf" ${alle.every(i => f.richtig[i] != null) ? '' : 'disabled'}>Auflösen →</button></div>`;
+    } else {
+      $('finTitel').textContent = 'Abgerechnet!';
+      $('finInhalt').innerHTML = frage() + `<div class="finteams">${alle.map(i => `<div style="${farbe(i)}">${esc(S.teams[i].name)}
+          ${f.antwort[i] ? `<span class="antwort">„${esc(f.antwort[i])}“</span>` : ''}
+          <span class="${f.richtig[i] ? 'plus' : 'minus'}">${f.richtig[i] ? '+' : '−'}${punkte(f.einsatz[i])}</span></div>`).join('')}</div>
+        <div class="cta-row"><button class="btn primary" type="button" data-fin="ende">Zur Siegerehrung →</button></div>`;
+    }
+    gmMelden();
+  }
+  $('finInhalt').addEventListener('input', e => {
+    const i = e.target.dataset.einsatz;
+    if (i == null || !S?.fin) return;
+    const v = parseInt(e.target.value, 10);
+    S.fin.einsatz[i] = Number.isFinite(v) ? Math.max(0, Math.min(finaleMax(+i), v)) : null;
+    sichern();
+    e.target.nextElementSibling.textContent = S.fin.einsatz[i] != null ? '✔ gesetzt' : 'noch offen';
+    $('finInhalt').querySelector('[data-fin="frage"]').disabled = !S.teams.every((_, t) => S.fin.einsatz[t] != null);
+  });
+  $('finInhalt').addEventListener('change', e => { if (e.target.dataset.einsatz != null && S?.fin) e.target.value = S.fin.einsatz[e.target.dataset.einsatz] ?? ''; });
+  $('finInhalt').addEventListener('click', async e => {
+    const f = S?.fin, b = e.target.closest('button');
+    if (!f || !b || b.disabled) return;
+    if (b.dataset.wert != null) { f.richtig[b.dataset.wert] = b.dataset.r === '1'; sichern(); return renderFinale(); }
+    const was = b.dataset.fin;
+    if (was === 'kat') { f.kat = finaleKat(); sichern(); return renderFinale(); }
+    if (was === 'zettel') { finZettel = !finZettel; return renderFinale(); }
+    if (was === 'frage') {
+      b.disabled = true;
+      b.textContent = 'Frage wird geladen …';
+      try {
+        const q = await katVon(f.kat).frage(S.schwer ? 7 : 5, nimmFuer(f.kat), !!S.schwer);
+        Object.assign(f, { q: q.q, a: q.a, phase: 'frage' });
+      } catch (err) { alert(`Die Frage konnte nicht geladen werden: ${err.message}`); }
+      sichern();
+      ton('feld');
+      return renderFinale();
+    }
+    if (was === 'auf') {
+      S.teams.forEach((t, i) => { t.punkte += f.richtig[i] ? f.einsatz[i] : -f.einsatz[i]; zaehl(i, f.richtig[i] ? 'r' : 'f'); });
+      f.phase = 'auf';
+      finZettel = false;
+      sichern();
+      ton(f.richtig.some(Boolean) ? 'richtig' : 'falsch');
+      window.fx?.burst('coins', 1.2);
+      zahlenZeigen();
+      return renderFinale();
+    }
+    if (was === 'ende') { f.fertig = true; sichern(); rundeVorbei(); }
+  });
+  // Online: Einsatz oder Antwort vom Handy ({ id, e, a, n }). Gilt nur fürs laufende Finale und nur, wenn neuer als die letzte Meldung des Teams.
+  function finaleVomHandy(t, d) {
+    const f = S?.fin;
+    if (!f || f.fertig || d?.id !== f.id || !S.teams[t] || !(d.n > (f.n[t] || 0))) return;
+    f.n[t] = d.n;
+    if (f.phase === 'einsatz' && Number.isFinite(d.e)) f.einsatz[t] = Math.max(0, Math.min(finaleMax(t), Math.round(d.e)));
+    else if (f.phase === 'frage' && d.a) f.antwort[t] = String(d.a).slice(0, 120);
+    else return;
+    sichern();
+    renderFinale();
+  }
+  // Was die Handys vom Finale sehen: Einsätze und Antworten erst nach dem Auflösen
+  function finaleStand() {
+    const f = S.fin, kat = katVon(f.kat), auf = f.phase === 'auf';
+    return { id: f.id, phase: f.phase, kat: `${kat.emoji} ${kat.name}`, q: f.q || '', a: auf ? f.a : '',
+      max: S.teams.map((_, i) => finaleMax(i)),
+      teams: S.teams.map((_, i) => ({ g: f.einsatz[i] != null, b: !!f.antwort[i], ...(auf && { e: f.einsatz[i], a: f.antwort[i] || '', r: !!f.richtig[i] }) })) };
+  }
+
   /* ————— Rundenende und Sieg ————— */
   function rundeVorbei() {
     kanal?.postMessage({});
+    if (S.runde >= S.runden.length - 1 && S.finale && !S.fin?.fertig) return finaleStart();
     if (S.runde < S.runden.length - 1) {
       const naechste = S.runden[S.runde + 1];
       $('pauseKicker').textContent = `Runde ${S.runde + 1} ist durch`;
@@ -1572,7 +1743,7 @@
 
   // Was der Online-Host (abraeumen-online.js) vom Spiel lesen darf
   const ABR = {
-    get S() { return S; }, get aktuell() { return aktuell; }, get uhr() { return uhrInfo; },
+    get S() { return S; }, get aktuell() { return aktuell; }, get uhr() { return uhrInfo; }, get zoomLauf() { return zoomLauf; },
     fotos: FOTOS_KLEIN,
     // Kategorien aus dem Setup für die Lobby: Runde 1 und, falls gewählt, Runde 2
     get lobbyKats() {
@@ -1581,7 +1752,7 @@
     },
     get lobbyCode() { try { return JSON.parse(sessionStorage.getItem(LOBBY))?.code || null; } catch { return null; } },
     get lobbyTeams() { return teamsSetup.map((name, i) => ({ name, farbe: FARBEN[i % FARBEN.length] })); },
-    dranIndex, uebrig, katVon, werte, sichern, ton, esc, punkte, $, joker, jokerOk, awards
+    dranIndex, uebrig, katVon, werte, sichern, ton, esc, punkte, $, joker, jokerOk, awards, finaleVomHandy, finaleStand
   };
   function onlineStarten() {
     onlineLaden().then(() => abrHost(ABR)).then(lobbyMerken).catch(e => alert(`Der Online-Raum geht gerade nicht: ${e.message}`));
