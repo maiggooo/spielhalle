@@ -1089,7 +1089,7 @@
       let q;
       // Findet eine API zu einem Eintrag nichts, wird bis zu zweimal ein anderer gezogen
       for (let versuch = 1; !q; versuch++) {
-        try { q = await kat.frage(stufe(w), nimm); }
+        try { q = await kat.frage(stufe(w), nimm, !!S?.schwer); }
         catch (e) { if (versuch >= 3) throw e; await new Promise(r => setTimeout(r, 700 * versuch)); } // kurz warten, falls die API bremst
       }
       [q.bild, q.loesungsbild].forEach(src => { if (src) new Image().src = src; }); // vorladen

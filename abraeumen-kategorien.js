@@ -1,7 +1,8 @@
 // Kategorien für „Abräumen“ (abraeumen.html).
 //
 // Jede Kategorie ist ein Eintrag in KATEGORIEN:
-//    { id:'xyz', name:'Name', emoji:'🎲', async frage(stufe, nimm) { … return { q, a, … }; } }
+//    { id:'xyz', name:'Name', emoji:'🎲', async frage(stufe, nimm, schwer) { … return { q, a, … }; } }
+//    schwer: true im Schwer-Modus. Listen nehmen im Normal-Modus nur ihren bekannten Anfang (siehe fenster).
 //    stufe: 1–8, je höher, desto schwerer. Im Schwer-Modus 1–5 = 100–500 (Runde 1), 6–8 = 1000/1500/2000 (Runde 2),
 //    sonst höchstens 5 (Zuordnung: STUFE und STUFE_NORMAL in abraeumen.html).
 //    nimm(liste): zufälliges Element, das in diesem Spiel noch nicht dran war (und möglichst auch in
@@ -37,14 +38,19 @@ const zahlDE = (n, stellen = 1) => n.toLocaleString('de-DE', { maximumFractionDi
 const zufall = (von, bis) => von + Math.floor(Math.random() * (bis - von + 1));
 const jahre = n => `${n} ${n === 1 ? 'Jahr' : 'Jahre'}`;
 
-// Fenster einer sortierten Liste für eine Stufe (1–8), mindestens MIN_FRAGEN groß
-function fenster(liste, stufe) {
-  const g = Math.min(Math.max(MIN_FRAGEN, Math.ceil(liste.length / 4)), liste.length);
-  const start = Math.round((stufe - 1) * (liste.length - g) / 7);
+// Fenster einer sortierten Liste für eine Stufe, mindestens MIN_FRAGEN groß.
+// Schwer-Modus: ganze Liste, Stufen 1–8. Normal: nur der bekannte Anfang (BEKANNT, mindestens 40 Einträge),
+// Stufen 1–5 darauf verteilt, mit größeren Fenstern für mehr Abwechslung.
+const BEKANNT = 0.4;
+function fenster(liste, stufe, schwer = true) {
+  const max = schwer ? 8 : 5;
+  if (!schwer) liste = liste.slice(0, Math.max(40, Math.ceil(liste.length * BEKANNT)));
+  const g = Math.min(Math.max(MIN_FRAGEN, Math.ceil(liste.length / (schwer ? 4 : 3))), liste.length);
+  const start = Math.round((Math.min(stufe, max) - 1) * (liste.length - g) / (max - 1));
   return liste.slice(start, start + g);
 }
 const listenKategorie = (id, name, emoji, liste, machFrage) =>
-  ({ id, name, emoji, frage: async (stufe, nimm) => machFrage(nimm(fenster(liste, stufe)), stufe) });
+  ({ id, name, emoji, frage: async (stufe, nimm, schwer) => machFrage(nimm(fenster(liste, stufe, schwer)), stufe) });
 
 /* ————— Länder (nach Bekanntheit sortiert): Code, Name, Hauptstadt, Notiz ————— */
 const LAENDER = [
@@ -292,11 +298,57 @@ const WETTER_TOLERANZ = 4; // °C, gilt für alle Punktwerte
 
 /* ————— Wikipedia-Bilder: Titel des deutschen Artikels oder [Titel, Antwort], bekannteste zuerst ————— */
 const wikiEintrag = e => Array.isArray(e) ? e : [e, e.replace(/_/g, ' ')];
-async function wikiBild(titel) {
+async function wikiBilder(titel) {
   const d = await holeJSON(`https://de.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(titel)}`);
   const bild = d.originalimage?.source || d.thumbnail?.source;
   if (!bild) throw new Error(`Kein Bild bei ${titel}`);
-  return bild;
+  return { bild, klein: d.thumbnail?.source || bild };
+}
+const wikiBild = async titel => (await wikiBilder(titel)).bild;
+
+// „Ganz nah dran“: Ausschnitt suchen, auf dem man etwas erkennt, statt Himmel, Wiese oder Laub.
+// Das kleine Vorschaubild wird abgetastet: Punkte gibt es für Farben, die im Bild selten sind (Himmel und
+// Hintergrund sind häufig, das Motiv nicht), mal Struktur (keine glatten Flächen), etwas mehr in der Mitte.
+// Ergebnis: transform-origin für die Zoombox („x% y%“). Bei scale(z) sieht man ab o·(1 − 1/z) ein Stück der Breite 1/z.
+async function guteStelle(src, zoom) {
+  const img = new Image();
+  img.crossOrigin = 'anonymous'; // Wikimedia erlaubt das, sonst ließe sich das Bild nicht auslesen
+  img.src = src;
+  await img.decode();
+  const N = 96, quer = img.naturalWidth >= img.naturalHeight;
+  const w = quer ? N : Math.max(8, Math.round(N * img.naturalWidth / img.naturalHeight));
+  const h = quer ? Math.max(8, Math.round(N * img.naturalHeight / img.naturalWidth)) : N;
+  const cv = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  cx.drawImage(img, 0, 0, w, h);
+  const px = cx.getImageData(0, 0, w, h).data, n = w * h;
+  const farbe = new Uint16Array(n), anzahl = new Float32Array(512), hell = new Float32Array(n), daempfen = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2], oben = i < n * .6;
+    farbe[i] = (r >> 5) << 6 | (g >> 5) << 3 | b >> 5;
+    anzahl[farbe[i]]++;
+    hell[i] = (r + g + b) / 765;
+    // Himmel und Wolken (blau oder fast weiß, eher oben) zählen kaum, Laub und Wiese (klar grün) nur halb
+    daempfen[i] = oben && (b > r + 15 && b >= g - 10 || Math.min(r, g, b) > 195) ? .2 : g > r + 12 && g > b + 12 ? .5 : 1;
+  }
+  // Summenbild der Punkte, damit jedes Fenster schnell zusammengezählt ist
+  const I = new Float64Array((w + 1) * (h + 1));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    const struktur = Math.abs(hell[i] - hell[x + 1 < w ? i + 1 : i]) + Math.abs(hell[i] - hell[y + 1 < h ? i + w : i]);
+    const punkte = Math.log(n / anzahl[farbe[i]]) * (0.15 + Math.min(1, struktur * 6)) * daempfen[i];
+    I[(y + 1) * (w + 1) + x + 1] = punkte + I[y * (w + 1) + x + 1] + I[(y + 1) * (w + 1) + x] - I[y * (w + 1) + x];
+  }
+  const fw = Math.max(1, Math.round(w / zoom)), fh = Math.max(1, Math.round(h / zoom));
+  let best = -1, bx = 0, by = 0;
+  for (let y = 0; y + fh <= h; y++) for (let x = 0; x + fw <= w; x++) {
+    const summe = I[(y + fh) * (w + 1) + x + fw] - I[y * (w + 1) + x + fw] - I[(y + fh) * (w + 1) + x] + I[y * (w + 1) + x];
+    const dx = (x + fw / 2) / w - .5, dy = (y + fh / 2) / h - .5;
+    const wert = summe * (1 - 1.2 * (dx * dx + dy * dy));
+    if (wert > best) { best = wert; bx = x; by = y; }
+  }
+  const pro = (s, f, g) => g > f ? Math.round(100 * s / (g - f)) : 50;
+  return `${pro(bx, fw, w)}% ${pro(by, fh, h)}%`;
 }
 const TIERE = [
   'Löwe', 'Tiger', ['Afrikanischer_Elefant', 'Elefant'], ['Giraffen', 'Giraffe'], 'Eisbär', ['Großer_Panda', 'Panda'],
@@ -983,8 +1035,8 @@ const SCHAETZ_PROZENT = [50, 40, 30, 25, 20, 15, 10, 5];
 const KATEGORIEN = [
   {
     id: 'pokemon', name: 'Wer ist das Pokémon?', emoji: '⚡',
-    async frage(stufe, nimm) {
-      const id = nimm(fenster(POKEMON, stufe));
+    async frage(stufe, nimm, schwer) {
+      const id = nimm(fenster(POKEMON, stufe, schwer));
       const d = await holeJSON(`https://pokeapi.co/api/v2/pokemon-species/${id}`);
       return {
         q: 'Wer ist das Pokémon?',
@@ -1043,9 +1095,9 @@ const KATEGORIEN = [
   },
   {
     id: 'jahr', name: 'Welches Jahr?', emoji: '📅',
-    async frage(stufe, nimm) {
+    async frage(stufe, nimm, schwer) {
       const toleranz = [5, 4, 3, 3, 2, 2, 1, 1][stufe - 1];
-      const e = nimm(fenster(EREIGNISSE, stufe));
+      const e = nimm(fenster(EREIGNISSE, stufe, schwer));
       return {
         q: e.text, sub: `In welchem Jahr war das? Zählt, wenn höchstens ${jahre(toleranz)} daneben.`,
         a: String(e.year), info: `Richtig von ${e.year - toleranz} bis ${e.year + toleranz}`
@@ -1071,9 +1123,9 @@ const KATEGORIEN = [
   },
   {
     id: 'zuerst', name: 'Was war zuerst?', emoji: '⏳', joker: false,
-    async frage(stufe, nimm) {
+    async frage(stufe, nimm, schwer) {
       const [min, max] = ZUERST_ABSTAND[stufe - 1];
-      const ev = EREIGNISSE.slice(0, 100 + stufe * 12); // oben bekannte, später auch ältere Sachen
+      const ev = EREIGNISSE.slice(0, schwer ? 100 + stufe * 12 : 80); // oben bekannte, im Schwer-Modus auch ältere Sachen
       const paare = ev.flatMap(a => ev.filter(b => b.year - a.year >= min && b.year - a.year <= max).map(b => [a, b]));
       const [frueh, spaet] = nimm(paare);
       const aZuerst = Math.random() < .5, [a, b] = aZuerst ? [frueh, spaet] : [spaet, frueh];
@@ -1089,8 +1141,11 @@ const KATEGORIEN = [
     ({ q: 'Welche Hunderasse ist das?', a: name, bild: (await holeJSON(`https://dog.ceo/api/breed/${rasse}/images/random`)).message })),
   listenKategorie('orte', 'Wo ist das?', '🗽', ORTE, async ([titel, name]) =>
     ({ q: 'Was ist das?', sub: 'Der Name reicht.', a: name, bild: await wikiBild(titel) })),
-  listenKategorie('nah', 'Ganz nah dran', '🔍', NAH, async ([titel, name], stufe) =>
-    ({ q: 'Was ist das?', sub: 'Ein Tier oder ein berühmter Ort, ganz nah herangezoomt.', a: name, bild: await wikiBild(titel), zoom: [4, 5, 6, 7, 8, 9, 10, 12][stufe - 1] })),
+  listenKategorie('nah', 'Ganz nah dran', '🔍', NAH, async ([titel, name], stufe) => {
+    const { bild, klein } = await wikiBilder(titel), zoom = [4, 5, 6, 7, 8, 9, 10, 12][stufe - 1];
+    const o = await guteStelle(klein, zoom).catch(() => undefined); // klappt das nicht, wählt abraeumen.html zufällig
+    return { q: 'Was ist das?', sub: 'Ein Tier oder ein berühmter Ort, ganz nah herangezoomt.', a: name, bild, zoom, o };
+  }),
   listenKategorie('spiele', 'Videospiele', '🎮', VIDEOSPIELE, ([app, name, bilder]) =>
     ({ q: 'Aus welchem Videospiel ist dieses Bild?', a: name, bild: `${STEAM_BILD}${app}/${bilder[zufall(0, bilder.length - 1)]}` })),
   listenKategorie('sprachen', 'Welche Sprache?', '🗣️', SPRACHEN, async ([code, sprache]) => {
