@@ -257,11 +257,31 @@
   .jokerleiste .btn:disabled { opacity:.35; }
   .klauinfo { margin-top:10px; font-weight:700; color:var(--gold-hi); }
   /* TV: alles größer, kein Team, kein Buzzer */
-  body.tv .wrap { max-width:1800px; padding-top:10px; padding-bottom:10px; }
-  body.tv { overflow:hidden; } /* mit der Fernbedienung scrollt keiner, tvEinpassen() macht alles passend */
-  body.tv #spieler { display:flow-root; } /* Außenabstände bleiben in der Box, damit die Messung stimmt */
-    body.tv .medien img { max-height:320px; margin-top:10px; } /* Größe regelt tvEinpassen() per zoom */
-  body.tv .frage-box { max-width:1100px; padding:14px 24px; }
+  /* Alles auf einen Bildschirm (Spielfenster am PC, Gamemaster-Fenster, TV): einpassen() misst und setzt zoom und --bild.
+     Bild und Lösung stehen nebeneinander, das Bild bekommt die Höhe, die übrig bleibt. */
+  body.passt { overflow:hidden; }
+  body.passt .wrap { max-width:1800px; padding-top:10px; padding-bottom:10px; }
+  body.passt header.mast { display:none; }
+  body.passt main, body.passt.gm #gm, body.passt.tv #spieler { display:flow-root; } /* Außenabstände bleiben drin, damit die Messung stimmt */
+  body.passt.spieler main, body.passt.gm main { display:none; }
+  body.passt .subhead { padding:2px 0 6px; margin:0; }
+  body.passt .screen { padding:8px 0 0; }
+  body.passt .feld { aspect-ratio:calc(2.4 * max(1, 3 / var(--spalten, 6))); } /* flacher, sonst muss die Schrift zu klein werden */
+  body.passt .brett .kopf { min-height:64px; padding:4px 6px; }
+  body.passt.gm #gm { padding-top:8px; }
+  body.passt .frage-box { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:10px 20px; max-width:min(100%, 1300px); padding:14px 24px; }
+  body.passt .frage-box > * { flex:0 0 100%; min-width:0; margin:0; }
+  body.passt .frage-box > .frage.kfz { flex:none; }
+  body.passt .frage-box > :is(.sub, .joker, .medien):empty { display:none; }
+  body.passt .frage-box > .medien { flex:1 1 45%; display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:10px 16px; }
+  body.passt .frage-box > .loesung { flex:1 1 35%; }
+  body.passt .frage-box > :is(.uhr, .joker, .klauinfo) { order:1; } /* sonst trennen sie Bild und Lösung */
+  body.passt .medien > * { margin:0; min-width:0; }
+  body.passt .medien img { max-height:var(--bild, 40vh); margin:0; }
+  body.passt .karte { width:min(100%, var(--bild, 40vh) * 1.25); }
+  body.passt .zug { margin-top:10px; padding:10px 16px; }
+  body.passt :is(.frage-box, .teams, .zug, .kicker) { text-align:center; }
+  body.passt .cta-row { margin-top:10px; }
   /* Siegerehrung am TV: Rangliste und Auszeichnungen nebeneinander, sonst wird es zu hoch und damit zu klein */
   body.tv .sieger { display:grid; grid-template-columns:1fr 1fr; column-gap:32px; align-items:start; }
   body.tv .sieger > :not(.rangliste):not(.awards) { grid-column:1 / -1; }
@@ -269,7 +289,6 @@
   body.tv .podest { margin-top:14px; }
   body.tv #spieler .teams { margin-bottom:10px; }
   body.tv #spieler .team { max-width:220px; padding:4px 10px; }
-  body.tv #spieler .zug { margin-top:10px; padding:10px 16px; }
   .tvcode { text-align:center; margin:6px 0 4px; }
   .tvcode .code { display:block; font:400 clamp(60px, 13vw, 120px) var(--display); letter-spacing:.15em; color:var(--gold-hi); text-shadow:0 0 30px var(--gold-hi); }
   .tvbuzz { margin-top:18px; color:var(--gold-hi); font-size:clamp(28px, 5vw, 44px); animation:aufpoppen .5s; }
@@ -750,7 +769,7 @@
 
   /* ————— Online: Firebase und abraeumen-online.js erst laden, wenn jemand einen Raum öffnet oder beitritt ————— */
   const FIREBASE = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-';
-  const VERSION = '2026-12-08d'; // bei Änderungen an den Online-Dateien hochsetzen, sonst mischt der Browser-Cache alt und neu
+  const VERSION = '2026-12-10a'; // bei Änderungen an den Online-Dateien hochsetzen, sonst mischt der Browser-Cache alt und neu
   const onlineLaden = () => window.abrOnlineGeladen ??= [`${FIREBASE}app-compat.js`, `${FIREBASE}database-compat.js`, `${FIREBASE}auth-compat.js`, `multiplayer.js?v=${VERSION}`, `abraeumen-online.js?v=${VERSION}`]
     .reduce((kette, src) => kette.then(() => new Promise((ok, fehler) => document.head.append(Object.assign(document.createElement('script'),
       { src, onload: ok, onerror: () => fehler(new Error(`${src} lädt nicht`)) })))), Promise.resolve());
@@ -765,11 +784,43 @@
   }
   document.addEventListener('visibilitychange', () => { if (wachAn) wachHalten(); }); // nach dem Zurückkommen neu anfordern
 
+  // Alles in el ohne Scrollen auf den Bildschirm bringen: größter Zoom, bei dem Text und Knöpfe passen und ein Bild
+  // noch 45 % der Höhe bekommt, danach wächst das Bild in den restlichen Platz. Gemessen statt gerechnet, weil mehr Zoom
+  // auch mehr Zeilenumbrüche heißt. Gemessen wird .wrap: hat selbst keinen Zoom (Browser rechnen da verschieden) und
+  // wird von fallendem Konfetti nicht höher.
+  function einpassen(el, hi) {
+    const wrap = document.querySelector('.wrap'), H = innerHeight;
+    const bild = [...el.querySelectorAll('.medien img, .karte')].some(x => x.getClientRects().length);
+    const passt = (z, h) => {
+      el.style.zoom = z;
+      el.style.setProperty('--bild', `${h / z}px`);
+      return wrap.getBoundingClientRect().bottom + scrollY <= H;
+    };
+    const suche = (ok, lo, hi) => {
+      if (ok(hi)) return hi;
+      for (let i = 0; i < 8; i++) { const m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; }
+      return lo;
+    };
+    document.body.classList.add('passt');
+    const z = suche(z => passt(z, bild ? H * .45 : 0), .3, hi);
+    passt(z, bild ? suche(h => passt(z, h), H * .45, H) : 0);
+  }
+  // Neu einpassen, sobald sich in el etwas ändert. style gehört nicht dazu, das setzt einpassen selbst.
+  // Ohne requestAnimationFrame: das steht still, wenn das Fenster verdeckt ist (zweiter Bildschirm, OBS)
+  function einpassenBei(el, neu) {
+    new MutationObserver(neu).observe(el, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+    addEventListener('resize', neu);
+    ['load', 'error', 'toggle'].forEach(t => el.addEventListener(t, neu, true)); // Bilder haben erst nach dem Laden eine Höhe
+    document.fonts?.ready.then(neu);
+    neu();
+  }
+
   // tv: großer Bildschirm für alle, ohne Team und Buzzer
   function spielerStarten(code, tv = false) {
     wachHalten();
     document.body.classList.add('spieler');
     document.body.classList.toggle('tv', tv);
+    if (tv) einpassenBei($('spieler'), () => einpassen($('spieler'), Math.min(innerWidth / 900, 2.4)));
     scrollTo(0, 0);
     onlineLaden().then(() => abrSpieler(code.toUpperCase(), { $, esc, punkte, ton, rangfolge, ranglisteHtml, siegerHtml, tv }))
       .catch(e => { $('spieler').innerHTML = `<p class="sub">Online geht gerade nicht: ${esc(e.message)}</p>`; });
@@ -780,6 +831,7 @@
   /* ————— Gamemaster-Fenster ————— */
   if (new URLSearchParams(location.search).has('gm')) {
     document.body.classList.add('gm');
+    einpassenBei($('gm'), () => einpassen($('gm'), 1));
     kanal?.addEventListener('message', ({ data: d }) => {
       if (d.knoepfe) return gmKnoepfe(d);
       $('gmKat').textContent = d.q ? `${d.kat}${d.wert ? ` · ${punkte(d.wert)}` : ''}` : 'Warte auf die nächste Frage …';
@@ -1740,6 +1792,14 @@
   let sendePlan;
   new MutationObserver(() => { clearTimeout(sendePlan); sendePlan = setTimeout(() => { knoepfeSenden(); window.abrOnline?.senden(); }, 80); })
     .observe(document.querySelector('main'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'disabled', 'class'] });
+
+  // Spielfenster im laufenden Spiel ohne Scrollen. Handys haben ihr eigenes Layout, Startseite und Setup scrollen normal
+  einpassenBei(document.querySelector('main'), () => {
+    const main = document.querySelector('main'), id = document.querySelector('.screen.on')?.id;
+    if (innerWidth > 700 && id !== 'screen-modus' && id !== 'screen-setup') return einpassen(main, Math.max(1, Math.min(innerWidth / 1280, 1.6)));
+    document.body.classList.remove('passt');
+    main.style.zoom = '';
+  });
 
   // Was der Online-Host (abraeumen-online.js) vom Spiel lesen darf
   const ABR = {
