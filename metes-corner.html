@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0B0614">
+<title>Metes Corner</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Limelight&family=Outfit:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; background: #07030C; }
+  body { color: #fff; font-family: 'Outfit', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+  a { color: inherit; text-decoration: none; }
+  a:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+  .fat { font-family: 'Lilita One', Impact, sans-serif; -webkit-text-stroke: .14em #150C1F; paint-order: stroke fill; }
+
+  /* u: Maß für alles im Raum, damit er auf jeden Bildschirm passt */
+  .room { --u: min(1.1vw, 1.4dvh); position: fixed; inset: 0; overflow: hidden; transform-origin: 50% 60%; }
+  @media (max-aspect-ratio: 1/1) { .room { --u: min(1.95vw, 1.2dvh); } }
+  .wall { position: absolute; inset: 0 0 24% 0; background-color: #2A1535;
+    background-image: linear-gradient(rgba(0,0,0,.1), rgba(0,0,0,.6)), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='56'%3E%3Crect width='72' height='56' fill='%23150A1C'/%3E%3Cg fill='%233B1E4A'%3E%3Crect x='2' y='2' width='68' height='24' rx='2'/%3E%3Crect x='-34' y='30' width='68' height='24' rx='2'/%3E%3Crect x='38' y='30' width='68' height='24' rx='2'/%3E%3C/g%3E%3C/svg%3E"); background-size: 100% 100%, 72px 56px; background-position: 0 0; }
+  .floor { position: absolute; left: -50%; right: -50%; bottom: 0; height: 24%; perspective: 300px; overflow: hidden; background: #12071A; }
+  .floor::before { content: ""; position: absolute; inset: 0 0 -60% 0; transform-origin: 50% 0; transform: rotateX(58deg); background: repeating-conic-gradient(#3A1030 0 25%, #1A0818 0 50%) 50% 0 / 90px 90px; }
+  .floor::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(7,3,12,.75), transparent 40%, rgba(7,3,12,.6)); }
+
+  .lamp { position: absolute; left: 50%; top: 0; width: 0; height: 100%; transform-origin: 0 0; animation: swing 6s ease-in-out infinite; pointer-events: none; }
+  @keyframes swing { 0%,100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+  .lamp::before { content: ""; position: absolute; left: -2px; top: 0; width: 4px; height: calc(var(--u) * 1.5); background: #0A0510; }
+  .lamp::after { content: ""; position: absolute; left: calc(var(--u) * -70); top: calc(var(--u) * 4); width: calc(var(--u) * 140); height: 110%; background: linear-gradient(rgba(255,220,150,.34), rgba(255,200,120,.05) 75%); clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%); }
+  .lamp i { position: absolute; left: calc(var(--u) * -6); top: calc(var(--u) * 1); width: calc(var(--u) * 12); height: calc(var(--u) * 4); border-radius: 50% 50% 12% 12% / 100% 100% 10% 10%; background: #1F6B4A; box-shadow: 0 calc(var(--u) * .8) calc(var(--u) * 3) #FFE9A0; z-index: 1; }
+
+  header { position: absolute; z-index: 5; top: env(safe-area-inset-top); left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; font-size: 14px; }
+  header a, header span { padding: 7px 14px; border-radius: 20px; background: rgba(7,3,12,.7); border: 2px solid rgba(255,255,255,.2); font-weight: 500; }
+  header b { color: #FFC531; font-variant-numeric: tabular-nums; }
+
+  .neon { position: absolute; left: 0; right: 0; top: 13%; text-align: center; font: 400 min(calc(var(--u) * 8), 12vw)/1 Limelight, Georgia, serif; letter-spacing: .03em; color: #FFE1F0; text-shadow: 0 0 4px #fff, 0 0 14px #FF4FA3, 0 0 34px #FF2D87, 0 0 80px #FF2D87; }
+  .neon em { font-style: normal; animation: flick 5s infinite; }
+  @keyframes flick { 0%,17%,21%,24%,61%,64%,100% { opacity: 1; } 19%,23%,62% { opacity: .25; } }
+
+  .poster { position: absolute; left: calc(50% - var(--u) * 45); top: 34%; width: calc(var(--u) * 13); padding: calc(var(--u) * .8); background: #E8D6A8; color: #3A2410; text-align: center; transform: rotate(-5deg); box-shadow: 0 4px 12px rgba(0,0,0,.6); font-size: calc(var(--u) * 1.2); font-weight: 700; line-height: 1.2; }
+  .poster b { display: block; font: 400 calc(var(--u) * 2.4) 'Lilita One', sans-serif; } .poster svg { width: 78%; display: block; margin: 3px auto; filter: sepia(.7); }
+  @media (max-aspect-ratio: 1/1) { .poster { left: 4%; top: 25%; } }
+
+  .machines { position: absolute; left: 0; right: 0; bottom: 9%; display: flex; justify-content: center; align-items: flex-end; gap: calc(var(--u) * 4); }
+  .cab { position: relative; isolation: isolate; display: block; width: calc(var(--u) * 26); transition: transform .2s; }
+  .cab:hover { transform: translateY(-6px); }
+  .cab::after { content: ""; position: absolute; left: -6%; right: -6%; bottom: -3%; height: 8%; border-radius: 50%; background: rgba(0,0,0,.7); filter: blur(8px); z-index: -1; }
+  .cab .body { padding: calc(var(--u) * 1.4); border: calc(var(--u) * .6) solid #150C1F; border-radius: calc(var(--u) * 3) calc(var(--u) * 3) calc(var(--u) * 1) calc(var(--u) * 1); background: linear-gradient(90deg, #2B0F4A, #6B2FB0 30%, #8A48D6 50%, #6B2FB0 70%, #2B0F4A); box-shadow: 0 0 calc(var(--u) * 5) rgba(255,61,154,.5); }
+  .cab .sign { position: relative; padding: calc(var(--u) * 1) 0; border-radius: calc(var(--u) * 1.6); background: #150C1F; text-align: center; font-size: calc(var(--u) * 4.2); line-height: 1; color: #FFC531; box-shadow: inset 0 0 0 calc(var(--u) * .35) #FF3D9A, 0 0 calc(var(--u) * 2) #FF3D9A; }
+  .cab .screen { height: calc(var(--u) * 17); margin: calc(var(--u) * 1.2) 0; border-radius: calc(var(--u) * 1); overflow: hidden; background: #1A0F2E; border: calc(var(--u) * .5) solid #150C1F; display: flex; box-shadow: inset 0 0 calc(var(--u) * 3) #000; }
+  .reel { flex: 1; min-width: 0; }
+  .reel div { animation: reel 9s linear infinite; } .reel:nth-child(2) div { animation-direction: reverse; animation-duration: 12s; } .reel:nth-child(3) div { animation-duration: 7s; }
+  @keyframes reel { to { transform: translateY(-50%); } }
+  .reel svg { display: block; width: 84%; margin: 8%; aspect-ratio: 1; }
+  .cab .deck { height: calc(var(--u) * 3.6); border-radius: calc(var(--u) * 1); background: #150C1F; display: flex; align-items: center; justify-content: space-evenly; }
+  .cab .deck i { width: calc(var(--u) * 4); height: calc(var(--u) * 1.8); border-radius: calc(var(--u) * 1); background: #FFC531; box-shadow: 0 0 calc(var(--u) * 1.5) currentColor; animation: lit 1.2s steps(1) infinite; } .cab .deck i:nth-child(2) { background: #FF3D9A; animation-delay: -.4s; } .cab .deck i:nth-child(3) { background: #3BB8FF; animation-delay: -.8s; }
+  @keyframes lit { 50% { opacity: .35; } }
+  .cab .cat { position: absolute; left: 50%; bottom: calc(100% - var(--u) * .4); width: calc(var(--u) * 15); margin-left: calc(var(--u) * -7); }
+  .cab.sun { width: calc(var(--u) * 18); }
+  .cab.sun .body { background: linear-gradient(90deg, #4A0710, #9C1828 25%, #D0303F 50%, #8A1423 80%, #4A0710); box-shadow: none; }
+  .cab.sun .sign { font: 400 calc(var(--u) * 2.6) Limelight, serif; padding: calc(var(--u) * 1) 0; box-shadow: none; }
+  .cab.sun .screen { height: calc(var(--u) * 11); align-items: center; justify-content: center; } .cab.sun .screen svg { width: 60%; }
+  .tip { position: absolute; left: 0; right: 0; bottom: calc(2% + env(safe-area-inset-bottom)); text-align: center; font-size: 14px; color: #CDB9E0; }
+
+  .dark { position: fixed; inset: 0; z-index: 20; background: #07030C; pointer-events: none; opacity: 0; animation: lights 1.1s backwards; }
+  @keyframes lights { 0%,20% { opacity: 1; } 26% { opacity: .3; } 32%,52% { opacity: 1; } 58% { opacity: .2; } 64% { opacity: .85; } 100% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<script src="mete.js"></script>
+<div class="room" id="room">
+  <div class="wall"></div><div class="floor"></div>
+  <h1 class="neon">Metes C<em>o</em>rner</h1>
+  <div class="poster" aria-hidden="true"><b>GESUCHT</b><svg viewBox="20 0 220 170"><use href="#face" x="20" width="220" height="170"/></svg>METE<br>wegen zu viel Glück</div>
+  <div class="lamp"><i></i></div>
+  <nav class="machines" aria-label="Automaten">
+    <a class="cab" id="lemete" href="le-mete.html" aria-label="Le Mete spielen"><div class="body"><div class="sign fat">LE METE</div><div class="screen" aria-hidden="true"></div><div class="deck"><i></i><i></i><i></i></div></div></a>
+    <a class="cab sun" href="index.html#maikur" aria-label="Maikur spielen"><div class="body"><div class="sign">MAIKUR</div><div class="screen" aria-hidden="true"><svg viewBox="0 0 64 64"><g stroke="#FFD86B" stroke-width="5" stroke-linecap="round"><path d="M32 3v8M32 53v8M3 32h8M53 32h8M11.5 11.5l5.7 5.7M46.8 46.8l5.7 5.7M11.5 52.5l5.7-5.7M46.8 17.2l5.7-5.7"/></g><circle cx="32" cy="32" r="16" fill="#FFD86B"/><path d="M19 27h26v3a5.5 5.5 0 0 1-11 0h-4a5.5 5.5 0 0 1-11 0z" fill="#1A0A0D"/><path d="M25 39c4 4 10 4 14 0" stroke="#1A0A0D" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg></div><div class="deck"><i></i><i></i><i></i></div></div></a>
+  </nav>
+  <p class="tip">Nur Spielgeld. Es kommt an jeden Automaten mit.</p>
+</div>
+<header><a href="index.html">&larr; Spielhalle</a><span>Dein Geld <b id="credit"></b></span></header>
+<div class="dark" id="dark"></div>
+<script>
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const cab = document.getElementById('lemete');
+  cab.insertAdjacentHTML('beforeend', CAT);
+  // Doppelte Walze, damit die Endlosschleife bei -50 % nahtlos ist
+  cab.querySelector('.screen').innerHTML = [[8, 4, 7, 2, 10], [5, 9, 3, 6, 8], [7, 10, 1, 5, 9]].map(r =>
+    `<div class="reel"><div>${[...r, ...r].map(s => `<svg><use href="#s${s}"/></svg>`).join('')}</div></div>`).join('');
+  const draw = () => document.getElementById('credit').textContent = euro(wallet.get());
+  draw();
+  const room = document.getElementById('room'), dark = document.getElementById('dark');
+  let trip = [];
+  // Antippen: Kamera fährt in den Bildschirm des Automaten
+  for (const a of document.querySelectorAll('.cab')) a.addEventListener('click', e => {
+    if (calm || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    if (trip.length) return;
+    const r = a.querySelector('.screen').getBoundingClientRect();
+    room.style.transformOrigin = `${r.left + r.width / 2}px ${r.top + r.height / 2}px`;
+    trip = [room.animate([{ transform: 'none' }, { transform: `scale(${Math.max(innerWidth / r.width, innerHeight / r.height) * 1.2})` }], { duration: 750, fill: 'forwards', easing: 'cubic-bezier(.7,0,.3,1)' }),
+      dark.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 520, fill: 'forwards' })];
+    setTimeout(() => location.href = a.href, 790);
+  });
+  addEventListener('pageshow', e => { if (e.persisted) { trip.forEach(a => a.cancel()); trip = []; draw(); } });
+</script>
+</body>
+</html>

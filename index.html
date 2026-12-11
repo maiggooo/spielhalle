@@ -133,6 +133,15 @@
   @keyframes knob  { 30% { transform: translateY(112px); } }
   @keyframes stick { 30% { transform: scaleY(.12); } }
 
+  /* GEHEIMTÜR: Der Automat schwingt wie eine Tür auf, dahinter liegt Metes Corner */
+  .stage.open { perspective: 1400px; }
+  .doorway { position: absolute; inset: 0; border-radius: 28px 28px 20px 20px; overflow: hidden; display: none; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at 50% 45%, #6B1F5C, #1C0A2B 60%, #07030C); box-shadow: inset 0 0 70px #000, 0 0 60px rgba(255,45,135,.55); }
+  .stage.open .doorway { display: flex; }
+  .doorway b { position: absolute; top: 22%; left: 0; right: 0; text-align: center; font: 400 38px/1.05 'Limelight', Georgia, serif; color: #FFE1F0; text-shadow: 0 0 4px #fff, 0 0 14px #FF4FA3, 0 0 34px #FF2D87; }
+  .doorway svg { width: 130px; margin-top: 40px; animation: lids 2.4s infinite; }
+  @keyframes lids { 0%, 46%, 54%, 100% { transform: none; } 50% { transform: scaleY(.06); } }
+
   /* ASCHENBECHER */
   .ashtray { position: absolute; left: 22px; bottom: calc(100% - 9px); width: 120px; overflow: visible; pointer-events: none; }
   /* Geheimnis: Dreimal schnell auf den Aschenbecher führt ins Hinterzimmer. Kein Zeiger, kein Hinweis. */
@@ -170,7 +179,7 @@
 
   .cell:active, .card:active { filter: brightness(.9); }
   a:focus-visible, button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-  /* Geheimnis: Bis zum ersten Zug am Hebel ist der Automat aus. Kein Spielgeld, kein Preis, die Birnen glimmen nur. */
+  /* Geheimnis: Bis zum ersten Zug am Hebel ist der Automat aus, der Zug öffnet die Geheimtür. Kein Spielgeld, kein Preis, die Birnen glimmen nur. */
   .stage:not(.lit) .lever .price { visibility: hidden; }
   .stage:not(.lit) .fx-bulbs i { animation: none; background: radial-gradient(circle at 35% 30%, #A88A4A, #4A3208 55%, #221603); box-shadow: inset 0 -1px 2px rgba(0,0,0,.6); }
   .stage:not(.lit) .fx-shine { animation: none; }
@@ -258,6 +267,7 @@
   </header>
 
   <div class="stage">
+    <div class="doorway" aria-hidden="true"><b>METES<br>CORNER</b><svg viewBox="0 0 100 40"><path d="M4 22C14 2 36 2 44 20 34 38 14 38 4 22zM96 22C86 2 64 2 56 20c10 18 30 18 40 2z" fill="#FFE45C"/><path d="M26 7c5 8 5 20 0 28-5-8-5-20 0-28zM74 7c5 8 5 20 0 28-5-8-5-20 0-28z" fill="#150C1F"/></svg></div>
 
     <svg class="ashtray" viewBox="0 0 120 70" aria-hidden="true">
       <path class="smoke" d="M50 34c-9-8 8-13 0-22s7-13 1-22"/>
@@ -371,7 +381,49 @@
     }));
     shown = next; busy = false; $('spin').disabled = false;
   }
-  $('spin').addEventListener('click', () => { holdUntil = Date.now() + 8000; show(pick3(), true); });
+  $('spin').addEventListener('click', () => {
+    if (!busy && rand(8) === 0) return secretDoor(); // manchmal landet der Dreh bei Mete
+    holdUntil = Date.now() + 8000; show(pick3(), true);
+  });
+
+  // Geheimtür: dreimal Mete auf den Walzen, der Automat schwingt auf, und es geht ins Hinterzimmer
+  const METE = '<span class="cell" style="background:#2B0F4A;color:#FF9AD0"><svg viewBox="0 0 64 64" aria-hidden="true"><path fill="#FFC531" fill-rule="evenodd" d="M8 6l16 10h16L56 6l4 30c0 14-12 22-28 22S4 50 4 36zM12 28h18c0 8-4 12-9 12s-9-4-9-12zM34 28h18c0 8-4 12-9 12s-9-4-9-12z"/></svg><span>METE</span></span>';
+  let doorUsed = false;
+  async function secretDoor() {
+    if (doorUsed) return;
+    doorUsed = true;
+    while (busy) await new Promise(r => setTimeout(r, 50)); // Walzen wechseln gerade von selbst
+    busy = true; $('spin').disabled = true; say('');
+    await Promise.all(strips.map((s, i) => {
+      const path = [cell(G[shown[i]])];
+      for (let j = 0; j < 9 + i * 4; j++) path.push(cell(G[rand(G.length)]));
+      return roll(s, [...path, METE], 900 + i * 350);
+    }));
+    navigator.vibrate?.([40, 60, 40, 60, 160]);
+    if (!calm) {
+      const stage = document.querySelector('.stage'), wrap = document.querySelector('.wrap'), o = { fill: 'forwards' };
+      document.documentElement.classList.add('fx-moving');
+      scrollTo({ top: 0, behavior: 'smooth' });
+      await new Promise(r => setTimeout(r, 500));
+      const left = machine.getBoundingClientRect().left;
+      stage.classList.add('open');
+      // Alles, was am Automaten hängt, dreht sich um dieselbe Kante links
+      for (const el of [machine, $('lever'), document.querySelector('.ashtray')]) {
+        el.style.transformOrigin = `${left - el.getBoundingClientRect().left}px 50%`;
+        el.animate([{ transform: 'none' }, { transform: 'translateX(5px)', offset: .06 }, { transform: 'translateX(-4px)', offset: .12 }, { transform: 'rotateY(-6deg)', offset: .3, easing: 'cubic-bezier(.5,0,.2,1)' }, { transform: 'rotateY(-104deg)' }], { ...o, duration: 1500 });
+      }
+      await new Promise(r => setTimeout(r, 1900));
+      const d = document.querySelector('.doorway').getBoundingClientRect(), w = wrap.getBoundingClientRect();
+      wrap.style.transformOrigin = `${d.left + d.width / 2 - w.left}px ${d.top + d.height / 2 - w.top}px`;
+      wrap.animate([{ transform: 'none' }, { transform: 'scale(7)' }], { ...o, duration: 950, easing: 'cubic-bezier(.7,0,.4,1)' });
+      const dark = document.createElement('div');
+      dark.style.cssText = 'position:fixed;inset:0;z-index:10000;background:#07030C;opacity:0';
+      document.body.append(dark);
+      dark.animate([{ opacity: 0 }, { opacity: 1 }], { ...o, duration: 420, delay: 520 });
+      await new Promise(r => setTimeout(r, 960));
+    }
+    location.href = 'metes-corner.html';
+  }
 
   // Walzen wechseln von selbst durch, außer kurz nach einem Dreh, im Automatenspiel oder bei reduzierter Bewegung.
   if (!calm) setInterval(() => {
@@ -454,13 +506,13 @@
   $('lever').addEventListener('click', () => {
     const l = $('lever'); l.classList.remove('pull'); l.offsetWidth; l.classList.add('pull');
     if (!stage.classList.contains('lit')) {
-      // Einschalten: Schild flackert, Lauflicht startet, danach geht es ins Automatenspiel
+      // Einschalten: Schild flackert, Lauflicht startet, danach öffnet sich die Geheimtür zu Metes Corner
       stage.classList.add('lit', 'on');
       navigator.vibrate?.([30, 60, 30, 60, 80]);
-      setTimeout(pull, calm ? 0 : 900);
+      setTimeout(secretDoor, calm ? 0 : 900);
       return;
     }
-    pull();
+    machine.dataset.mode === 'slot' ? pull() : secretDoor();
   });
   $('start').addEventListener('click', pull);
   $('take').addEventListener('click', () => {
@@ -476,7 +528,17 @@
   }).observe(document.querySelector('.all'));
 
   $('sreel').innerHTML = sym(0);
-  setMode('games'); draw();
+  // MAIKUR aus Metes Corner: direkt ins Automatenspiel
+  const maikur = location.hash === '#maikur';
+  if (maikur) stage.classList.add('lit');
+  setMode(maikur ? 'slot' : 'games'); draw();
+  // „Zurück“ im Browser: offene Geheimtür schließen, Geld aus Metes Corner übernehmen
+  addEventListener('pageshow', e => {
+    if (!e.persisted) return;
+    if (doorUsed) return location.reload();
+    credit = +(localStorage.getItem('maikur') ?? credit); draw();
+  });
+  addEventListener('hashchange', () => location.reload());
 </script>
 </body>
 </html>

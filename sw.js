@@ -4,7 +4,8 @@ const CACHE = "spielhalle";
 const CORE = [
   "./", "index.html", "site.css", "site.js", "favicon.png", "manifest.json",
   "derduemmstefliegt.html", "fragen.json", "abraeumen.html", "abraeumen-kategorien.js", "zuendschnur.html", "stirnraten.html",
-  "spyfall.html", "werwolf.html", "wizard.html", "multiplayer.js", "fx.js", "spiele.js"
+  "spyfall.html", "werwolf.html", "wizard.html", "multiplayer.js", "fx.js", "spiele.js",
+  "metes-corner.html", "le-mete.html", "mete.js"
 ];
 
 self.addEventListener("install", e => {
