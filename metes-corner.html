@@ -66,6 +66,13 @@
   .cab.sun .screen { height: calc(var(--u) * 11); align-items: center; justify-content: center; } .cab.sun .screen svg { width: 60%; }
   .tip { position: absolute; left: 0; right: 0; bottom: calc(2% + env(safe-area-inset-bottom)); text-align: center; font-size: 14px; color: #CDB9E0; }
 
+  /* Unter 5 €: Mete füllt auf */
+  .pump { position: fixed; z-index: 4; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 10px 20px; border-radius: 16px; border: 3px solid #150C1F; background: linear-gradient(#FFE08A, #FFC531); color: #150C1F; font: 400 17px 'Lilita One', Impact, sans-serif; white-space: nowrap; cursor: pointer; box-shadow: 0 4px 0 #150C1F, 0 0 26px #FFC531; animation: pump .8s ease-in-out infinite alternate; }
+  @keyframes pump { to { box-shadow: 0 4px 0 #150C1F, 0 0 44px 6px #FFC531; } }
+  .pump:active { transform: translate(-50%, 3px); }
+  .pump:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
   .dark { position: fixed; inset: 0; z-index: 20; background: #07030C; pointer-events: none; opacity: 0; animation: lights 1.1s backwards; }
   @keyframes lights { 0%,20% { opacity: 1; } 26% { opacity: .3; } 32%,52% { opacity: 1; } 58% { opacity: .2; } 64% { opacity: .85; } 100% { opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
@@ -85,6 +92,7 @@
   <p class="tip">Nur Spielgeld. Es kommt an jeden Automaten mit.</p>
 </div>
 <header><a href="index.html">&larr; Spielhalle</a><span>Dein Geld <b id="credit"></b></span></header>
+<button class="pump" id="pump" type="button" hidden>Mete, mach mich auf 40 €!</button>
 <div class="dark" id="dark"></div>
 <script>
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -93,7 +101,19 @@
   // Doppelte Walze, damit die Endlosschleife bei -50 % nahtlos ist
   cab.querySelector('.screen').innerHTML = [[8, 4, 7, 2, 10], [5, 9, 3, 6, 8], [7, 10, 1, 5, 9]].map(r =>
     `<div class="reel"><div>${[...r, ...r].map(s => `<svg><use href="#s${s}"/></svg>`).join('')}</div></div>`).join('');
-  const draw = () => document.getElementById('credit').textContent = euro(wallet.get());
+  const cat = cab.querySelector('.cat'), pump = document.getElementById('pump'), tip = document.querySelector('.tip');
+  function draw() {
+    const c = wallet.get(), low = c < 500;
+    document.getElementById('credit').textContent = euro(c);
+    pump.hidden = !low; tip.hidden = low;
+    cat.setAttribute('class', low ? 'cat sad' : 'cat');
+  }
+  pump.addEventListener('click', () => {
+    if (wallet.get() < 500) wallet.set(4000);
+    draw();
+    cat.setAttribute('class', 'cat win');
+    setTimeout(draw, 2000);
+  });
   draw();
   const room = document.getElementById('room'), dark = document.getElementById('dark');
   let trip = [];
