@@ -193,6 +193,8 @@
   .uhr.um b { animation:wackeln .6s; }
   /* Ton an/aus, immer erreichbar */
   .tonBtn { position:fixed; right:14px; bottom:14px; z-index:50; width:46px; height:46px; border-radius:50%; border:2px solid var(--rule); background:var(--dark); font-size:20px; cursor:pointer; }
+  .tonBtn.musikBtn { right:68px; }
+  .musikBtn.aus { opacity:.4; }
 
   /* Streamer-Modus: GM-Werkzeuge nur im GM-Fenster */
   body.streamer .gmnur { display:none !important; }
@@ -587,6 +589,7 @@
   @media (max-width:700px) {
     body:has(#screen-brett.on, #screen-frage.on, #screen-pause.on, #screen-ende.on) :is(header.mast, .subhead) { display:none; }
     body:not(.spieler) .tonBtn { top:6px; right:6px; bottom:auto; width:38px; height:38px; font-size:16px; } /* unten liegt Richtig/Falsch */
+    body:not(.spieler) .tonBtn.musikBtn { right:50px; }
     main .screen { padding:8px 0 20px; }
     main .teams { gap:5px; padding:5px 46px 5px 5px; margin-bottom:6px; border-radius:12px; } /* rechts Platz für den Ton-Knopf */
     main .team { flex:1 1 0; min-width:52px; max-width:110px; padding:3px 4px; border-radius:9px; }
@@ -804,6 +807,7 @@
     </section>
   </main>
   <button class="tonBtn" id="tonBtn" type="button" aria-label="Ton an oder aus"></button>
+  <button class="tonBtn musikBtn" id="musikBtn" type="button" aria-label="Musik an oder aus" hidden>🎵</button>
   <dialog class="punkte" id="punkteDlg">
     <form method="dialog">
       <div class="kicker">Punkte anpassen</div>
@@ -902,6 +906,7 @@
     localStorage.setItem('abraeumen-ton', tonAn ? 'an' : 'aus');
     tonZeigen();
     ton('feld');
+    window.musikNeu?.(); // nur im Spielfenster gesetzt
   });
 
   /* ————— Online: Firebase und abraeumen-online.js erst laden, wenn jemand einen Raum öffnet oder beitritt ————— */
@@ -1082,7 +1087,101 @@
   function zeige(id) {
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
     scrollTo({ top: 0, behavior: 'smooth' });
+    musikNachLage();
   }
+
+  /* ————— Hintergrundmusik: im Browser erzeugt, leise, nur im Spielfenster. 🎵 neben 🔊, wird gemerkt; 🔇 schaltet sie mit aus.
+     Lobby ruhig, Brett Runde 1 locker, Runde 2 dieselbe Folge höher, schneller und dichter, Finale in Moll mit Ticken.
+     Bei Fragen ist Ruhe (Songs!), außer im Zoom-Finale. ————— */
+  const R1 = [[48, 52, 55, 60], [45, 48, 52, 57], [41, 45, 48, 53], [43, 47, 50, 55]]; // C, a, F, G
+  const MUSIK = { // bass/kick: Sechzehntel im Takt, arp/hh: alle wie viele Sechzehntel, puls: Achtel-Offbeats oben drauf
+    lobby: { bpm: 84, akk: [[45, 48, 52, 55], [41, 45, 48, 52], [48, 52, 55, 59], [43, 47, 50, 53]], bass: [0, 10], arp: 4, hh: 0, kick: [], pad: .05 },
+    r1: { bpm: 104, akk: R1, bass: [0, 6, 8, 14], arp: 2, hh: 4, kick: [0, 8], pad: .03 },
+    r2: { bpm: 116, akk: R1.map(a => a.map(n => n + 2)), bass: [0, 3, 6, 8, 11, 14], arp: 1, hh: 2, kick: [0, 4, 8, 12], pad: .025, puls: true },
+    finale: { bpm: 122, akk: [[45, 48, 52, 57], [45, 48, 52, 57], [41, 45, 48, 53], [40, 44, 47, 52]], bass: [0, 2, 4, 6, 8, 10, 12, 14], arp: 4, hh: 1, kick: [0, 4, 8, 12], pad: .03, puls: true }
+  };
+  let musikAn = localStorage.getItem('abraeumen-musik') !== 'aus', lage = null, bus = null, takt = null, schritt = 0, naechste = 0, rausch = null;
+  function note(midi, t, d, typ, vol, an = .01) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = typ;
+    o.frequency.value = 440 * 2 ** ((midi - 69) / 12);
+    g.gain.setValueAtTime(.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + an);
+    g.gain.exponentialRampToValueAtTime(.0001, t + d);
+    o.connect(g).connect(bus);
+    o.start(t);
+    o.stop(t + d + .05);
+  }
+  function trommel(t, hihat) {
+    const g = ac.createGain();
+    if (hihat) {
+      rausch ??= (() => { const b = ac.createBuffer(1, ac.sampleRate * .1, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; })();
+      const q = ac.createBufferSource(), f = ac.createBiquadFilter();
+      q.buffer = rausch;
+      f.type = 'highpass';
+      f.frequency.value = 7000;
+      g.gain.setValueAtTime(.05, t);
+      g.gain.exponentialRampToValueAtTime(.0001, t + .05);
+      q.connect(f).connect(g).connect(bus);
+      q.start(t);
+      q.stop(t + .06);
+    } else {
+      const o = ac.createOscillator();
+      o.frequency.setValueAtTime(130, t);
+      o.frequency.exponentialRampToValueAtTime(40, t + .15);
+      g.gain.setValueAtTime(.35, t);
+      g.gain.exponentialRampToValueAtTime(.0001, t + .25);
+      o.connect(g).connect(bus);
+      o.start(t);
+      o.stop(t + .3);
+    }
+  }
+  // Plant 1,5 s voraus: läuft auch weiter, wenn das Fenster im Hintergrund ist (Zweitbildschirm, OBS), dort tickt setInterval nur noch sekündlich
+  function musikPlanen() {
+    const m = MUSIK[lage], sech = 60 / m.bpm / 4;
+    if (naechste < ac.currentTime) naechste = ac.currentTime + .05;
+    while (naechste < ac.currentTime + 1.5) {
+      const s = schritt % 16, akk = m.akk[Math.floor(schritt / 16) % 4], t = naechste;
+      if (s === 0) akk.forEach(n => note(n, t, sech * 16, 'sine', m.pad, .4));
+      if (m.bass.includes(s)) note(akk[0] - 12, t, sech * 1.8, 'triangle', .16);
+      if (s % m.arp === 0) { const i = s / m.arp; note(akk[i % 4] + 12 + (Math.floor(i / 4) % 2) * 12, t, sech * 1.5, 'triangle', .05); }
+      if (m.hh && s % m.hh === 0) trommel(t, true);
+      if (m.kick.includes(s)) trommel(t, false);
+      if (m.puls && s % 4 === 2) note(akk[3] + 24, t, sech * .6, 'square', .015);
+      schritt++;
+      naechste += sech;
+    }
+  }
+  function musikNachLage() {
+    const id = document.querySelector('.screen.on')?.id, zf = !!(S?.zf && !S.zf.fertig);
+    const neu = musikAn && tonAn && ac ? { 'screen-modus': 'lobby', 'screen-setup': 'lobby', 'screen-tutorial': 'lobby', 'screen-pause': zf ? 'finale' : 'lobby',
+      'screen-finale': 'finale', 'screen-brett': S?.runde ? 'r2' : 'r1', 'screen-frage': zf ? 'finale' : null }[id] ?? null : null;
+    $('musikBtn').classList.toggle('aus', !musikAn);
+    $('musikBtn').title = musikAn ? 'Musik aus' : 'Musik an';
+    if (neu === lage) return;
+    lage = neu;
+    clearInterval(takt);
+    if (bus) { const alt = bus; alt.gain.setTargetAtTime(0, ac.currentTime, .15); setTimeout(() => alt.disconnect(), 1600); bus = null; } // schon geplante Noten verklingen mit
+    if (!lage) return;
+    bus = ac.createGain();
+    bus.gain.setValueAtTime(0, ac.currentTime);
+    bus.gain.linearRampToValueAtTime(.5, ac.currentTime + 1.5);
+    bus.connect(ac.destination);
+    schritt = 0;
+    naechste = ac.currentTime + .1;
+    musikPlanen();
+    takt = setInterval(musikPlanen, 250);
+  }
+  // Browser spielen erst nach dem ersten Tippen Ton ab
+  addEventListener('pointerdown', () => { try { ac ??= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch {} musikNachLage(); }, { once: true });
+  $('musikBtn').hidden = false;
+  $('musikBtn').addEventListener('click', () => {
+    musikAn = !musikAn;
+    localStorage.setItem('abraeumen-musik', musikAn ? 'an' : 'aus');
+    musikNachLage();
+  });
+  window.musikNeu = musikNachLage;
+  musikNachLage();
 
   /* ————— Setup ————— */
   function renderSetup() {
