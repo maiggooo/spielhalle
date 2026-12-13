@@ -493,6 +493,14 @@
   .tutjoker b { display:block; color:var(--gold-hi); text-transform:uppercase; letter-spacing:.08em; font-size:13px; }
   .tutjoker code { display:block; margin-top:6px; font:700 20px 'Courier New', monospace; letter-spacing:.12em; color:#fff; white-space:nowrap; }
   @keyframes tutDreh { from { transform:perspective(600px) rotateY(90deg); opacity:0; } }
+  /* Eure Kategorien: Karten mit Emoji, Name und Erklärung poppen nacheinander auf */
+  .tutdemo:has(.tutkats) { height:auto; min-height:210px; }
+  .tutkats { width:100%; display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:10px; text-align:left; }
+  .tutkat { display:grid; grid-template-columns:auto 1fr; gap:2px 12px; align-items:center; padding:10px 14px; border:2px solid var(--rule); border-radius:14px; background:var(--dark);
+    animation:aufpoppen .5s cubic-bezier(.34,1.56,.64,1) calc(.3s + var(--i) * .12s) backwards; }
+  .tutkat .e { grid-row:span 2; font-size:36px; animation:tutSchweb 2.4s ease-in-out calc(var(--i) * .3s) infinite alternate; }
+  .tutkat b { color:var(--gold-hi); text-transform:uppercase; letter-spacing:.06em; font-size:14px; }
+  .tutkat small { font-size:13px; line-height:1.35; color:var(--ink-soft); }
   /* Uhr */
   .tutuhr { width:min(460px, 80vw); display:grid; gap:12px; justify-items:center; }
   .tutuhr .e { font-size:56px; animation:tutTick 1s steps(2) infinite; }
@@ -942,6 +950,7 @@
       teams: () => T.map((t, k) => tk(t, 'hallo', '', `--i:${k}`)).join(''),
       brett: () => `<div class="tutbrett">${['🏳️', '🎧', '🧠'].map(e => `<div class="kopf">${e}</div>`).join('')}${w.slice(0, 3).map((x, z) =>
         [0, 1, 2].map(s => `<div class="${z === 1 && s === 1 ? 'wahl' : ''}">${punkte(x)}${z === 1 && s === 1 ? '<span class="tuthand">👆</span>' : ''}</div>`).join('')).join('')}</div>`,
+      kats: () => `<div class="tutkats">${(f.k || []).map((k, z) => `<div class="tutkat" style="--i:${z}"><span class="e">${esc(k.e)}</span><b>${esc(k.n)}</b><small>${esc(k.x)}</small></div>`).join('')}</div>`,
       reihum: () => `<div class="tutreihe" style="--n:${T.length}">${T.map(t => tk(t)).join('')}<div class="tutrahmen"></div></div>`,
       punkte: () => `<div class="tutpunkte2">${tk(A, '', `<span class="p">${punkte(mitte * 2)}</span><span class="tutlabel plus">+${punkte(mitte)}</span><span class="tutlabel minus">−${punkte(mitte / 2)}</span>`)}</div>`,
       abraeumen: () => `<div class="tutab">${tk(A, 'a', '<span class="tutx">✘</span>')}${tk(B, 'b', `<span class="tutlabel plus">+${punkte(mitte)}</span>`)}</div><span class="tutbesen">🧹</span>`,
@@ -1342,6 +1351,8 @@
     const F = [
       { d: 'teams', e: '👋', t: 'Willkommen bei Abräumen', x: `${S.teams.length} Teams, ${S.runden.length > 1 ? `${S.runden.length} Runden` : 'eine Runde'}. Wer am Ende die meisten Punkte hat, <b>gewinnt</b>.` },
       { d: 'brett', e: '🎯', t: 'Das Brett', x: 'Jede Spalte ist eine Kategorie. <b>Je mehr Punkte, desto schwerer</b> die Frage. Gespielte Felder verschwinden.', w },
+      { d: 'kats', e: '🗂️', t: 'Eure Kategorien', x: 'Darum geht es heute. Auf dem Brett steht die Erklärung auch, wenn ihr eine Kategorie antippt oder mit der Maus drüberfahrt.',
+        k: [...new Set([...S.kats, ...(S.kats2 || [])])].map(id => { const k = katVon(id); return { e: k.emoji, n: k.name, x: k.erklaerung || '' }; }) },
       { d: 'reihum', e: '🔁', t: 'Ihr wählt abwechselnd', x: 'Das Team, das ein Feld wählt, <b>muss die Frage auch beantworten</b>. Danach wählt das nächste Team.' },
       { d: 'punkte', e: '⚖️', t: 'Richtig oder falsch', x: `Richtig bringt den vollen Wert, hier <b>+${punkte(mitte)}</b>. Falsch oder keine Antwort kostet <b>die Hälfte</b>: −${punkte(mitte / 2)}.`, w },
       { d: 'abraeumen', e: '🧹', t: 'Abräumen!', x: `Liegt ein Team daneben, darf ein anderes Team <b>abräumen</b>${online ? ': wer zuerst buzzert' : ', freiwillig'}. Richtig gibt die vollen Punkte, falsch kostet auch hier die Hälfte.`, w }
