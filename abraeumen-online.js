@@ -99,6 +99,7 @@ async function abrHost(A) {
       if (musik && au && musik.src === au.src) st.frage.musik = musik;
     }
     if (screen === 'finale' && S.fin) st.fin = A.finaleStand();
+    if (screen === 'tutorial' && S.tut != null) { const f = A.tutorialFolien(); st.tut = { i: Math.min(S.tut, f.length - 1), f }; }
     if (screen === 'pause') st.pause = `${$('pauseTitel').textContent}: ${$('pauseText').textContent}`;
     if (screen === 'ende') { st.ende = $('sieger').textContent; st.awards = A.awards(); }
     if (buzz) st.buzz = { n: buzz.n, gesperrt: A.S.offen?.versucht || [] };
@@ -359,7 +360,7 @@ async function abrSpieler(code, H) {
     if (!st) return void (box.innerHTML = '<p class="sub">Warte auf den Gamemaster …</p>');
     teamAbgleichen();
     const team = Number.isInteger(ich.team) && st.teams[ich.team] ? ich.team : null;
-    const ansicht = [st.screen, st.brett?.titel, st.frage?.kat, st.frage?.q, st.fin?.phase].join('|');
+    const ansicht = [st.screen, st.brett?.titel, st.frage?.kat, st.frage?.q, st.fin?.phase, st.tut?.i].join('|');
     const neu = ansicht !== letzteAnsicht;
     letzteAnsicht = ansicht;
     const diff = punkteDiff();
@@ -374,6 +375,7 @@ async function abrSpieler(code, H) {
     else if (team == null && !tv) inhalt = teamWahl();
     else if (st.screen === 'brett' && st.brett) inhalt = brett(st.brett, neu);
     else if (st.screen === 'frage' && st.frage) inhalt = frage(st.frage, team);
+    else if (st.screen === 'tutorial' && st.tut?.f?.[st.tut.i]) inhalt = H.tutorialHtml(st.tut.f[st.tut.i], st.tut.i, st.tut.f.length, st.teams, neu);
     else if (st.screen === 'finale' && st.fin) inhalt = finale(st.fin, team);
     else if (st.screen === 'pause') inhalt = `<div class="gross slam">Runde vorbei!</div><p class="sub">${esc(st.pause || '')}</p>${rangliste(team)}`;
     else if (st.screen === 'ende') inhalt = ende(team);
