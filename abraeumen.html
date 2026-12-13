@@ -501,6 +501,10 @@
   .tutkat .e { grid-row:span 2; font-size:36px; animation:tutSchweb 2.4s ease-in-out calc(var(--i) * .3s) infinite alternate; }
   .tutkat b { color:var(--gold-hi); text-transform:uppercase; letter-spacing:.06em; font-size:14px; }
   .tutkat small { font-size:13px; line-height:1.35; color:var(--ink-soft); }
+  /* Zoom-Finale: das Bild zoomt heraus */
+  .tutzoom { width:190px; height:190px; border-radius:18px; border:3px solid var(--gold-hi); background:var(--dark); overflow:hidden; display:grid; place-items:center; box-shadow:0 0 30px rgba(255,216,107,.35); }
+  .tutzoom span { font-size:120px; animation:tutRaus 5s ease-out infinite; }
+  @keyframes tutRaus { from { transform:scale(9) translate(4%, 8%); } 80%, to { transform:none; } }
   /* Uhr */
   .tutuhr { width:min(460px, 80vw); display:grid; gap:12px; justify-items:center; }
   .tutuhr .e { font-size:56px; animation:tutTick 1s steps(2) infinite; }
@@ -697,6 +701,11 @@
         </label>
       </div>
       <div class="setting">
+        <label class="check"><input type="checkbox" id="zoomFinaleIn">
+          <span>Zoom-Finale<small>Nach der letzten Runde 5 Bilder, die langsam herauszoomen. Alle Teams spielen gleichzeitig: Wer es zuerst erkennt, buzzert (online) oder ruft rein. Je früher, desto mehr Punkte. Falsch kostet nichts. Mit Wett-Finale kommt das Zoom-Finale zuerst.</small></span>
+        </label>
+      </div>
+      <div class="setting">
         <label class="check"><input type="checkbox" id="tutorialIn" checked>
           <span>Tutorial vor dem Start<small>Ein paar animierte Folien erklären Brett, Punkte und Abräumen, dazu je nach Einstellung Timer, Buzzer, Joker und Finale. Du blätterst weiter, alle schauen mit, online auch am Handy und am TV.</small></span>
         </label>
@@ -770,7 +779,7 @@
       <div class="gross" id="pauseTitel"></div>
       <p class="sub" id="pauseText"></p>
       <div class="teams" id="teams3" style="margin-top:22px"></div>
-      <div class="setting" style="margin-top:22px">
+      <div class="setting" id="pauseKatsBox" style="margin-top:22px">
         <h3><span>Kategorien für die nächste Runde</span><span id="pauseKatZahl"></span></h3>
         <div class="chips" id="pauseKats"></div>
         <details class="extra"><summary>Erweitert: Wissensfragen aus „Der Dümmste fliegt“</summary><div class="chips" id="pauseKatsExtra"></div></details>
@@ -852,8 +861,9 @@
   const kanal = 'BroadcastChannel' in window ? new BroadcastChannel('abraeumen') : null;
 
   // Nur Kategorien, die für jeden Punktwert eine Frage liefern können
-  const KATS = KATEGORIEN.filter(k => k.frage || Object.keys(STUFE).every(w => k.fragen?.[w]?.length));
-  const katVon = id => KATS.find(k => k.id === id);
+  const ALLE_KATS = KATEGORIEN.filter(k => k.frage || Object.keys(STUFE).every(w => k.fragen?.[w]?.length));
+  const KATS = ALLE_KATS.filter(k => !k.duell); // wählbar fürs Brett; das Zoom-Duell gibt es nur als Zoom-Finale
+  const katVon = id => ALLE_KATS.find(k => k.id === id);
 
   /* ————— Töne: im Browser erzeugt, kein Download. 🔊/🔇 unten rechts, wird gemerkt ————— */
   let tonAn = localStorage.getItem('abraeumen-ton') !== 'aus', ac;
@@ -958,6 +968,7 @@
       uhr: () => '<div class="tutuhr"><span class="e">⏱️</span><div class="balken"><i></i></div></div>',
       buzzer: () => `<div class="tutbuzz">BUZZ!</div>${[[-110, -60], [110, -60], [-120, 50], [120, 50]].map(([x, y]) => `<span class="tutblitz" style="--x:${x}px;--y:${y}px">⚡</span>`).join('')}`,
       joker: () => `<div class="tutjoker" style="--i:0"><span class="e">🔤</span><b>Buchstaben</b><code>B _ R _ I N</code></div><div class="tutjoker" style="--i:1"><span class="e">🦝</span><b>Punkte-Klau</b><code>+${punkte(mitte)}</code></div>`,
+      zoom: () => '<div class="tutzoom"><span>🦒</span></div>',
       finale: () => `<div class="tutstapel">${[0, 1, 2, 3, 4, 5].map(k => `<i style="--i:${k}">🪙</i>`).join('')}</div>`,
       los: () => '<div class="strahlen" aria-hidden="true"></div><div class="tutlos">🏁</div>'
     }[f.d];
@@ -1206,6 +1217,7 @@
       streamer: $('streamerIn').checked,
       schwer: $('schwerIn').checked,
       finale: $('finaleIn').checked,
+      zoomFinale: $('zoomFinaleIn').checked,
       online: window.abrOnline?.code || null, // Raumcode, der Raum steht schon seit der Lobby
       timer: $('timerIn').checked ? Math.max(5, +$('timerSek').value || 20) : 0,
       runde: 0, weg: [], benutzt: {}, offen: null, tut: $('tutorialIn').checked ? 0 : null,
@@ -1361,6 +1373,7 @@
     if (online) F.push({ d: 'buzzer', e: '⚡', t: 'Buzzern am Handy', x: 'Brett und Fragen seht ihr auch am Handy. Liegt ein Team falsch, geht der <b>Buzzer</b> auf: Das schnellste Team darf abräumen.' });
     if (online && (j.b || j.k)) F.push({ d: 'joker', e: '🃏', t: 'Joker', x: [j.b && `<b>${j.b}× Buchstaben-Joker</b>: zeigt euch 10 % der Lösung.`, j.k && `<b>${j.k}× Punkte-Klau</b>: setzt ihn, bevor ein anderes Team gewertet ist. Liegt es richtig, bekommt ihr seine Punkte.`].filter(Boolean).join(' ') });
     if (S.runden.length > 1) F.push({ d: 'werte', e: '🚀', t: 'Runde 2: mehr Punkte', x: `Danach geht es um <b>${S.runden.at(-1).map(punkte).join(' · ')}</b> Punkte. Aufholen ist also immer drin.`, w: S.runden.at(-1) });
+    if (S.zoomFinale) F.push({ d: 'zoom', e: '🔎', t: 'Zoom-Finale', x: `Nach der letzten Runde zoomen ${ZF_BILDER} Bilder langsam heraus, <b>alle spielen gleichzeitig</b>. Je früher ihr es erkennt, desto mehr Punkte: anfangs ${punkte(zfMax())}. Falsch kostet nichts.` });
     if (S.finale) F.push({ d: 'finale', e: '🏁', t: 'Wett-Finale', x: 'Zum Schluss setzt jedes Team einen Teil seiner Punkte auf eine letzte Frage. <b>Richtig: Einsatz dazu, falsch: Einsatz weg.</b>' });
     F.push({ d: 'los', e: '🎉', t: 'Los geht\'s!', x: 'Gleich wird ausgelost, wer zuerst wählt. <b>Viel Glück!</b>' });
     return F;
@@ -1432,18 +1445,18 @@
     if (!aktuell) return kanal?.postMessage({});
     const { q, k, w } = aktuell, kat = katVon(k), d = dranIndex();
     const au = $('fMedien').querySelector('audio');
-    kanal?.postMessage({ kat: `${kat.emoji} ${kat.name}`, wert: w, q: q.q, a: q.a, info: q.info, schild: !!q.schild,
+    kanal?.postMessage({ kat: S.offen?.zf ? '🔎 Zoom-Finale' : `${kat.emoji} ${kat.name}`, wert: S.offen?.zf ? S.offen.zw ?? zfMax() : w, q: q.q, a: q.a, info: q.info, schild: !!q.schild,
       audio: !!au, musikAn: !!au && !au.paused && !au.ended,
       dran: d >= 0 ? S.teams[d].name : 'Will jemand abräumen?', farbe: d >= 0 ? S.teams[d].farbe : 'var(--gold-hi)' });
   }
 
   async function oeffnen(k, w) {
     const gleich = S.offen?.k === k && S.offen?.w === w;
-    S.offen = gleich ? S.offen : { k, w, versucht: [], klauer: null, ...(katVon(k).duell && { frei: true }) };
+    S.offen = gleich ? S.offen : { k, w, versucht: [], klauer: null, ...(katVon(k).duell && { frei: true }), ...(S.zf && !S.zf.fertig && { zf: true }) };
     sichern();
     const kat = katVon(k);
     aktuell = null;
-    $('fKat').textContent = `${kat.emoji} ${kat.name} · ${punkte(w)} Punkte`;
+    $('fKat').textContent = S.offen.zf ? `🔎 Zoom-Finale · Bild ${S.zf.i + 1} von ${ZF_BILDER}` : `${kat.emoji} ${kat.name} · ${punkte(w)} Punkte`;
     $('fText').textContent = 'Frage wird geladen …';
     $('fText').className = 'frage';
     $('fSub').textContent = '';
@@ -1650,7 +1663,7 @@
 
   // Ist ein Team dran, gibt es nur ✔/✘ für dieses Team. Lag es falsch, wählt der GM, wer abräumen will (freiwillig).
   function renderZug() {
-    const d = dranIndex(), { w } = aktuell, klau = S.offen.klau;
+    const d = dranIndex(), zf = S.offen.zf, w = zf ? S.offen.zw ?? zfMax() : aktuell.w, klau = S.offen.klau;
     const schon = S.offen.versucht.map(i => esc(S.teams[i].name)).join(', ');
     // GM kann den Punkte-Klau auch für ein Team setzen (z. B. wenn dort keiner am Handy ist)
     const klauBar = S.teams.map((_, i) => i).filter(i => jokerOk('k', i));
@@ -1661,14 +1674,15 @@
       <div class="ansage">${teamName(d)} ${S.offen.klauer != null ? 'will abräumen' : 'ist dran'}</div>
       <div class="knoepfe">
         <button class="btn ok" data-r="1">✔ Richtig · +${punkte(w)}</button>
-        <button class="btn nein" data-r="0">✘ Falsch${S.offen.klauer != null ? '' : ' / keine Antwort'} · −${punkte(w / 2)}</button>
+        <button class="btn nein" data-r="0">✘ Falsch${S.offen.klauer != null ? '' : ' / keine Antwort'} · ${zf ? 'kein Abzug' : `−${punkte(w / 2)}`}</button>
       </div>${klau ? `<div class="klau">🦝 ${teamName(klau.von)} klaut die Punkte, wenn ${teamName(klau.gegen)} richtig liegt</div>` : ''}
       ${klauBar.length ? `<div class="klaubar">🦝 Punkte-Klau setzen für ${klauBar.map(i =>
         `<button class="btn" data-jk="${i}" style="border-color:${S.teams[i].farbe};color:${S.teams[i].farbe}">${esc(S.teams[i].name)} (${restJoker(i, 'k')})</button>`).join('')}</div>` : ''}` : `
       <div class="ansage">${S.offen.frei ? 'Wer weiß es? Wer zuerst buzzert oder reinruft' : 'Will ein anderes Team abräumen?'}</div>
       <div class="knoepfe">${uebrig().map(i =>
         `<button class="btn" style="border-color:${S.teams[i].farbe};color:${S.teams[i].farbe}" data-klau="${i}">${esc(S.teams[i].name)}</button>`).join('')}</div>
-      <div class="warum">${S.offen.frei ? 'Team antippen, das zuerst dran war. ' : 'Freiwillig: '}Wer richtig liegt, bekommt +${punkte(w)}, wer falsch liegt, verliert ${punkte(w / 2)}.</div>`)
+      <div class="warum">${zf ? `Team antippen, das zuerst dran war. Je früher, desto mehr: anfangs ${punkte(zfMax())}, am Ende ${punkte(zfMax() / 2)}. Falsch kostet nichts, das Team ist nur für dieses Bild raus.`
+        : `${S.offen.frei ? 'Team antippen, das zuerst dran war. ' : 'Freiwillig: '}Wer richtig liegt, bekommt +${punkte(w)}, wer falsch liegt, verliert ${punkte(w / 2)}.`}</div>`)
       + (schon ? `<div class="schon">Schon falsch: ${schon}</div>` : '');
     $('aufloesenBtn').textContent = d >= 0 && !S.offen.versucht.length || S.offen.frei && !S.offen.versucht.length ? 'Keiner weiß es · Auflösen' : 'Keiner will · Auflösen';
     zoomSetzen(d === -1);
@@ -1685,12 +1699,12 @@
   $('zug').addEventListener('click', e => {
     if (!aktuell) return;
     const klau = e.target.closest('button[data-klau]');
-    if (klau) { S.offen.klauer = +klau.dataset.klau; sichern(); renderZug(); return uhrBereit(); }
+    if (klau) { S.offen.klauer = +klau.dataset.klau; if (S.offen.zf) S.offen.zw = zfWert(); sichern(); renderZug(); return uhrBereit(); }
     const jk = e.target.closest('button[data-jk]');
     if (jk) return void joker('k', +jk.dataset.jk);
     const b = e.target.closest('button[data-r]');
     if (!b) return;
-    const t = dranIndex(), { w } = aktuell;
+    const t = dranIndex(), zf = S.offen.zf, w = zf ? S.offen.zw ?? zfWert() : aktuell.w;
     $('gmZettel').hidden = true; // nach dem Bewerten wieder zu
     if (b.dataset.r === '1') {
       const dieb = S.offen.klau?.gegen === t ? S.offen.klau.von : null, g = dieb ?? t;
@@ -1708,10 +1722,11 @@
       if (dieb != null) { effekt($('teams2').children[t], 'patzer'); schwebe(t, '🦝 geklaut', 'minus'); }
       return schwebe(g, `+${punkte(w)}`, 'plus');
     }
-    S.teams[t].punkte -= w / 2;
+    if (!zf) S.teams[t].punkte -= w / 2; // Zoom-Finale: falsch kostet nichts
     zaehl(t, 'f');
     S.offen.versucht.push(t);
     S.offen.klauer = null;
+    delete S.offen.zw;
     S.offen.klau = null; // Klau-Joker verfällt
     navigator.vibrate?.(200);
     ton('falsch');
@@ -1719,7 +1734,7 @@
     else { sichern(); renderZug(); uhrBereit(false); } // frische Uhr, läuft erst, wenn jemand abräumen will
     effekt($('zug'), 'falsch');
     effekt($('teams2').children[t], 'patzer');
-    schwebe(t, `−${punkte(w / 2)}`, 'minus');
+    schwebe(t, zf ? '✘' : `−${punkte(w / 2)}`, 'minus');
   });
 
   // Lösung für alle aufdecken. gewinner: Team-Index oder -1, wenn keiner richtig lag
@@ -1728,6 +1743,9 @@
     if (!aktuell) return;
     S.waehlt = (S.waehlt + 1) % S.teams.length; // strikt abwechselnd: nach jeder Frage wählt das nächste Team
     if (!S.weg.includes(feldKey(aktuell.k, aktuell.w))) S.weg.push(feldKey(aktuell.k, aktuell.w)); // Doppeltipp: nur einmal
+    const gw = S.offen?.zw ?? aktuell.w;
+    if (S.offen?.zf) S.zf.i++;
+    $('zurueckBtn').textContent = !S.offen?.zf ? 'Zurück zum Brett →' : S.zf.i < ZF_BILDER ? 'Nächstes Bild →' : 'Weiter →';
     S.offen = null;
     sichern();
     $('fLoesung').classList.add('on');
@@ -1739,7 +1757,7 @@
     if (aktuell.q.loesungsbild) $('fMedien').insertAdjacentHTML('beforeend', `<img src="${esc(aktuell.q.loesungsbild)}" alt="">`);
     $('zug').style.setProperty('--c', gewinner >= 0 ? S.teams[gewinner].farbe : 'var(--rule-soft)');
     $('zug').innerHTML = `<div class="ansage" style="margin:0">${beklaut != null ? `🦝 ${teamName(gewinner)} klaut ${teamName(beklaut)} +${punkte(aktuell.w)}`
-      : gewinner >= 0 ? `${teamName(gewinner)} räumt ab: +${punkte(aktuell.w)}` : 'Keiner lag richtig'}</div>`;
+      : gewinner >= 0 ? `${teamName(gewinner)} räumt ab: +${punkte(gw)}` : 'Keiner lag richtig'}</div>`;
     $('gmBtn').hidden = true;
     $('aufloesenBtn').hidden = true;
     $('jokerBtn').hidden = true;
@@ -1923,15 +1941,44 @@
       teams: S.teams.map((_, i) => ({ g: f.einsatz[i] != null, b: !!f.antwort[i], ...(auf && { e: f.einsatz[i], a: f.antwort[i] || '', r: !!f.richtig[i] }) })) };
   }
 
+  /* ————— Zoom-Finale (optional, S.zoomFinale): ZF_BILDER Bilder aus dem Zoom-Duell, alle Teams gleichzeitig.
+     Punkte sinken mit dem Herauszoomen von zfMax() auf die Hälfte, falsch kostet nichts. S.zf = { i, fertig } ————— */
+  const ZF_BILDER = 5;
+  const zfMax = () => Math.max(...S.runden.at(-1));
+  function zfWert() {
+    const zl = zoomLauf, p = zl ? Math.min(1, (zl.pos + (zl.an ? (Date.now() - zl.um) / 1000 : 0)) / zl.d) : 0;
+    return Math.max(50, Math.round(zfMax() * (1 - p / 2) / 50) * 50);
+  }
+  function zoomFinale() {
+    if (!S.zf) { // erst ansagen
+      S.zf = { i: 0 };
+      sichern();
+      $('pauseKicker').textContent = 'Alle Felder sind gespielt';
+      $('pauseTitel').textContent = '🔎 Zoom-Finale';
+      $('pauseText').textContent = `${ZF_BILDER} Bilder zoomen langsam heraus. Alle spielen gleichzeitig: Wer es zuerst erkennt, ${S.online ? 'buzzert' : 'ruft rein'}. Je früher, desto mehr Punkte, anfangs ${punkte(zfMax())}. Falsch kostet nichts.`;
+      $('pauseKatsBox').hidden = true;
+      zeige('screen-pause');
+      renderTeams('teams3', -1);
+      return;
+    }
+    if (S.zf.i >= ZF_BILDER) { S.zf.fertig = true; sichern(); return rundeVorbei(); }
+    const ws = S.runden.flat(), w = ws[Math.round(S.zf.i * (ws.length - 1) / (ZF_BILDER - 1))]; // Bild für Bild schwerer
+    delete FRAGEN[feldKey('zoomduell', w)];
+    oeffnen('zoomduell', w);
+  }
+
   /* ————— Rundenende und Sieg ————— */
   function rundeVorbei() {
     kanal?.postMessage({});
-    if (S.runde >= S.runden.length - 1 && S.finale && !S.fin?.fertig) return finaleStart();
+    const letzte = S.runde >= S.runden.length - 1;
+    if (letzte && S.zoomFinale && !S.zf?.fertig) return zoomFinale();
+    if (letzte && S.finale && !S.fin?.fertig) return finaleStart();
     if (S.runde < S.runden.length - 1) {
       const naechste = S.runden[S.runde + 1];
       $('pauseKicker').textContent = `Runde ${S.runde + 1} ist durch`;
       $('pauseTitel').textContent = `Runde ${S.runde + 2}`;
       $('pauseText').textContent = `Jetzt wird's teuer: ${naechste.map(punkte).join(', ')} Punkte. Jeder kann noch aufholen.`;
+      $('pauseKatsBox').hidden = false;
       zeige('screen-pause');
       renderTeams('teams3', -1);
       katsSetup = [...(S.kats2?.length ? S.kats2 : S.kats)]; // im Setup gewählt, sonst wie bisher
@@ -1947,6 +1994,7 @@
     ton('sieg');
   }
   $('weiterRundeBtn').addEventListener('click', () => {
+    if (S.zf && !S.zf.fertig) return zoomFinale();
     S.kats = KATS.filter(k => katsSetup.includes(k.id)).map(k => k.id);
     S.runde++;
     S.weg = [];
