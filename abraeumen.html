@@ -869,8 +869,8 @@
   const KATS = ALLE_KATS.filter(k => !k.duell); // wählbar fürs Brett; das Zoom-Duell gibt es nur als Zoom-Finale
   const katVon = id => ALLE_KATS.find(k => k.id === id);
 
-  /* ————— Töne: im Browser erzeugt, kein Download. 🔊/🔇 unten rechts, wird gemerkt ————— */
-  let tonAn = localStorage.getItem('abraeumen-ton') !== 'aus', ac;
+  /* ————— Töne: im Browser erzeugt, kein Download. 🔊/🔇 unten rechts, nach jedem Laden aus ————— */
+  let tonAn = false, ac;
   const TOENE = { // [Frequenz, Start s, Wellenform, Dauer s]
     richtig: [[523, 0], [659, .09], [784, .18], [1047, .27, 'triangle', .4]],
     falsch: [[196, 0, 'sawtooth', .35], [147, .2, 'sawtooth', .5]],
@@ -903,7 +903,6 @@
   tonZeigen();
   $('tonBtn').addEventListener('click', () => {
     tonAn = !tonAn;
-    localStorage.setItem('abraeumen-ton', tonAn ? 'an' : 'aus');
     tonZeigen();
     ton('feld');
     musik(gewuenscht);
@@ -984,7 +983,7 @@
       <p class="tuttext">${f.x}</p></div>`;
   }
 
-  /* ————— Hintergrundmusik: im Browser erzeugt, leise. 🎵 neben 🔊, wird gemerkt; 🔇 schaltet sie mit aus.
+  /* ————— Hintergrundmusik: im Browser erzeugt, leise. 🎵 neben 🔊, nach jedem Laden aus, unabhängig von 🔊.
      Lobby ruhig, Brett Runde 1 locker, Runde 2 dieselbe Folge höher, schneller und dichter, Finale in Moll mit Ticken.
      Bei Fragen ist Ruhe (Songs!), außer im Zoom-Finale. Spielt im Spielfenster, online stattdessen am TV, falls einer da ist.
      Steht vor dem Mitspieler-Ausstieg, weil der TV sie auch braucht ————— */
@@ -995,7 +994,7 @@
     r2: { bpm: 116, akk: R1.map(a => a.map(n => n + 2)), bass: [0, 3, 6, 8, 11, 14], arp: 1, hh: 2, kick: [0, 4, 8, 12], pad: .025, puls: true },
     finale: { bpm: 122, akk: [[45, 48, 52, 57], [45, 48, 52, 57], [41, 45, 48, 53], [40, 44, 47, 52]], bass: [0, 2, 4, 6, 8, 10, 12, 14], arp: 4, hh: 1, kick: [0, 4, 8, 12], pad: .03, puls: true }
   };
-  let musikAn = localStorage.getItem('abraeumen-musik') !== 'aus', gewuenscht = null, lage = null, bus = null, takt = null, schritt = 0, naechste = 0, rausch = null;
+  let musikAn = false, gewuenscht = null, lage = null, bus = null, takt = null, schritt = 0, naechste = 0, rausch = null;
   function note(midi, t, d, typ, vol, an = .01) {
     const o = ac.createOscillator(), g = ac.createGain();
     o.type = typ;
@@ -1050,7 +1049,7 @@
   // neu: 'lobby' | 'r1' | 'r2' | 'finale' | null. Gemerkt, damit 🎵/🔊 und das erste Tippen sie wieder anwerfen
   function musik(neu) {
     gewuenscht = neu;
-    neu = musikAn && tonAn && ac ? neu : null;
+    neu = musikAn && ac ? neu : null;
     $('musikBtn').classList.toggle('aus', !musikAn);
     $('musikBtn').title = musikAn ? 'Musik aus' : 'Musik an';
     if (neu === lage) return;
@@ -1076,7 +1075,6 @@
   ['pointerdown', 'keydown'].forEach(t => addEventListener(t, musikWecken));
   $('musikBtn').addEventListener('click', () => {
     musikAn = !musikAn;
-    localStorage.setItem('abraeumen-musik', musikAn ? 'an' : 'aus');
     musik(gewuenscht);
   });
 
