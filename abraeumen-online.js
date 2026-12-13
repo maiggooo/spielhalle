@@ -64,9 +64,9 @@ async function abrHost(A) {
   const teamsJetzt = () => A.S ? A.S.teams : A.lobbyTeams;
 
   function zustand() {
-    if (!A.S) return { screen: 'lobby', teams: A.lobbyTeams.map(t => ({ n: t.name, f: t.farbe, p: 0 })), kats: A.lobbyKats };
+    if (!A.S) return { screen: 'lobby', teams: A.lobbyTeams.map(t => ({ n: t.name, f: t.farbe, p: 0 })), kats: A.lobbyKats, bgm: A.musikLage() };
     const S = A.S, screen = document.querySelector('.screen.on')?.id.replace('screen-', '') || 'setup';
-    const st = { screen, teams: S.teams.map(t => ({ n: t.name, f: t.farbe, p: t.punkte, ...(t.joker && { j: t.joker }) })), waehlt: S.waehlt };
+    const st = { screen, bgm: A.musikLage(), teams: S.teams.map(t => ({ n: t.name, f: t.farbe, p: t.punkte, ...(t.joker && { j: t.joker }) })), waehlt: S.waehlt };
     if (screen === 'brett') st.brett = {
       kats: S.kats.map(id => { const k = A.katVon(id); return `${k.emoji} ${k.name}`; }),
       werte: A.werte(), zu: A.werte().map(w => S.kats.map(k => S.weg.includes(`${S.runde}-${k}-${w}`) ? 1 : 0).join('')), // je Zeile: 1 = schon gespielt
@@ -160,6 +160,7 @@ async function abrHost(A) {
   let raumHtml = '', zu = false;
   function raumZeigen() {
     if (zu) return; // späte Firebase-Meldungen nach dem Schließen
+    window.musikNeu?.(); // TV gekommen oder gegangen: Musik dort oder hier
     const leute = mitspieler(), teams = teamsJetzt();
     const proTeam = teams.map((t, i) => ({ t, wer: leute.filter(([, p]) => p.data?.team === i).map(([, p]) => p.name) }));
     const ohne = leute.filter(([, p]) => !Number.isInteger(p.data?.team) || !teams[p.data.team]).map(([, p]) => p.name);
@@ -217,6 +218,7 @@ async function abrHost(A) {
 
   window.abrOnline = {
     code,
+    tvDa,
     senden,
     schliessen() {
       zu = true;
@@ -356,7 +358,7 @@ async function abrSpieler(code, H) {
 
   function zeichnen() {
     gmHinweis(!!raum && !!st && !['zu', 'ende'].includes(st.screen) && !raum.players?.[raum.hostId]);
-    if (!raum || st?.screen === 'zu') return void (audio.pause(), box.innerHTML = '<p class="sub">Der Raum ist zu. Der Gamemaster hat das Spiel beendet.</p>');
+    if (!raum || st?.screen === 'zu') return void (audio.pause(), tv && H.musik(null), box.innerHTML = '<p class="sub">Der Raum ist zu. Der Gamemaster hat das Spiel beendet.</p>');
     if (!st) return void (box.innerHTML = '<p class="sub">Warte auf den Gamemaster …</p>');
     teamAbgleichen();
     const team = Number.isInteger(ich.team) && st.teams[ich.team] ? ich.team : null;
@@ -633,6 +635,7 @@ async function abrSpieler(code, H) {
 
   // Musik folgt dem GM: gleiche Stelle, gleicher Zeitpunkt
   function musikSteuern() {
+    if (tv) H.musik(st?.screen === 'zu' ? null : st?.bgm || null); // Hintergrundmusik spielt online der TV
     const m = st.frage?.musik, key = JSON.stringify(m || null);
     if (key === musikKey) return;
     musikKey = key;

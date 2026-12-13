@@ -906,12 +906,12 @@
     localStorage.setItem('abraeumen-ton', tonAn ? 'an' : 'aus');
     tonZeigen();
     ton('feld');
-    window.musikNeu?.(); // nur im Spielfenster gesetzt
+    musik(gewuenscht);
   });
 
   /* ————— Online: Firebase und abraeumen-online.js erst laden, wenn jemand einen Raum öffnet oder beitritt ————— */
   const FIREBASE = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-';
-  const VERSION = '2026-12-13a'; // bei Änderungen an den Online-Dateien hochsetzen, sonst mischt der Browser-Cache alt und neu
+  const VERSION = '2026-12-13b'; // bei Änderungen an den Online-Dateien hochsetzen, sonst mischt der Browser-Cache alt und neu
   const onlineLaden = () => window.abrOnlineGeladen ??= [`${FIREBASE}app-compat.js`, `${FIREBASE}database-compat.js`, `${FIREBASE}auth-compat.js`, `multiplayer.js?v=${VERSION}`, `abraeumen-online.js?v=${VERSION}`]
     .reduce((kette, src) => kette.then(() => new Promise((ok, fehler) => document.head.append(Object.assign(document.createElement('script'),
       { src, onload: ok, onerror: () => fehler(new Error(`${src} lädt nicht`)) })))), Promise.resolve());
@@ -984,14 +984,111 @@
       <p class="tuttext">${f.x}</p></div>`;
   }
 
+  /* ————— Hintergrundmusik: im Browser erzeugt, leise. 🎵 neben 🔊, wird gemerkt; 🔇 schaltet sie mit aus.
+     Lobby ruhig, Brett Runde 1 locker, Runde 2 dieselbe Folge höher, schneller und dichter, Finale in Moll mit Ticken.
+     Bei Fragen ist Ruhe (Songs!), außer im Zoom-Finale. Spielt im Spielfenster, online stattdessen am TV, falls einer da ist.
+     Steht vor dem Mitspieler-Ausstieg, weil der TV sie auch braucht ————— */
+  const R1 = [[48, 52, 55, 60], [45, 48, 52, 57], [41, 45, 48, 53], [43, 47, 50, 55]]; // C, a, F, G
+  const MUSIK = { // bass/kick: Sechzehntel im Takt, arp/hh: alle wie viele Sechzehntel, puls: Achtel-Offbeats oben drauf
+    lobby: { bpm: 84, akk: [[45, 48, 52, 55], [41, 45, 48, 52], [48, 52, 55, 59], [43, 47, 50, 53]], bass: [0, 10], arp: 4, hh: 0, kick: [], pad: .05 },
+    r1: { bpm: 104, akk: R1, bass: [0, 6, 8, 14], arp: 2, hh: 4, kick: [0, 8], pad: .03 },
+    r2: { bpm: 116, akk: R1.map(a => a.map(n => n + 2)), bass: [0, 3, 6, 8, 11, 14], arp: 1, hh: 2, kick: [0, 4, 8, 12], pad: .025, puls: true },
+    finale: { bpm: 122, akk: [[45, 48, 52, 57], [45, 48, 52, 57], [41, 45, 48, 53], [40, 44, 47, 52]], bass: [0, 2, 4, 6, 8, 10, 12, 14], arp: 4, hh: 1, kick: [0, 4, 8, 12], pad: .03, puls: true }
+  };
+  let musikAn = localStorage.getItem('abraeumen-musik') !== 'aus', gewuenscht = null, lage = null, bus = null, takt = null, schritt = 0, naechste = 0, rausch = null;
+  function note(midi, t, d, typ, vol, an = .01) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = typ;
+    o.frequency.value = 440 * 2 ** ((midi - 69) / 12);
+    g.gain.setValueAtTime(.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + an);
+    g.gain.exponentialRampToValueAtTime(.0001, t + d);
+    o.connect(g).connect(bus);
+    o.start(t);
+    o.stop(t + d + .05);
+  }
+  function trommel(t, hihat) {
+    const g = ac.createGain();
+    if (hihat) {
+      rausch ??= (() => { const b = ac.createBuffer(1, ac.sampleRate * .1, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; })();
+      const q = ac.createBufferSource(), f = ac.createBiquadFilter();
+      q.buffer = rausch;
+      f.type = 'highpass';
+      f.frequency.value = 7000;
+      g.gain.setValueAtTime(.05, t);
+      g.gain.exponentialRampToValueAtTime(.0001, t + .05);
+      q.connect(f).connect(g).connect(bus);
+      q.start(t);
+      q.stop(t + .06);
+    } else {
+      const o = ac.createOscillator();
+      o.frequency.setValueAtTime(130, t);
+      o.frequency.exponentialRampToValueAtTime(40, t + .15);
+      g.gain.setValueAtTime(.35, t);
+      g.gain.exponentialRampToValueAtTime(.0001, t + .25);
+      o.connect(g).connect(bus);
+      o.start(t);
+      o.stop(t + .3);
+    }
+  }
+  // Plant 1,5 s voraus: läuft auch weiter, wenn das Fenster im Hintergrund ist (Zweitbildschirm, OBS), dort tickt setInterval nur noch sekündlich
+  function musikPlanen() {
+    const m = MUSIK[lage], sech = 60 / m.bpm / 4;
+    if (naechste < ac.currentTime) naechste = ac.currentTime + .05;
+    while (naechste < ac.currentTime + 1.5) {
+      const s = schritt % 16, akk = m.akk[Math.floor(schritt / 16) % 4], t = naechste;
+      if (s === 0) akk.forEach(n => note(n, t, sech * 16, 'sine', m.pad, .4));
+      if (m.bass.includes(s)) note(akk[0] - 12, t, sech * 1.8, 'triangle', .16);
+      if (s % m.arp === 0) { const i = s / m.arp; note(akk[i % 4] + 12 + (Math.floor(i / 4) % 2) * 12, t, sech * 1.5, 'triangle', .05); }
+      if (m.hh && s % m.hh === 0) trommel(t, true);
+      if (m.kick.includes(s)) trommel(t, false);
+      if (m.puls && s % 4 === 2) note(akk[3] + 24, t, sech * .6, 'square', .015);
+      schritt++;
+      naechste += sech;
+    }
+  }
+  // neu: 'lobby' | 'r1' | 'r2' | 'finale' | null. Gemerkt, damit 🎵/🔊 und das erste Tippen sie wieder anwerfen
+  function musik(neu) {
+    gewuenscht = neu;
+    neu = musikAn && tonAn && ac ? neu : null;
+    $('musikBtn').classList.toggle('aus', !musikAn);
+    $('musikBtn').title = musikAn ? 'Musik aus' : 'Musik an';
+    if (neu === lage) return;
+    lage = neu;
+    clearInterval(takt);
+    if (bus) { const alt = bus; alt.gain.setTargetAtTime(0, ac.currentTime, .15); setTimeout(() => alt.disconnect(), 1600); bus = null; } // schon geplante Noten verklingen mit
+    if (!lage) return;
+    bus = ac.createGain();
+    bus.gain.setValueAtTime(0, ac.currentTime);
+    bus.gain.linearRampToValueAtTime(.5, ac.currentTime + 1.5);
+    bus.connect(ac.destination);
+    schritt = 0;
+    naechste = ac.currentTime + .1;
+    musikPlanen();
+    takt = setInterval(musikPlanen, 250);
+  }
+  // Browser spielen erst nach dem ersten Tippen (TV: Taste) Ton ab
+  const musikWecken = () => {
+    ['pointerdown', 'keydown'].forEach(t => removeEventListener(t, musikWecken));
+    try { ac ??= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch {}
+    musik(gewuenscht);
+  };
+  ['pointerdown', 'keydown'].forEach(t => addEventListener(t, musikWecken));
+  $('musikBtn').addEventListener('click', () => {
+    musikAn = !musikAn;
+    localStorage.setItem('abraeumen-musik', musikAn ? 'an' : 'aus');
+    musik(gewuenscht);
+  });
+
   // tv: großer Bildschirm für alle, ohne Team und Buzzer
   function spielerStarten(code, tv = false) {
     wachHalten();
     document.body.classList.add('spieler');
     document.body.classList.toggle('tv', tv);
     if (tv) einpassenBei($('spieler'), () => einpassen($('spieler'), Math.min(innerWidth / 900, 2.4)));
+    $('musikBtn').hidden = !tv;
     scrollTo(0, 0);
-    onlineLaden().then(() => abrSpieler(code.toUpperCase(), { $, esc, punkte, ton, rangfolge, ranglisteHtml, siegerHtml, tutorialHtml, tv }))
+    onlineLaden().then(() => abrSpieler(code.toUpperCase(), { $, esc, punkte, ton, rangfolge, ranglisteHtml, siegerHtml, tutorialHtml, musik, tv }))
       .catch(e => { $('spieler').innerHTML = `<p class="sub">Online geht gerade nicht: ${esc(e.message)}</p>`; });
   }
   const RAUM = new URLSearchParams(location.search).get('raum');
@@ -1084,104 +1181,22 @@
   const werte = () => S.runden[S.runde];
   const rundeFertig = () => S.kats.every(k => werte().every(w => S.weg.includes(feldKey(k, w)))); // zählt nicht, doppelte Einträge stören nicht
 
+  // Welche Musik gerade passt; online schickt abraeumen-online.js sie an den TV (st.bgm)
+  function musikLage() {
+    const id = document.querySelector('.screen.on')?.id, zf = !!(S?.zf && !S.zf.fertig);
+    return { 'screen-modus': 'lobby', 'screen-setup': 'lobby', 'screen-tutorial': 'lobby', 'screen-pause': zf ? 'finale' : 'lobby',
+      'screen-finale': 'finale', 'screen-brett': S?.runde ? 'r2' : 'r1', 'screen-frage': zf ? 'finale' : null }[id] ?? null;
+  }
+  function musikNachLage() { musik(window.abrOnline?.tvDa?.() ? null : musikLage()); } // TV da: der spielt sie
+  window.musikNeu = musikNachLage;
+  $('musikBtn').hidden = false;
+  musikNachLage();
   function zeige(id) {
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
     scrollTo({ top: 0, behavior: 'smooth' });
     musikNachLage();
   }
 
-  /* ————— Hintergrundmusik: im Browser erzeugt, leise, nur im Spielfenster. 🎵 neben 🔊, wird gemerkt; 🔇 schaltet sie mit aus.
-     Lobby ruhig, Brett Runde 1 locker, Runde 2 dieselbe Folge höher, schneller und dichter, Finale in Moll mit Ticken.
-     Bei Fragen ist Ruhe (Songs!), außer im Zoom-Finale. ————— */
-  const R1 = [[48, 52, 55, 60], [45, 48, 52, 57], [41, 45, 48, 53], [43, 47, 50, 55]]; // C, a, F, G
-  const MUSIK = { // bass/kick: Sechzehntel im Takt, arp/hh: alle wie viele Sechzehntel, puls: Achtel-Offbeats oben drauf
-    lobby: { bpm: 84, akk: [[45, 48, 52, 55], [41, 45, 48, 52], [48, 52, 55, 59], [43, 47, 50, 53]], bass: [0, 10], arp: 4, hh: 0, kick: [], pad: .05 },
-    r1: { bpm: 104, akk: R1, bass: [0, 6, 8, 14], arp: 2, hh: 4, kick: [0, 8], pad: .03 },
-    r2: { bpm: 116, akk: R1.map(a => a.map(n => n + 2)), bass: [0, 3, 6, 8, 11, 14], arp: 1, hh: 2, kick: [0, 4, 8, 12], pad: .025, puls: true },
-    finale: { bpm: 122, akk: [[45, 48, 52, 57], [45, 48, 52, 57], [41, 45, 48, 53], [40, 44, 47, 52]], bass: [0, 2, 4, 6, 8, 10, 12, 14], arp: 4, hh: 1, kick: [0, 4, 8, 12], pad: .03, puls: true }
-  };
-  let musikAn = localStorage.getItem('abraeumen-musik') !== 'aus', lage = null, bus = null, takt = null, schritt = 0, naechste = 0, rausch = null;
-  function note(midi, t, d, typ, vol, an = .01) {
-    const o = ac.createOscillator(), g = ac.createGain();
-    o.type = typ;
-    o.frequency.value = 440 * 2 ** ((midi - 69) / 12);
-    g.gain.setValueAtTime(.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol, t + an);
-    g.gain.exponentialRampToValueAtTime(.0001, t + d);
-    o.connect(g).connect(bus);
-    o.start(t);
-    o.stop(t + d + .05);
-  }
-  function trommel(t, hihat) {
-    const g = ac.createGain();
-    if (hihat) {
-      rausch ??= (() => { const b = ac.createBuffer(1, ac.sampleRate * .1, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; })();
-      const q = ac.createBufferSource(), f = ac.createBiquadFilter();
-      q.buffer = rausch;
-      f.type = 'highpass';
-      f.frequency.value = 7000;
-      g.gain.setValueAtTime(.05, t);
-      g.gain.exponentialRampToValueAtTime(.0001, t + .05);
-      q.connect(f).connect(g).connect(bus);
-      q.start(t);
-      q.stop(t + .06);
-    } else {
-      const o = ac.createOscillator();
-      o.frequency.setValueAtTime(130, t);
-      o.frequency.exponentialRampToValueAtTime(40, t + .15);
-      g.gain.setValueAtTime(.35, t);
-      g.gain.exponentialRampToValueAtTime(.0001, t + .25);
-      o.connect(g).connect(bus);
-      o.start(t);
-      o.stop(t + .3);
-    }
-  }
-  // Plant 1,5 s voraus: läuft auch weiter, wenn das Fenster im Hintergrund ist (Zweitbildschirm, OBS), dort tickt setInterval nur noch sekündlich
-  function musikPlanen() {
-    const m = MUSIK[lage], sech = 60 / m.bpm / 4;
-    if (naechste < ac.currentTime) naechste = ac.currentTime + .05;
-    while (naechste < ac.currentTime + 1.5) {
-      const s = schritt % 16, akk = m.akk[Math.floor(schritt / 16) % 4], t = naechste;
-      if (s === 0) akk.forEach(n => note(n, t, sech * 16, 'sine', m.pad, .4));
-      if (m.bass.includes(s)) note(akk[0] - 12, t, sech * 1.8, 'triangle', .16);
-      if (s % m.arp === 0) { const i = s / m.arp; note(akk[i % 4] + 12 + (Math.floor(i / 4) % 2) * 12, t, sech * 1.5, 'triangle', .05); }
-      if (m.hh && s % m.hh === 0) trommel(t, true);
-      if (m.kick.includes(s)) trommel(t, false);
-      if (m.puls && s % 4 === 2) note(akk[3] + 24, t, sech * .6, 'square', .015);
-      schritt++;
-      naechste += sech;
-    }
-  }
-  function musikNachLage() {
-    const id = document.querySelector('.screen.on')?.id, zf = !!(S?.zf && !S.zf.fertig);
-    const neu = musikAn && tonAn && ac ? { 'screen-modus': 'lobby', 'screen-setup': 'lobby', 'screen-tutorial': 'lobby', 'screen-pause': zf ? 'finale' : 'lobby',
-      'screen-finale': 'finale', 'screen-brett': S?.runde ? 'r2' : 'r1', 'screen-frage': zf ? 'finale' : null }[id] ?? null : null;
-    $('musikBtn').classList.toggle('aus', !musikAn);
-    $('musikBtn').title = musikAn ? 'Musik aus' : 'Musik an';
-    if (neu === lage) return;
-    lage = neu;
-    clearInterval(takt);
-    if (bus) { const alt = bus; alt.gain.setTargetAtTime(0, ac.currentTime, .15); setTimeout(() => alt.disconnect(), 1600); bus = null; } // schon geplante Noten verklingen mit
-    if (!lage) return;
-    bus = ac.createGain();
-    bus.gain.setValueAtTime(0, ac.currentTime);
-    bus.gain.linearRampToValueAtTime(.5, ac.currentTime + 1.5);
-    bus.connect(ac.destination);
-    schritt = 0;
-    naechste = ac.currentTime + .1;
-    musikPlanen();
-    takt = setInterval(musikPlanen, 250);
-  }
-  // Browser spielen erst nach dem ersten Tippen Ton ab
-  addEventListener('pointerdown', () => { try { ac ??= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch {} musikNachLage(); }, { once: true });
-  $('musikBtn').hidden = false;
-  $('musikBtn').addEventListener('click', () => {
-    musikAn = !musikAn;
-    localStorage.setItem('abraeumen-musik', musikAn ? 'an' : 'aus');
-    musikNachLage();
-  });
-  window.musikNeu = musikNachLage;
-  musikNachLage();
 
   /* ————— Setup ————— */
   function renderSetup() {
@@ -2166,7 +2181,7 @@
     },
     get lobbyCode() { try { return JSON.parse(sessionStorage.getItem(LOBBY))?.code || null; } catch { return null; } },
     get lobbyTeams() { return teamsSetup.map((name, i) => ({ name, farbe: FARBEN[i % FARBEN.length] })); },
-    dranIndex, uebrig, katVon, werte, sichern, ton, esc, punkte, $, joker, jokerOk, awards, finaleVomHandy, finaleStand, tutorialFolien
+    dranIndex, uebrig, katVon, werte, sichern, ton, esc, punkte, $, joker, jokerOk, awards, finaleVomHandy, finaleStand, tutorialFolien, musikLage
   };
   function onlineStarten() {
     onlineLaden().then(() => abrHost(ABR)).then(lobbyMerken).catch(e => alert(`Der Online-Raum geht gerade nicht: ${e.message}`));
