@@ -226,7 +226,7 @@
   /* Online: Mitspieler-Ansicht */
   #spieler { display:none; }
   body.spieler #spieler { display:block; }
-  body.spieler .wrap > :not(#spieler):not(.tonBtn), body.spieler .ads-side { display:none !important; }
+  body.spieler .wrap > :not(#spieler):not(.tonBtn) { display:none !important; }
   body.spieler .zoombox::after { display:none; }
   body.spieler .zoombox { cursor:auto; }
   #spieler .ich { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:6px 0 10px; font-size:13px; color:var(--ink-soft); }
@@ -837,8 +837,6 @@
   </section>
 </div>
 
-<aside class="ads-side left" aria-hidden="true"><div class="ad-slot" id="adSlotLeft"></div></aside>
-<aside class="ads-side right" aria-hidden="true"><div class="ad-slot" id="adSlotRight"></div></aside>
 <script src="site.js"></script>
 <script src="abraeumen-kategorien.js"></script>
 <script>

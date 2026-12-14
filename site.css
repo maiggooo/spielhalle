@@ -36,9 +36,9 @@ body {
 }
 .wrap { position:relative; z-index:1; max-width:1180px; margin:0 auto; padding:16px 28px 48px; }
 
-/* Kopf: nur der Spielname im Leuchtschrift-Stil. Theme- und Werbe-Schalter gibt es hier nicht. */
+/* Kopf: nur der Spielname im Leuchtschrift-Stil. Einen Theme-Schalter gibt es hier nicht. */
 .mast { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:10px 14px; padding:10px 0 6px; }
-.mast .edition.left, #themeToggle, #adsToggle, .ads-side, .foot { display:none !important; }
+.mast .edition.left, #themeToggle, .foot { display:none !important; }
 .mast .edition { font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); }
 .mast .edition.right { display:flex; gap:8px; align-items:center; }
 .mast .brand {
