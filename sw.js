@@ -5,7 +5,9 @@ const CORE = [
   "./", "index.html", "site.css", "site.js", "favicon.png", "manifest.json",
   "derduemmstefliegt.html", "fragen.json", "abraeumen.html", "abraeumen-kategorien.js", "zuendschnur.html", "stirnraten.html",
   "spyfall.html", "werwolf.html", "wizard.html", "multiplayer.js", "fx.js", "spiele.js",
-  "metes-corner.html", "le-mete.html", "mete.js"
+  "metes-corner.html", "le-mete.html", "mete.js", "hinterzimmer.html", "fonts.css",
+  "fonts/limelight-latin.woff2", "fonts/limelight-latin-ext.woff2", "fonts/lilita-one-latin.woff2", "fonts/lilita-one-latin-ext.woff2",
+  "fonts/outfit-latin.woff2", "fonts/outfit-latin-ext.woff2"
 ];
 
 self.addEventListener("install", e => {
@@ -15,11 +17,10 @@ self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 
 self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
-  const ownOrFont = url.origin === location.origin || /^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
-  if (e.request.method !== "GET" || !ownOrFont) return;
+  if (e.request.method !== "GET" || url.origin !== location.origin) return;
   e.respondWith(
     fetch(e.request).then(res => {
-      if (res.ok || res.type === "opaque") {
+      if (res.ok) {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put(e.request, copy));
       }
