@@ -761,7 +761,7 @@ $('infoBtn').addEventListener('click', () => {
   const row = s => `<tr><td><svg><use href="#s${s}"/></svg></td>${[5, 7, 9, 12, 15].map(n => `<td>${euro(cents(BASE[s] * SIZE(n)))}</td>`).join('')}</tr>`;
   const rule = (id, t) => `<div><svg><use href="#${id}"/></svg><span>${t}</span></div>`;
   overlay(`<div class="rules">${rule('s4', 'Ab 5 gleichen, die sich berühren, gibt es Geld. Alle davon fliegen raus, Neues fällt nach.')}${rule('paw', 'Jedes Gewinnfeld bekommt eine Goldpfote.')}${rule('s10', 'Halbmond: Alle Goldpfoten werden zu Münzen, Fischen oder Beutesäcken.')}${rule('fish', 'Bosporus-Fisch: Multipliziert alle Münzen drumherum.')}${rule('sack', 'Beutesack: Sammelt alle Münzen ein, dann wird nochmal aufgedeckt.')}${rule('s9', '3, 4 oder 5 rote Sterne starten Bosporus, Sultansgold oder Yedi Can.')}${rule('s8', 'Mete mit Fes ersetzt jedes normale Symbol.')}</div>
-    <table><tr><th></th><th>5</th><th>7</th><th>9</th><th>12</th><th>15+</th></tr>${[7, 6, 5, 4, 3, 2, 1, 0].map(row).join('')}</table><p>Bei ${euro(bet)} Einsatz. Höchstgewinn 10.000x. Alles Spielgeld.</p>`);
+    <table><tr><th></th><th>5</th><th>7</th><th>9</th><th>12</th><th>15+</th></tr>${[7, 6, 5, 4, 3, 2, 1, 0].map(row).join('')}</table><p>Bei ${euro(bet)} Einsatz. Höchstgewinn 10.000x. Alles Spielgeld. · <a href="datenschutz.html" style="color:inherit">Datenschutz</a></p>`);
 });
 addEventListener('pageshow', e => { if (e.persisted) { credit = wallet.get(); draw(); } });
 

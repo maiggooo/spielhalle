@@ -49,8 +49,10 @@ function initReveal() {
 }
 
 initTheme();
-if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initReveal);
-else initReveal();
+// Link zur Datenschutzerklärung ganz unten auf jeder Spielseite
+const initLegal = () => document.querySelector(".wrap")?.insertAdjacentHTML("beforeend", '<a class="legal" href="datenschutz.html">Datenschutz</a>');
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { initReveal(); initLegal(); });
+else { initReveal(); initLegal(); }
 
 // Spielstand: bleibt beim Neuladen erhalten (nur auf diesem Gerät).
 // saveGame/clearGame entfernen den „Fortsetzen“-Knopf, sobald ein neues Spiel läuft oder eins endet.

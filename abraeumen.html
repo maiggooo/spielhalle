@@ -136,6 +136,8 @@
   .loesung { display:none; margin-top:20px; padding:16px; border-radius:12px; background:var(--ok-soft); border:2px solid var(--ok); color:var(--ok); font-size:clamp(22px, 3.6vw, 36px); font-weight:800; }
   .loesung.on { display:block; }
   .loesung small { display:block; font-size:14px; font-weight:500; color:var(--ink-soft); margin-top:4px; }
+  .loesung small.nachweis { margin-top:10px; font-size:11px; font-weight:400; opacity:.65; }
+  .loesung small.nachweis a { color:inherit; }
 
   .zug { max-width:900px; margin:18px auto 0; padding:16px; border:3px solid var(--c); border-radius:16px; background:var(--dark); }
   .zug .ansage { margin:0 0 12px; }
@@ -1169,6 +1171,28 @@
   let umfangSetup = 'standard';
   let FRAGEN = {};
   let aktuell = null; // { k, w, q } der offenen Frage
+  // Bildnachweis für Wikimedia-Bilder (Urheber und Lizenz von der Wikimedia-Schnittstelle). Steht klein in der
+  // Lösung, ist also erst nach dem Auflösen zu sehen. Gemeinfreie Bilder bekommen keinen.
+  const nachweise = new Map();
+  function bildNachweis(src) {
+    const m = /^https:\/\/(?:upload|thumb)\.wikimedia\.org\/wikipedia\/([^/]+)\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/([^/?]+)/.exec(src || '');
+    if (!m) return Promise.resolve('');
+    const datei = decodeURIComponent(m[2]), seite = `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(datei)}`;
+    if (!nachweise.has(src)) nachweise.set(src, (async () => {
+      const host = m[1] === 'commons' ? 'commons.wikimedia.org' : `${m[1]}.wikipedia.org`;
+      const d = await holeJSON(`https://${host}/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url|user|extmetadata&titles=${encodeURIComponent('File:' + datei)}`);
+      const info = Object.values(d.query.pages)[0].imageinfo?.[0], x = info?.extmetadata || {};
+      if (x.AttributionRequired?.value === 'false') return '';
+      const text = h => new DOMParser().parseFromString(h || '', 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
+      let wer = text(x.Attribution?.value) || text(x.Artist?.value) || info?.user || 'unbekannt';
+      wer = wer.replace(/^No machine-readable author provided\.\s*(.*?) assumed.*$/, '$1');
+      if (wer.length > 70) wer = wer.slice(0, 68) + '…';
+      const lizenz = esc(x.LicenseShortName?.value || 'Lizenz siehe Bildseite');
+      return `Bild: <a href="${esc(info?.descriptionurl || seite)}" target="_blank" rel="noopener">${esc(wer)}</a> · ${x.LicenseUrl ? `<a href="${esc(x.LicenseUrl.value)}" target="_blank" rel="noopener">${lizenz}</a>` : lizenz}`;
+    })().catch(() => `Bild: <a href="${esc(seite)}" target="_blank" rel="noopener">Wikimedia Commons</a>`));
+    return nachweise.get(src);
+  }
+  let frageNr = 0;
 
   const sichern = () => saveGame(SPEICHER, S);
   const feldKey = (k, w) => `${S.runde}-${k}-${w}`;
@@ -1452,6 +1476,7 @@
         catch (e) { if (versuch >= 3) throw e; await new Promise(r => setTimeout(r, 700 * versuch)); } // kurz warten, falls die API bremst
       }
       [q.bild, q.loesungsbild].forEach(src => { if (src) new Image().src = src; }); // vorladen
+      bildNachweis(q.bild);
       return q;
     })().catch(e => { delete FRAGEN[key]; throw e; });
   }
@@ -1607,6 +1632,8 @@
       (q.bild && !q.zoom ? `<img src="${esc(q.bild)}" alt="" class="${q.silhouette ? 'silhouette' : ''} ${k === 'flaggen' ? 'flagge' : ''}">` : '') +
       (q.audio ? `<audio controls preload="none" src="${esc(q.audio)}"></audio>` : '');
     $('fLoesung').innerHTML = esc(q.a) + (q.info ? `<small>${esc(q.info)}</small>` : '') + (q.karte ? karteHtml(q.karte) : '');
+    const nr = ++frageNr;
+    bildNachweis(q.bild).then(h => { if (h && nr === frageNr) $('fLoesung').insertAdjacentHTML('beforeend', `<small class="nachweis">${h}</small>`); });
     zoomLauf = S.offen.frei && q.zoom ? { z0: q.zoom, d: ZOOM_DAUER, pos: 0, um: Date.now(), an: false } : null;
     $('gmZettel').innerHTML = `${esc(q.a)}<small>Nur für dich, vor dem Zeigen wieder zudecken${q.info ? ' · ' + esc(q.info) : ''}</small>`;
     $('aufloesenBtn').hidden = false;

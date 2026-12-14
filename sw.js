@@ -5,7 +5,7 @@ const CORE = [
   "./", "index.html", "site.css", "site.js", "favicon.png", "manifest.json",
   "derduemmstefliegt.html", "fragen.json", "abraeumen.html", "abraeumen-kategorien.js", "zuendschnur.html", "stirnraten.html",
   "spyfall.html", "werwolf.html", "wizard.html", "multiplayer.js", "fx.js", "spiele.js",
-  "metes-corner.html", "le-mete.html", "mete.js", "hinterzimmer.html", "fonts.css",
+  "metes-corner.html", "le-mete.html", "mete.js", "hinterzimmer.html", "fonts.css", "datenschutz.html",
   "fonts/limelight-latin.woff2", "fonts/limelight-latin-ext.woff2", "fonts/lilita-one-latin.woff2", "fonts/lilita-one-latin-ext.woff2",
   "fonts/outfit-latin.woff2", "fonts/outfit-latin-ext.woff2"
 ];
