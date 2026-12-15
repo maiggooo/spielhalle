@@ -198,6 +198,7 @@
 
   /* Streamer-Modus: GM-Werkzeuge nur im GM-Fenster */
   body.streamer .gmnur { display:none !important; }
+  body.streamer.online [data-einsatz]:not(:focus) { color:transparent; } /* Einsätze vom Handy bleiben im Stream geheim */
 
   /* Online: Raum-Leiste beim GM */
   .raum { max-width:900px; margin:0 auto 10px; padding:8px 14px; border:2px dashed var(--gold-hi); border-radius:14px; font-size:14px; text-align:left; }
@@ -723,7 +724,7 @@
           <b>Buchstaben-Joker:</b> zeigt dem Team am Zug zufällig 10 % der Lösung.
           <b>Punkte-Klau:</b> setzt ein anderes Team, bevor das Team am Zug gewertet ist. Liegt es richtig, gehen die Punkte an die Klauer.</p>
       </div>
-      <div class="setting" id="streamerSetting">
+      <div class="setting">
         <label class="check"><input type="checkbox" id="streamerIn">
           <span>Streamer-Modus<small>Für den Stream vom PC: Die Lösung steht nur im Gamemaster-Fenster, nie im Spielfenster. Ohne Haken (Handy-Modus) deckst du die Lösung auf dem Handy kurz für dich auf.</small></span>
         </label>
@@ -908,7 +909,7 @@
 
   /* ————— Online: Firebase und abraeumen-online.js erst laden, wenn jemand einen Raum öffnet oder beitritt ————— */
   const FIREBASE = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-';
-  const VERSION = '2026-12-13b'; // bei Änderungen an den Online-Dateien hochsetzen, sonst mischt der Browser-Cache alt und neu
+  const VERSION = '2026-12-15'; // bei Änderungen an den Online-Dateien hochsetzen, sonst mischt der Browser-Cache alt und neu
   const onlineLaden = () => window.abrOnlineGeladen ??= [`${FIREBASE}app-compat.js`, `${FIREBASE}database-compat.js`, `${FIREBASE}auth-compat.js`, `multiplayer.js?v=${VERSION}`, `abraeumen-online.js?v=${VERSION}`]
     .reduce((kette, src) => kette.then(() => new Promise((ok, fehler) => document.head.append(Object.assign(document.createElement('script'),
       { src, onload: ok, onerror: () => fehler(new Error(`${src} lädt nicht`)) })))), Promise.resolve());
@@ -1306,12 +1307,11 @@
   const LOBBY = 'abraeumen-lobby';
   function lobbyMerken() {
     if (!window.abrOnline?.code || S) return;
-    sessionStorage.setItem(LOBBY, JSON.stringify({ code: window.abrOnline.code, teams: teamsSetup, kats: katsSetup, kats2: kats2Setup, umfang: umfangSetup, joker: jokerSetup() }));
+    sessionStorage.setItem(LOBBY, JSON.stringify({ code: window.abrOnline.code, teams: teamsSetup, kats: katsSetup, kats2: kats2Setup, umfang: umfangSetup, joker: jokerSetup(), streamer: $('streamerIn').checked }));
   }
   const lobbyVergessen = () => sessionStorage.removeItem(LOBBY);
   function modus(online) {
     document.body.classList.toggle('online', online);
-    $('streamerSetting').hidden = online; // online ist jedes Handy ein eigener Bildschirm, Streamer-Modus braucht es nicht
     if (!online) { window.abrOnline?.schliessen(); lobbyVergessen(); }
     else if (!window.abrOnline) onlineStarten();
     zeige('screen-setup');
@@ -1335,7 +1335,7 @@
   });
 
   const jokerSetup = () => ({ b: Math.max(0, Math.min(5, +$('jokerB').value || 0)), k: Math.max(0, Math.min(5, +$('jokerK').value || 0)) });
-  ['jokerB', 'jokerK'].forEach(id => $(id).addEventListener('input', lobbyMerken));
+  ['jokerB', 'jokerK', 'streamerIn'].forEach(id => $(id).addEventListener('input', lobbyMerken));
 
   $('startBtn').addEventListener('click', () => {
     const joker = window.abrOnline ? jokerSetup() : null; // Team-Joker gibt es nur online
@@ -1367,6 +1367,7 @@
     S = d;
     S.runden ??= UMFANG.erweitert.runden; // Spielstände von vor der Umfang-Auswahl
     document.body.classList.toggle('online', !!S.online);
+    document.body.classList.toggle('streamer', !!S.streamer);
     if (S.online) onlineStarten();
     if (S.offen?.frage) FRAGEN[feldKey(S.offen.k, S.offen.w)] = Promise.resolve(S.offen.frage);
     if (S.offen) oeffnen(S.offen.k, S.offen.w);
@@ -1383,6 +1384,7 @@
     if (lobby?.code) {
       ({ teams: teamsSetup, kats: katsSetup, kats2: kats2Setup, umfang: umfangSetup } = lobby);
       if (lobby.joker) { $('jokerB').value = lobby.joker.b; $('jokerK').value = lobby.joker.k; }
+      $('streamerIn').checked = !!lobby.streamer;
       renderSetup();
       modus(true);
     }
@@ -1574,7 +1576,8 @@
   const uebrig = () => S.teams.map((_, i) => i).filter(i => !S.offen.versucht.includes(i));
   function gmMelden() {
     const fin = S?.fin?.q && !S.fin.fertig && $('screen-finale').classList.contains('on') ? S.fin : null;
-    if (fin) return kanal?.postMessage({ kat: `🏁 Wett-Finale · ${katVon(fin.kat).name}`, q: fin.q, a: fin.a });
+    if (fin) return kanal?.postMessage({ kat: `🏁 Wett-Finale · ${katVon(fin.kat).name}`, q: fin.q, a: fin.a,
+      info: S.online ? S.teams.map((t, i) => `${t.name}: ${fin.antwort[i] ? `„${fin.antwort[i]}“` : '…'} (Einsatz ${punkte(fin.einsatz[i])})`).join(' · ') : '' });
     if (!aktuell) return kanal?.postMessage({});
     const { q, k, w } = aktuell, kat = katVon(k), d = dranIndex();
     const au = $('fMedien').querySelector('audio');
@@ -1985,6 +1988,7 @@
   function renderFinale() {
     const f = S.fin, kat = katVon(f.kat), alle = S.teams.map((_, i) => i), farbe = i => `--c:${S.teams[i].farbe}`;
     const fokus = document.activeElement?.dataset?.einsatz; // Neuzeichnen (Handy-Meldung) nimmt dem GM sonst das Eingabefeld weg
+    const geheim = S.streamer && S.online; // Einsätze und Antworten vom Handy stehen bis zum Auflösen nur im GM-Fenster
     renderTeams('teams4', -1);
     $('finKicker').textContent = `Wett-Finale · ${kat.emoji} ${kat.name}`;
     const frage = () => `<div class="frage-box"><div class="frage${f.q.length > 110 ? ' lang' : ''}">${esc(f.q)}</div>
@@ -2002,7 +2006,7 @@
     } else if (f.phase === 'frage') {
       $('finTitel').textContent = 'Die Finalfrage';
       $('finInhalt').innerHTML = frage() + `<div class="finteams">${alle.map(i => `<div class="${f.richtig[i] != null ? 'gewertet' : ''}" style="${farbe(i)}">${esc(S.teams[i].name)}
-          <small>Einsatz ${punkte(f.einsatz[i])}</small>${S.online ? `<span class="antwort">${f.antwort[i] ? `„${esc(f.antwort[i])}“` : '<small>… schreibt noch</small>'}</span>` : ''}
+          ${geheim ? '' : `<small>Einsatz ${punkte(f.einsatz[i])}</small>`}${S.online ? `<span class="antwort">${f.antwort[i] ? geheim ? '<small>✔ Antwort ist da</small>' : `„${esc(f.antwort[i])}“` : '<small>… schreibt noch</small>'}</span>` : ''}
           <div class="knoepfe"><button class="btn ok${f.richtig[i] === true ? ' an' : ''}" type="button" data-wert="${i}" data-r="1">✔ ${esc(S.teams[i].name)}</button>
           <button class="btn nein${f.richtig[i] === false ? ' an' : ''}" type="button" data-wert="${i}" data-r="0">✘ ${esc(S.teams[i].name)}</button></div></div>`).join('')}</div>
         ${finZettel && !S.streamer ? `<div class="gmzettel">${esc(f.a)}<small>Nur für dich</small></div>` : ''}

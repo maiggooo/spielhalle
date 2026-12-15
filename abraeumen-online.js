@@ -158,6 +158,9 @@ async function abrHost(A) {
   // Nur schreiben, wenn sich etwas ändert: #raum liegt in <main>, jede Änderung weckt den MutationObserver,
   // der wieder senden() ruft. Vorher lief das als Dauerschleife alle 80 ms und machte das Handy träge.
   let raumHtml = '', zu = false;
+  // Raumcode ausblenden, damit Zuschauer im Stream ihn nicht abschreiben; übersteht ein Neuladen
+  const CODE_ZU = 'abraeumen-code-zu';
+  let codeZu = sessionStorage.getItem(CODE_ZU) === '1';
   function raumZeigen() {
     if (zu) return; // späte Firebase-Meldungen nach dem Schließen
     window.musikNeu?.(); // TV gekommen oder gegangen: Musik dort oder hier
@@ -167,18 +170,26 @@ async function abrHost(A) {
     const liste = `<ul>${proTeam.map(({ t, wer }) => `<li><b style="color:${t.farbe}">${esc(t.name)}</b>: ${wer.length ? wer.map(esc).join(', ') : '—'}</li>`).join('')}
       ${ohne.length ? `<li>Noch ohne Team: ${ohne.map(esc).join(', ')}</li>` : ''}</ul>`;
     const offen = $('raum').querySelector('details')?.open;
+    const codeHtml = `<span class="code">${codeZu ? '•••••' : esc(code)}</span>`;
+    const codeKnopf = `<button class="btn ghost" type="button" data-code>${codeZu ? '👁 Code zeigen' : '🙈 Code ausblenden'}</button>`;
     const html = !A.S
-      ? `<div class="lobby"><div class="kicker">Raumcode</div><span class="code">${esc(code)}</span>
+      ? `<div class="lobby"><div class="kicker">Raumcode</div>${codeHtml}${codeKnopf}
           <div>Die anderen öffnen Abräumen, tippen auf <b>Raum beitreten</b> und geben den Code ein.
           <button class="btn ghost" type="button" data-teilen>Link schicken</button></div>
           <div>${tvDa() ? '📺 TV ist verbunden.' : '📺 Großer Bildschirm? Am TV oder Laptop Abräumen öffnen, Code eingeben, <b>Als TV-Bildschirm</b>.'}</div></div>
         <b>${leute.length} ${leute.length === 1 ? 'Mitspieler ist' : 'Mitspieler sind'} da</b>${teams.length ? liste : '<div>Leg unten Teams an, dann können sich alle eins aussuchen.</div>'}`
-      : `<details ${offen ? 'open' : ''}><summary>📡 <span class="code">${esc(code)}</span> · ${leute.length} Mitspieler${tvDa() ? ' · 📺 TV' : ''}</summary>${liste}</details>
+      : `<details ${offen ? 'open' : ''}><summary>📡 ${codeHtml} · ${leute.length} Mitspieler${tvDa() ? ' · 📺 TV' : ''} ${codeKnopf}</summary>${liste}</details>
         ${buzz ? '<div class="buzz">⚡ Buzzer ist offen …</div>' : buzzer ? `<div class="buzz">⚡ ${esc(buzzer.name)} (${esc(A.S.teams[buzzer.team]?.name)}) war am schnellsten</div>` : ''}`;
     $('raum').hidden = false;
     if (html !== raumHtml) { raumHtml = html; $('raum').innerHTML = html; }
   }
   const teilen = e => {
+    if (e.target.closest('[data-code]')) {
+      e.preventDefault(); // sonst klappt die Zeile auf
+      codeZu = !codeZu;
+      sessionStorage.setItem(CODE_ZU, codeZu ? '1' : '');
+      return raumZeigen();
+    }
     if (!e.target.closest('[data-teilen]')) return;
     e.preventDefault();
     const url = raumLink(code);
