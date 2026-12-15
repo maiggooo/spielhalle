@@ -1,4 +1,5 @@
-// Werwölfe online: jeder spielt am eigenen Handy, ein Erzähler ist nicht nötig.
+// Werwölfe online: jeder spielt am eigenen Handy. Mit Erzähler (Standard, für alle an einem Tisch) ruft der Gastgeber
+// nachts eine Rolle nach der anderen auf und spielt selbst nicht mit. Ohne Erzähler handeln alle gleichzeitig.
 // Der ganze Spielstand liegt in room.state. Jede Aktion läuft als Firebase-Transaktion,
 // und wer die letzte nötige Aktion macht, schaltet die Phase gleich mit weiter (advance).
 // ponytail: Die Rollen stehen offen im Raumzustand, wie die Handkarten bei Wizard.
@@ -7,7 +8,7 @@
 (() => {
 const MIN = 4;
 const SPECIALS = ["seherin", "hexe", "jaeger", "maedchen", "amor"];
-const DEFAULTS = { wolves: 1, roles: { seherin: true, hexe: true, jaeger: true, maedchen: false, amor: true }, mayor: false, reveal: true };
+const DEFAULTS = { wolves: 1, roles: { seherin: true, hexe: true, jaeger: true, maedchen: false, amor: true }, mayor: false, reveal: true, narrator: true };
 const CAUSE = { wolf: "wurde von den Werwölfen gerissen", gift: "wurde von der Hexe vergiftet", liebe: "ist vor Liebeskummer gestorben", dorf: "wurde vom Dorf gehängt", jaeger: "wurde vom Jäger erschossen" };
 
 const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -17,9 +18,9 @@ const sess = {
   del() { try { sessionStorage.removeItem("ww-online"); } catch {} }
 };
 
-let mp = null, room = null, lastHTML = "", wasNight = null;
+let mp = null, room = null, lastHTML = "", wasNight = null, lastMoment = "";
 // Was nur auf diesem Handy gilt und ein Neuzeichnen überleben muss
-const ui = { flipped: {}, amor: [], heal: false, poison: null, peek: false };
+const ui = { flipped: {}, amor: [], heal: false, poison: null, peek: false, cover: false };
 
 /* ================= FIREBASE ERST BEI BEDARF LADEN ================= */
 // Firebase lädt erst, wenn jemand einen Online-Raum öffnet (so steht es auch in der Datenschutzerklärung).
@@ -48,20 +49,56 @@ const alive = s => s.order.filter(id => s.alive[id]);
 const holders = (s, r) => alive(s).filter(id => s.role[id] === r);
 const log = (s, t) => s.log.push(t);
 
-function deal(s, ids) {
+function deal(s, ids, narrator = null) {
   const st = s.settings, n = ids.length;
   const wolves = Math.max(1, Math.min(st.wolves, Math.floor((n - 1) / 2)));
   const specials = shuffle(SPECIALS.filter(r => st.roles[r])).slice(0, n - wolves);
   const roles = shuffle([...Array(wolves).fill("werwolf"), ...specials, ...Array(n - wolves - specials.length).fill("dorfbewohner")]);
   Object.assign(s, {
-    phase: "roles", order: ids, names: Object.fromEntries(ids.map(id => [id, room.players[id].name])),
+    phase: "roles", narrator, order: ids, names: Object.fromEntries(ids.map(id => [id, room.players[id].name])),
     role: {}, alive: {}, ready: {}, votes: {}, n: {}, news: [], queue: [], log: [], visions: [],
     potions: { heal: true, poison: true }, mayor: null, mayorDone: false, lovers: null, lastVotes: null, susTop: null, winner: null, day: 1
   });
   ids.forEach((id, i) => { s.role[id] = roles[i]; s.alive[id] = true; });
 }
 
-function startNight(s) { s.phase = "night"; s.n = { step: 1, wolf: {}, sus: {} }; s.votes = {}; }
+function startNight(s) { s.phase = "night"; s.n = { step: 1, i: 0, awake: false, wolf: {}, sus: {} }; s.votes = {}; }
+
+/* ----- Mit Erzähler: s.n.i zählt durch die Aufrufe der Nacht, s.n.awake: die Rolle ist gerade wach ----- */
+const CALLS = {
+  amor: ["<em>Amor</em>", "Amor erwacht und verliebt zwei Spieler.", "Amor schläft wieder ein."],
+  liebe: ["Die <em>Verliebten</em>", "Die Verliebten erwachen und schauen sich an. Auf ihrem Handy steht, in wen sie verliebt sind.", "Die Verliebten schlafen wieder ein."],
+  werwolf: ["Die <em>Werwölfe</em>", "Die Werwölfe erwachen, erkennen sich und suchen sich ein Opfer.", "Die Werwölfe schlafen wieder ein."],
+  seherin: ["Die <em>Seherin</em>", "Die Seherin erwacht und durchschaut einen Spieler.", "Die Seherin schläft wieder ein."],
+  hexe: ["Die <em>Hexe</em>", "Die Hexe erwacht. Sie sieht das Opfer und kann heilen oder vergiften.", "Die Hexe schläft wieder ein."]
+};
+// Bleiben Rollen beim Tod geheim, werden auch tote aufgerufen, sonst verrät die Stille sie
+const calls = s => ["amor", "liebe", "werwolf", "seherin", "hexe"].filter(c => {
+  if (c === "amor" || c === "liebe") return s.day === 1 && s.order.some(id => s.role[id] === "amor");
+  return s.order.some(id => s.role[id] === c && (s.alive[id] || !s.settings.reveal));
+});
+const called = s => s.n.awake ? calls(s)[s.n.i] : null;
+// Darf diese Rolle gerade handeln? Ohne Erzähler: Hexe in Schritt 2, alle anderen in Schritt 1
+const turn = (s, role) => s.phase === "night" && (s.narrator ? called(s) === role : s.n.step === (role === "hexe" ? 2 : 1));
+function callDone(s, c, present) {
+  if (c === "liebe" || !holders(s, c).length) return true;
+  if (c === "werwolf") return wolfTarget(s, present) !== undefined;
+  if (c === "amor") return !!s.n.amorDone;
+  if (c === "seherin") return !!s.n.see;
+  return !!s.n.hexeDone || !(s.potions.heal || s.potions.poison);
+}
+// Der Erzähler drückt weiter: aufwecken, einschlafen lassen, am Ende wird es Morgen
+function nextCall(s, present) {
+  const c = calls(s)[s.n.i];
+  if (!c) return resolveNight(s);
+  if (!s.n.awake) { s.n.awake = true; return; }
+  if (c === "werwolf") s.n.target = wolfTarget(s, present, true) || null;
+  s.n.awake = false;
+  s.n.i += c === "amor" && !s.n.amor ? 2 : 1; // niemand verliebt: Aufruf der Verliebten entfällt
+}
+// Wer weiterschalten darf: der Erzähler, ist er weg oder gibt es keinen, der Gastgeber
+const boss = (r, s) => s.narrator && r.players?.[s.narrator] ? s.narrator : Multiplayer.hostOf(r);
+const moment = s => [s.phase, s.day, s.n.i, s.n.awake].join("-");
 function startDay(s) { s.phase = "day"; s.votes = {}; }
 
 // Opfer der Wölfe, sobald sich alle (anwesenden) lebenden Wölfe auf dasselbe Ziel geeinigt haben
@@ -78,6 +115,7 @@ function advance(s, present, force = false) {
   if (s.phase === "roles") {
     if (s.order.every(id => s.ready[id] || gone(id))) startNight(s);
   } else if (s.phase === "night") {
+    if (s.narrator) return; // hier schaltet nur der Erzähler weiter
     if (s.n.step === 1) {
       const target = wolfTarget(s, present, force);
       const seer = holders(s, "seherin")[0], amor = holders(s, "amor")[0];
@@ -189,10 +227,16 @@ function act(fn, force = false) {
 const mine = (s, role) => s.alive[me()] && s.role[me()] === role;
 
 const ACTIONS = {
-  ready: () => act(s => { if (s.phase !== "roles") return false; s.ready[me()] = true; }),
-  wolf: id => act(s => { if (s.phase !== "night" || s.n.step !== 1 || !mine(s, "werwolf") || !s.alive[id] || s.role[id] === "werwolf") return false; s.n.wolf[me()] = id; }),
+  ready: () => { ui.flipped.role = false; return act(s => { if (s.phase !== "roles") return false; s.ready[me()] = true; }); }, // Karte gleich zudecken
+  // at: Stand beim Tippen, ein Doppeltipp überspringt so keine Rolle
+  next: at => act(s => {
+    if (s.phase !== "night" || !s.narrator || boss(room, s) !== me() || moment(s) !== at) return false;
+    nextCall(s, new Set(Object.keys(room.players || {})));
+  }),
+  cover: () => { ui.cover = !ui.cover; render(room); },
+  wolf: id => act(s => { if (!turn(s, "werwolf") || !mine(s, "werwolf") || !s.alive[id] || s.role[id] === "werwolf") return false; s.n.wolf[me()] = id; }),
   see: id => act(s => {
-    if (s.phase !== "night" || s.n.step !== 1 || !mine(s, "seherin") || s.n.see) return false;
+    if (!turn(s, "seherin") || !mine(s, "seherin") || s.n.see) return false;
     s.n.see = id; s.visions.push({ day: s.day, id, role: s.role[id] });
   }),
   seeDone: () => act(s => { if (s.phase !== "night" || !s.n.see) return false; s.n.seeDone = true; }),
@@ -201,14 +245,14 @@ const ACTIONS = {
     render(room);
   },
   amorDone: () => act(s => {
-    if (s.phase !== "night" || s.day !== 1 || !mine(s, "amor") || ui.amor.length !== 2) return false;
+    if (!turn(s, "amor") || s.day !== 1 || !mine(s, "amor") || s.n.amorDone || ui.amor.length !== 2) return false;
     s.n.amor = ui.amor.slice(); s.n.amorDone = true;
   }),
-  sus: id => act(s => { if (s.phase !== "night" || !s.alive[me()]) return false; s.n.sus[me()] = id; }),
+  sus: id => act(s => { if (s.phase !== "night" || s.narrator || !s.alive[me()]) return false; s.n.sus[me()] = id; }),
   heal: () => { ui.heal = !ui.heal; render(room); },
   poison: id => { ui.poison = ui.poison === id ? null : id; render(room); },
   hexeDone: () => act(s => {
-    if (s.phase !== "night" || s.n.step !== 2 || !mine(s, "hexe") || s.n.hexeDone) return false;
+    if (!turn(s, "hexe") || !mine(s, "hexe") || s.n.hexeDone) return false;
     if (ui.heal && s.potions.heal && s.n.target) { s.n.heal = true; s.potions.heal = false; }
     if (ui.poison && s.potions.poison && s.alive[ui.poison]) { s.n.poison = ui.poison; s.potions.poison = false; }
     s.n.hexeDone = true;
@@ -233,15 +277,20 @@ const ACTIONS = {
   start: () => act(s => {
     if (s.phase !== "lobby") return false;
     const ids = Object.entries(room.players || {}).sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0)).map(([id]) => id);
-    if (ids.length < MIN) return false;
-    deal(s, ids);
+    const gm = s.settings.narrator ? me() : null, players = ids.filter(id => id !== gm);
+    if (players.length < MIN) return false;
+    deal(s, players, gm);
     Object.assign(ui, { flipped: {}, amor: [], heal: false, poison: null });
   }),
   wolves: k => act(s => { if (s.phase !== "lobby") return false; s.settings.wolves = +k; }),
   role: r => act(s => { if (s.phase !== "lobby") return false; s.settings.roles[r] = !s.settings.roles[r]; }),
   toggle: k => act(s => { if (s.phase !== "lobby") return false; s.settings[k] = !s.settings[k]; }),
   peek: () => { ui.peek = !ui.peek; render(room); },
-  flip: (k, el) => { ui.flipped[k] = el.classList.toggle("revealed"); },
+  flip: k => {
+    const el = $("#onl .flip-card"), b = $("#onl .o-flip");
+    ui.flipped[k] = el.classList.toggle("revealed");
+    if (b) b.textContent = flipLabel(k);
+  },
   share: async () => {
     const url = location.origin + location.pathname + "?r=" + mp.code;
     try {
@@ -267,6 +316,8 @@ function front(role, eyebrow, extra = "") {
     <div class="cf-role">${i.label}</div><div class="cf-divider"></div><div class="cf-team">${team(role)}</div>${extra}</div>`;
 }
 const flip = (k, face) => `<div class="flip-card${ui.flipped[k] ? " revealed" : ""}" data-act="flip" data-id="${k}" role="button" aria-label="Karte umdrehen"><div class="flip-inner">${BACK}${face}</div></div>`;
+const flipLabel = k => ui.flipped[k] ? "🙈 Karte zudecken" : "👁 Karte aufdecken";
+const flipBtn = k => btn("flip", flipLabel(k), "ghost o-flip", k);
 const box = (phase, title, desc = "") => `<div class="narr-box"><div class="narr-phase">${phase}</div><div class="narr-title">${title}</div>${desc ? `<div class="narr-desc">${desc}</div>` : ""}</div>`;
 const btn = (a, label, cls = "accent", id = "", off = false) => `<button class="btn ${cls}" data-act="${a}"${id !== "" ? ` data-id="${esc(id)}"` : ""}${off ? " disabled" : ""}>${label}</button>`;
 const wait = t => `<p class="o-wait">${t}</p>`;
@@ -283,16 +334,20 @@ function roleRows(s, ids) {
 
 function meBar(s) {
   const id = me(), r = s.role[id];
+  if (id === s.narrator) return `<div class="o-me"><span>🎙 Du bist der Erzähler</span>
+    <button class="chip${ui.peek ? " active" : ""}" data-act="peek">${ui.peek ? "🙈 Zudecken" : "👁 Alle Rollen"}</button></div>${ui.peek ? roleRows(s, s.order) : ""}`;
   if (!r) return "";
   const lover = s.lovers?.includes(id) && s.lovers.find(x => x !== id);
   const mates = r === "werwolf" ? s.order.filter(x => x !== id && s.role[x] === "werwolf").map(x => esc(nm(s, x))).join(", ") : "";
   return `<div class="o-me">
-    <span>${esc(nm(s, id))}${s.alive[id] ? "" : " · 👻 tot"}${s.mayor === id ? " · ★ Bürgermeister" : ""}${lover ? ` · ❤ verliebt in ${esc(nm(s, lover))}` : ""}</span>
-    <button class="chip${ui.peek ? " active" : ""}" data-act="peek">${ui.peek ? `${ROLE_INFO[r].label}${mates ? ` · mit ${mates}` : ""}` : "Meine Rolle"}</button></div>`;
+    <span>${esc(nm(s, id))}${s.alive[id] ? "" : " · 👻 tot"}${s.mayor === id ? " · ★ Bürgermeister" : ""}</span>
+    <button class="chip${ui.peek ? " active" : ""}" data-act="peek">${ui.peek ? "🙈 Zudecken" : "👁 Meine Rolle"}</button></div>
+    ${ui.peek ? box("Deine Rolle", ROLE_INFO[r].label, [mates && `Mit dir: ${mates}`, lover && `❤ Verliebt in ${esc(nm(s, lover))}`].filter(Boolean).join("<br>")) : ""}`;
 }
 
 // Tote schauen zu und sehen alle Rollen
-const ghost = s => box("Geistermodus", "Du bist <em>tot</em>.", "Du siehst jetzt alle Rollen. Bitte nichts verraten.") + roleRows(s, s.order);
+const ghost = s => box("Geistermodus", "Du bist <em>tot</em>.", "Du darfst alle Rollen ansehen. Bitte nichts verraten.")
+  + `<div class="narr-actions">${btn("cover", ui.cover ? "🙈 Zudecken" : "👁 Alle Rollen ansehen", "ghost")}</div>` + (ui.cover ? roleRows(s, s.order) : "");
 
 // Tarnaufgabe für alle, die nachts nichts zu tun haben: Von außen sieht dann jeder gleich beschäftigt aus.
 function susGrid(s) {
@@ -304,18 +359,22 @@ function susGrid(s) {
 function renderLobby(r, s) {
   const host = Multiplayer.hostOf(r) === me();
   const ps = Object.entries(r.players || {}).sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
-  const st = s.settings, n = ps.length, hostId = Multiplayer.hostOf(r);
+  const st = s.settings, n = ps.length - (st.narrator ? 1 : 0), hostId = Multiplayer.hostOf(r);
   const chip = (a, id, on, label) => `<button class="chip accent${on ? " active" : ""}" data-act="${a}" data-id="${id}"${host ? "" : " disabled"}>${label}</button>`;
   return `<div class="hero" style="border-bottom:none"><div class="eyebrow">Raumcode</div><div class="o-code">${r.code}</div>
       <div class="lede">Alle öffnen Werwölfe am eigenen Handy und geben den Code ein.</div></div>
     <div style="display:flex;justify-content:center">${btn("share", "Einladung teilen", "ghost")}</div>
-    <div class="section-title">Im Dorf <span class="count-badge" style="margin-left:auto">${n} Spieler</span></div>
+    <div class="section-title">Im Dorf <span class="count-badge" style="margin-left:auto">${n} Spieler${st.narrator ? " + Erzähler" : ""}</span></div>
     <div class="players">${ps.map(([id, p], i) => `<div class="player-item"><span class="num">${i + 1}</span><span class="name">${esc(p.name)}</span>
-      <small>${id === hostId ? "Gastgeber" : ""}${id === me() ? (id === hostId ? " · du" : "du") : ""}</small></div>`).join("")}</div>
+      <small>${id === hostId ? (st.narrator ? "Erzähler" : "Gastgeber") : ""}${id === me() ? (id === hostId ? " · du" : "du") : ""}</small></div>`).join("")}</div>
     <div class="section-title">Einstellungen</div>
+    <div class="setting"><div class="setting-label">Erzähler<span class="hint">${st.narrator
+      ? "Ihr sitzt zusammen: Der Gastgeber spielt nicht mit, liest vor und weckt nachts eine Rolle nach der anderen."
+      : "Alle spielen mit. Nachts tippen alle gleichzeitig, gut aus der Ferne."}</span></div>
+      <div class="setting-controls">${chip("toggle", "narrator", st.narrator, st.narrator ? "Mit Erzähler" : "Ohne Erzähler")}</div></div>
     <div class="setting"><div class="setting-label">Werwölfe<span class="hint">Empfehlung: ca. 1 Wolf pro 4 Spieler</span></div>
       <div class="setting-controls">${[1, 2, 3].map(k => chip("wolves", k, st.wolves === k, k)).join("")}</div></div>
-    <div class="setting"><div class="setting-label">Sonderrollen<span class="hint">Lunsenmädchen sieht online, wen die Wölfe gerade wählen</span></div>
+    <div class="setting"><div class="setting-label">Sonderrollen<span class="hint">${st.narrator ? "Lunsenmädchen darf heimlich blinzeln, wenn die Wölfe wach sind" : "Lunsenmädchen sieht online, wen die Wölfe gerade wählen"}</span></div>
       <div class="setting-controls">${SPECIALS.map(x => chip("role", x, st.roles[x], ROLE_INFO[x].label)).join("")}</div></div>
     <div class="setting"><div class="setting-label">Regeln</div><div class="setting-controls">
       ${chip("toggle", "mayor", st.mayor, "Bürgermeister")}${chip("toggle", "reveal", st.reveal, "Rollen bei Tod zeigen")}</div></div>
@@ -325,6 +384,8 @@ function renderLobby(r, s) {
 
 function renderRoles(s) {
   const id = me(), r = s.role[id];
+  if (id === s.narrator) return box("Rollen", "Alle schauen ihre <em>Karte</em> an.", "Sobald alle bereit sind, beginnt die Nacht.")
+    + `<div class="reveal-list">${s.order.map(x => `<div class="reveal-row"><span class="who">${esc(nm(s, x))}</span><span class="what">${s.ready[x] ? "bereit" : "schaut noch"}</span></div>`).join("")}</div>`;
   if (!r) return box("Rollen", "Die Runde <em>läuft</em> schon.", "Du schaust zu. In der nächsten Runde spielst du mit.");
   const mates = r === "werwolf" ? s.order.filter(x => x !== id && s.role[x] === "werwolf").map(x => nm(s, x)) : [];
   const done = s.order.filter(x => s.ready[x]).length;
@@ -332,29 +393,55 @@ function renderRoles(s) {
       <div class="hand-msg"><div>Deine Rolle</div><div class="player-name">${esc(nm(s, id))}</div></div>
       ${flip("role", front(r, "Deine Rolle", `<div class="cf-desc">${ROLE_INFO[r].desc}</div>${mates.length ? `<div class="cf-mates">Mit dir: ${mates.map(esc).join(", ")}</div>` : ""}`))}
       <div class="card-instr">Halte das Handy so, dass nur du es siehst.</div>
+      ${flipBtn("role")}
       ${s.ready[id] ? wait(`Bereit · ${done}/${s.order.length}`) : btn("ready", "Gesehen, bereit")}
     </div>`;
 }
 
+// Was der Erzähler nachts sieht. Springt ein Mitspieler für ihn ein, stehen hier keine Geheimnisse (full = false)
+function renderNarrator(r, s, full) {
+  const c = calls(s)[s.n.i], n = s.n, who = c && holders(s, c), names = ids => ids.map(x => `<b>${esc(nm(s, x))}</b>`).join(", ");
+  const go = (label, cls = "accent primary-action") => `<div class="narr-actions">${btn("next", label, cls, moment(s))}</div>`;
+  if (!c) return box(`Nacht ${s.day}`, "Es wird <em>hell</em>.", "„Das ganze Dorf öffnet die Augen.“") + go("☀ Das Dorf erwacht");
+  const [title, wake, sleep] = CALLS[c];
+  if (!n.awake) return box(`Nacht ${s.day}`, title, `„${n.i ? "" : "Das Dorf schläft ein, alle schließen die Augen. "}${wake}“`) + go("🔔 Aufwecken");
+  const done = callDone(s, c, new Set(Object.keys(r.players || {})));
+  const picks = [...new Set(Object.values(n.wolf))];
+  const info = !full ? "" : c === "liebe" ? `Verliebt: ${names(n.amor || [])}`
+    : !who.length ? "Die Rolle ist schon tot. Ruf sie trotzdem auf und warte kurz, damit es keiner merkt."
+    : `Wach: ${names(who)}` + (c === "werwolf" && picks.length ? `<br>${done ? "Opfer" : "Noch uneinig"}: ${names(picks)}`
+      : c === "seherin" && n.see ? `<br>Durchschaut ${names([n.see])}: ${ROLE_INFO[s.role[n.see]].label}`
+      : c === "amor" && n.amor ? `<br>Verliebt: ${names(n.amor)}`
+      : c === "hexe" ? `<br>Opfer der Wölfe: ${n.target ? names([n.target]) : "niemand"}${n.heal ? "<br>Sie heilt." : ""}${n.poison ? `<br>Sie vergiftet ${names([n.poison])}.` : ""}` : "");
+  return box(`Nacht ${s.day} · wach`, title, `„${wake}“`) + (info ? `<p class="o-hint" style="text-align:center">${info}</p>` : "")
+    + (done ? go(`😴 ${sleep}`) : wait("Wählt noch …") + go("Ohne Auswahl weiter", "ghost"));
+}
+
 function renderNight(s) {
   const id = me(), r = s.role[id], n = s.n, d = s.day;
+  if (id === s.narrator) return "";
   if (!r) return box(`Nacht ${d}`, "Das Dorf <em>schläft</em>.");
   if (!s.alive[id]) return ghost(s);
-  const head = box(`Nacht ${d}`, "Das Dorf <em>schläft</em>.", n.step === 1 ? "Wer nachts eine Aufgabe hat, erledigt sie jetzt heimlich." : "Gleich wird es hell …");
+  const inLove = called(s) === "liebe" && n.amor?.includes(id);
+  // Mit Erzähler sehen alle Schlafenden genau dasselbe, egal welche Rolle sie haben
+  if (s.narrator && called(s) !== r && !inLove) return box(`Nacht ${d}`, "Augen <em>zu</em>.", "Handy vor dich legen und warten, bis der Erzähler dich aufruft.");
+  const head = s.narrator ? box(`Nacht ${d}`, "Du bist <em>wach</em>.", "Leise tippen, dann Augen wieder zu, wenn der Erzähler es sagt.") : box(`Nacht ${d}`, "Das Dorf <em>schläft</em>.", n.step === 1 ? "Wer nachts eine Aufgabe hat, erledigt sie jetzt heimlich." : "Gleich wird es hell …");
   let mineHTML = "";
-  if (n.step === 1 && r === "werwolf") {
+  if (inLove) {
+    mineHTML = `<div class="narr-box o-peek"><div class="narr-phase">❤ Verliebt</div><div class="narr-desc">Du bist verliebt in <b>${esc(nm(s, n.amor.find(x => x !== id)))}</b>. Stirbt einer, stirbt auch der andere.</div></div>`;
+  } else if (turn(s, r) && r === "werwolf") {
     const picks = {};
     holders(s, "werwolf").forEach(w => { const t = n.wolf[w]; if (t) picks[t] = (picks[t] ? picks[t] + ", " : "") + esc(nm(s, w)); });
     mineHTML = `<div class="section-title">Wen reißt das Rudel?</div><p class="o-hint">Alle Wölfe müssen dasselbe Opfer wählen.</p>
       ${grid(s, alive(s).filter(x => s.role[x] !== "werwolf"), "wolf", { sel: n.wolf[id], marks: picks })}`;
-  } else if (n.step === 1 && r === "seherin" && !n.seeDone) {
+  } else if (turn(s, r) && r === "seherin" && !n.seeDone) {
     mineHTML = n.see
-      ? `<div class="card-stage">${flip("see" + d, front(s.role[n.see], nm(s, n.see)))}<div class="card-instr">Tippe auf die Karte.</div>${btn("seeDone", "Weiter schlafen")}</div>`
+      ? `<div class="card-stage">${flip("see" + d, front(s.role[n.see], nm(s, n.see)))}<div class="card-instr">Tippe auf die Karte.</div>${flipBtn("see" + d)}${s.narrator ? "" : btn("seeDone", "Weiter schlafen")}</div>`
       : `<div class="section-title">Wen durchschaust du?</div>${grid(s, alive(s).filter(x => x !== id), "see")}`;
-  } else if (n.step === 1 && r === "amor" && d === 1 && !n.amorDone) {
+  } else if (turn(s, r) && r === "amor" && d === 1 && !n.amorDone) {
     mineHTML = `<div class="section-title">Wen verliebst du? (${ui.amor.length}/2)</div><p class="o-hint">Du darfst dich selbst wählen. Stirbt einer, stirbt auch der andere.</p>
       ${grid(s, alive(s), "amorPick", { multi: ui.amor })}<div class="narr-actions">${btn("amorDone", "Verlieben", "accent", "", ui.amor.length !== 2)}</div>`;
-  } else if (n.step === 2 && r === "hexe" && !n.hexeDone && (s.potions.heal || s.potions.poison)) {
+  } else if (turn(s, r) && r === "hexe" && !n.hexeDone && (s.potions.heal || s.potions.poison)) {
     const dying = n.target && !ui.heal ? n.target : null;
     mineHTML = `<div class="section-title">Deine Tränke</div>
       <p class="o-hint">${n.target ? `Die Wölfe haben <b>${esc(nm(s, n.target))}</b> gewählt.` : "Die Wölfe haben heute niemanden gewählt."}</p>
@@ -367,11 +454,14 @@ function renderNight(s) {
     mineHTML = `<div class="narr-box o-peek"><div class="narr-phase">Du lunst</div><div class="narr-desc">${ts.length ? `Die Wölfe schauen gerade auf: <b>${ts.join(", ")}</b>` : "Die Wölfe sind noch unentschlossen …"}</div></div>`;
   }
   if (r === "seherin" && s.visions.length) mineHTML += `<div class="section-title">Deine Visionen</div><div class="reveal-list">${s.visions.map(v => `<div class="reveal-row"><span class="who">${esc(nm(s, v.id))}</span><span class="what">Nacht ${v.day} · ${ROLE_INFO[v.role].label}</span></div>`).join("")}</div>`;
+  if (s.narrator) return head + (mineHTML
+    ? (ui.cover ? "" : mineHTML) + `<div class="narr-actions">${btn("cover", ui.cover ? "👁 Wieder aufdecken" : "🙈 Zudecken", "ghost")}</div>`
+    : wait("Fertig. Du kannst die Augen schließen."));
   return head + mineHTML + susGrid(s);
 }
 
 function renderNews(r, s) {
-  const id = me(), host = Multiplayer.hostOf(r) === id, q = s.queue[0];
+  const id = me(), host = boss(r, s) === id, q = s.queue[0];
   const morning = s.after === "day";
   let h = box(morning ? `Morgen · Tag ${s.day}` : `Abend · Tag ${s.day}`,
     s.news.length ? (morning ? "Das Dorf <em>erwacht</em> und trauert." : "Das Urteil ist <em>gefallen</em>.") : (morning ? "Alle haben die Nacht <em>überlebt</em>." : "Heute stirbt <em>niemand</em>."));
@@ -387,7 +477,7 @@ function renderNews(r, s) {
   else if (q?.t === "nachfolge") h += q.id === id
     ? `<div class="section-title">Wer wird dein Nachfolger als Bürgermeister?</div>${grid(s, alive(s), "successor")}`
     : wait(`${esc(nm(s, q.id))} bestimmt den neuen Bürgermeister …`);
-  else h += host ? `<div class="narr-actions">${btn("proceed", morning ? (s.settings.mayor && !s.mayorDone ? "Zur Bürgermeisterwahl" : "Der Tag beginnt") : "Die Nacht bricht herein", "accent primary-action")}</div>` : wait("Der Gastgeber macht gleich weiter …");
+  else h += host ? `<div class="narr-actions">${btn("proceed", morning ? (s.settings.mayor && !s.mayorDone ? "Zur Bürgermeisterwahl" : "Der Tag beginnt") : "Die Nacht bricht herein", "accent primary-action")}</div>` : wait(`Der ${s.narrator ? "Erzähler" : "Gastgeber"} macht gleich weiter …`);
   return h;
 }
 
@@ -433,24 +523,35 @@ function render(r) {
   const s = norm(structuredClone(r.state || { phase: "lobby" }));
   const night = s.phase === "night";
   if (night !== wasNight) { applyPhaseTheme(night); wasNight = night; }
-  const inGame = s.phase !== "lobby";
+  const inGame = s.phase !== "lobby", lead = boss(r, s) === me();
+  // Neuer Abschnitt: alles Aufgedeckte wieder zudecken
+  if (moment(s) !== lastMoment) { lastMoment = moment(s); Object.assign(ui, { peek: false, cover: false }); }
   let h = s.phase === "lobby" ? renderLobby(r, s)
     : (s.phase !== "end" ? meBar(s) : "") + (
       s.phase === "roles" ? renderRoles(s)
-      : night ? renderNight(s)
+      : night ? renderNight(s) + (s.narrator && lead ? (me() === s.narrator ? "" : '<div class="section-title">Der Erzähler ist weg, du springst ein</div>') + renderNarrator(r, s, me() === s.narrator) : "")
       : s.phase === "news" ? renderNews(r, s)
       : s.phase === "end" ? renderEnd(r, s)
       : renderVote(s));
-  if (inGame && s.phase !== "end" && Multiplayer.hostOf(r) === me() && stuck(r, s))
+  if (inGame && s.phase !== "end" && lead && stuck(r, s))
     h += `<div class="narr-actions">${btn("skip", "Ohne die Abwesenden weiter", "ghost")}</div>`;
   h += `<div class="o-foot"><span>Raum ${r.code}</span>${btn("leave", "Raum verlassen", "ghost")}</div><div class="o-toast" id="onlToast"></div>`;
   if (h === lastHTML) return;
   lastHTML = h;
   $("#onl").innerHTML = h;
   $("#phaseIndicator").textContent = { lobby: "Lobby", roles: "Rollen", night: `Nacht ${s.day}`, news: `Tag ${s.day}`, mayor: "Wahl", day: `Tag ${s.day}`, end: "Ende" }[s.phase] || "";
-  if (s.phase === "lobby") Object.assign(ui, { flipped: {}, amor: [], heal: false, poison: null, peek: false });
+  if (s.phase === "lobby") Object.assign(ui, { flipped: {}, amor: [], heal: false, poison: null, peek: false, cover: false });
   if (s.phase === "end") window.fx?.burst();
+  if (inGame) stayAwake();
 }
+
+// Bildschirm anlassen: nachts liegt das Handy da, und ein gesperrtes fliegt aus dem Raum
+let wake = null;
+async function stayAwake() {
+  if (wake || document.hidden) return;
+  try { wake = await navigator.wakeLock?.request("screen"); wake?.addEventListener("release", () => { wake = null; }); } catch {}
+}
+document.addEventListener("visibilitychange", () => { if (room?.state && room.state.phase !== "lobby") stayAwake(); });
 
 $("#onl").addEventListener("click", e => {
   const el = e.target.closest("[data-act]");
