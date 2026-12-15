@@ -189,6 +189,24 @@
     .player-grid { grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); }
   }
 
+  /* Online */
+  .o-switch { display:flex; gap:14px; align-items:center; justify-content:space-between; flex-wrap:wrap; padding:14px 16px; border:2px solid var(--accent); background:var(--paper-2); }
+  .o-switch b { display:block; font-family:'Outfit', sans-serif; font-size:17px; }
+  .o-switch span { display:block; font-family:'Outfit', sans-serif; font-size:13px; color:var(--muted); max-width:46ch; margin-top:2px; }
+  .o-code { font-family:'Outfit', sans-serif; font-weight:800; font-size:clamp(40px, 10vw, 64px); letter-spacing:.16em; margin-top:6px; }
+  .o-me { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; padding:8px 0 10px; border-bottom:1px dashed var(--rule-soft); font-family:'Outfit', sans-serif; font-size:13px; color:var(--muted); }
+  .o-hint { font-family:'Outfit', sans-serif; font-size:13px; color:var(--muted); margin:6px 0 0; }
+  .o-wait { text-align:center; font-family:'Outfit', sans-serif; font-size:13px; color:var(--muted); margin-top:16px; }
+  button.player-choice { display:block; width:100%; }
+  .player-choice .o-marks { display:block; margin-top:4px; font-size:11px; font-weight:400; color:var(--accent); }
+  .player-choice.selected .o-marks { color:inherit; }
+  .o-death { display:flex; gap:14px; align-items:center; padding:12px 14px; margin-top:8px; border:2px solid var(--role-color, var(--rule)); background:var(--paper-2); font-family:'Outfit', sans-serif; font-size:16px; }
+  .o-death small { display:block; font-size:12px; color:var(--muted); margin-top:2px; }
+  .o-peek { border-color:#c9a02a; }
+  .o-log { margin:12px 0 0; padding-left:20px; font-family:'Outfit', sans-serif; font-size:14px; line-height:1.5; }
+  .o-log li.h { list-style:none; margin:10px 0 2px -20px; font-size:10.5px; letter-spacing:.2em; text-transform:uppercase; color:var(--accent); }
+  .o-foot { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:28px; padding-top:12px; border-top:1px solid var(--rule-soft); font-family:'Outfit', sans-serif; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); }
+  .o-toast { text-align:center; font-family:'Outfit', sans-serif; font-size:12px; color:var(--accent); min-height:16px; }
 </style>
 </head>
 <body>
@@ -214,6 +232,11 @@
 
   <!-- ============= SETUP ============= -->
   <section id="screen-setup" class="screen active">
+
+    <div class="o-switch">
+      <div><b>Jeder hat sein Handy?</b><span>Online spielen: Rollen, Nächte und Abstimmungen laufen geheim auf jedem Handy, ein Erzähler ist nicht nötig.</span></div>
+      <button class="btn accent" id="goOnline">Online-Raum</button>
+    </div>
 
     <div class="section-title">Mitspieler <span class="count-badge" id="playerCount" style="margin-left:auto;">0 Spieler</span></div>
     <div class="row">
@@ -264,6 +287,28 @@
     </div>
     <div id="setupError" style="color:var(--accent); font-family:'Outfit', sans-serif; font-size:11px; letter-spacing:.14em; text-transform:uppercase; margin-top:10px; min-height:16px;"></div>
   </section>
+
+  <!-- ============= ONLINE: START ============= -->
+  <section id="screen-ostart" class="screen">
+    <div class="hero" style="border-bottom:none;">
+      <div class="eyebrow">Jeder am eigenen Handy</div>
+      <h1>Online-<em>Dorf</em></h1>
+      <div class="lede">Einer öffnet einen Raum, alle anderen treten mit dem Code bei.</div>
+    </div>
+    <div class="section-title">Dein Name</div>
+    <div class="row"><input type="text" id="oName" placeholder="Name eingeben …" maxlength="20" autocomplete="off"></div>
+    <div style="margin-top:14px;"><button class="btn accent big block" id="oCreate">Neuen Raum öffnen</button></div>
+    <div class="section-title">Oder beitreten</div>
+    <div class="row">
+      <input type="text" id="oCode" placeholder="Raumcode" maxlength="5" autocomplete="off" autocapitalize="characters" style="letter-spacing:.2em; text-transform:uppercase;">
+      <button class="btn" id="oJoin">Beitreten</button>
+    </div>
+    <div id="oErr" style="color:var(--accent); font-family:'Outfit', sans-serif; font-size:11px; letter-spacing:.14em; text-transform:uppercase; margin-top:10px; min-height:16px;"></div>
+    <div style="margin-top:18px;"><button class="btn ghost" id="goLocal">Lieber mit einem Handy und Erzähler</button></div>
+  </section>
+
+  <!-- ============= ONLINE: SPIEL ============= -->
+  <section id="screen-online" class="screen"><div id="onl"></div></section>
 
   <!-- ============= CARDS PHASE (Rollenverteilung) ============= -->
   <section id="screen-cards" class="screen">
@@ -1055,5 +1100,6 @@ addEventListener("pagehide", saveWWSetup);
 offerResume("ww-game", d => (d.phase === "cards" ? "Rollen verteilen" : (d.phase === "night" ? "Nacht " : "Tag ") + d.game.day)
   + " · " + d.game.state.filter(p => p.alive).length + " Spieler leben", resumeWW);
 </script>
+<script src="werwolf-online.js"></script>
 </body>
 </html>
