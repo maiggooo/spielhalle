@@ -9,7 +9,8 @@ const SPIELE = [
   { n: 'Stirnraten',          p: 'stirnraten.html',        bg: '#FF86BC', fg: '#16161A', d: 'M15 44a17 17 0 1 0 34 0a17 17 0 1 0-34 0zM18 6h28v18H18z' },
   { n: 'Wizard',              p: 'wizard.html',            bg: '#5B33C4', fg: '#FFC531', d: 'M34 4l13 37H17zM5 49a27 7 0 1 0 54 0a27 7 0 1 0-54 0z' },
   { n: 'Spyfall',             p: 'spyfall.html',           bg: '#1F2430', fg: '#FFC531', d: 'M18 26c0-11 6-17 14-17s14 6 14 17zM6 26h52v6H6zM14 46a8 8 0 1 0 16 0a8 8 0 1 0-16 0zM34 46a8 8 0 1 0 16 0a8 8 0 1 0-16 0z' },
-  { n: 'Werwölfe',            p: 'werwolf.html',           bg: '#17306B', fg: '#F4EDB8', d: 'M40 8a24 24 0 1 0 16 36a20 20 0 0 1-16-36z' }
+  { n: 'Werwölfe',            p: 'werwolf.html',           bg: '#17306B', fg: '#F4EDB8', d: 'M40 8a24 24 0 1 0 16 36a20 20 0 0 1-16-36z' },
+  { n: 'Lügner',              p: 'luegner.html',           bg: '#7A1022', fg: '#FFD86B', d: 'M7 14C22 6 42 6 57 14C61 34 52 54 32 60C12 54 3 34 7 14ZM15 25C16 33 27 34 29 27C26 20 19 20 15 25ZM49 25C45 20 38 20 35 27C37 34 48 33 49 25ZM17 40C26 45 40 44 49 36C45 50 23 54 17 40Z' }
 ];
 
 // DOLLY: { p: Spiel, back: true wenn es vom Spiel zurück zur Startseite geht }, nur ein paar Sekunden gültig

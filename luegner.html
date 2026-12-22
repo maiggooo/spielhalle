@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Lügner — Maikos Spielhalle</title>
+<meta name="description" content="Karten verdeckt legen, lügen, auffliegen. Jeder spielt am eigenen Handy.">
+<meta name="theme-color" content="#140706">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Maikos Spielhalle">
+<meta property="og:locale" content="de_DE">
+<meta property="og:title" content="Lügner — Maikos Spielhalle">
+<meta property="og:description" content="Karten verdeckt legen, lügen, auffliegen. Jeder spielt am eigenen Handy.">
+<meta property="og:url" content="https://maiggooo.github.io/spielhalle/luegner.html">
+<meta property="og:image" content="https://maiggooo.github.io/spielhalle/og/luegner.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Lügner">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="favicon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Spielhalle">
+<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");</script>
+<script src="spiele.js"></script>
+<script src="fx.js" defer></script>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="luegner.css">
+</head>
+<body data-view="start">
+
+<!-- Kulisse: Regal, Lampe, Staub -->
+<div id="bar" aria-hidden="true"><div id="shelf"></div><div id="dim"></div><div id="swing"><div class="beam"></div></div><canvas id="dust"></canvas></div>
+
+<!-- ============= START ============= -->
+<div class="wrap" id="start">
+  <div class="subhead"><a class="back" href="index.html" aria-label="Zurück zur Startseite"><span class="arrow">&larr;</span><span>Zurück zur Startseite</span></a></div>
+  <h1 class="neon" aria-label="Lügner"><span>L</span><span class="bad">Ü</span><span>G</span><span>N</span><span>E</span><span>R</span></h1>
+  <div class="picker" id="picker" role="group" aria-label="Maske wählen">
+    <button class="arrow" id="prevMask" aria-label="Vorherige Maske">&#8249;</button>
+    <div class="reel" id="reel"></div>
+    <button class="arrow" id="nextMask" aria-label="Nächste Maske">&#8250;</button>
+  </div>
+  <div class="maskname" id="maskName" aria-live="polite"></div>
+  <form id="enter" autocomplete="off">
+    <input type="text" id="name" placeholder="Dein Name" maxlength="14" aria-label="Dein Name" autocomplete="off">
+    <button type="button" class="cta" id="open">Bar eröffnen</button>
+    <div class="or" id="or">oder mit Code</div>
+    <div class="joinrow">
+      <input type="text" id="code" placeholder="Code" maxlength="5" aria-label="Raumcode" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button type="submit" class="cta dark" id="join">Reinkommen</button>
+    </div>
+    <p class="err" id="err" role="alert"></p>
+  </form>
+  <button class="link" data-rules>So geht's</button>
+</div>
+
+<!-- ============= LOBBY ============= -->
+<main id="lobby" class="view">
+  <div class="top"><button class="ico" data-leave aria-label="Bar verlassen"></button><span></span><button class="ico" data-sound aria-label="Ton"></button><button class="ico" data-rules aria-label="Regeln"></button></div>
+  <div class="invite">
+    <div id="coaster" role="img"></div>
+    <div class="codebox">
+      <div class="code" id="lobbyCode"></div>
+      <button class="link" id="share">Link teilen</button>
+    </div>
+  </div>
+  <div class="stools" id="stools"></div>
+  <div class="opts" id="opts"></div>
+  <div class="base" id="lobbyFoot"></div>
+</main>
+
+<!-- ============= TISCH ============= -->
+<main id="game" class="view">
+  <div class="top"><button class="ico" data-leave aria-label="Bar verlassen"></button><span id="roundNo"></span><button class="ico" data-sound aria-label="Ton"></button><button class="ico" data-rules aria-label="Regeln"></button></div>
+  <div id="table"><div class="edge"></div><div class="rim"></div><div class="felt"><div id="medal"></div></div></div>
+  <div id="seats"></div>
+  <div id="pile" aria-hidden="true"></div>
+  <div id="say" aria-live="polite"></div>
+  <div id="me"></div>
+  <div id="hand" role="group" aria-label="Deine Karten"></div>
+  <div id="acts">
+    <div class="fuse"><i></i></div>
+    <button class="cta" id="lay" disabled>Legen</button>
+    <button class="cta red" id="lie" disabled>Lüge!</button>
+  </div>
+  <div id="emos"></div>
+</main>
+
+<!-- ============= GROSSE MOMENTE ============= -->
+<div id="cine" class="scene" aria-live="assertive"></div>
+<div id="drink" class="scene"></div>
+<div id="end" class="scene"></div>
+<div id="flash" aria-hidden="true"></div>
+<canvas id="sparks" aria-hidden="true"></canvas>
+<div id="toast" role="status"></div>
+
+<dialog id="rules">
+  <button class="ico close" data-close aria-label="Schließen"></button>
+  <h2>So geht's</h2>
+  <ol id="ruleList"></ol>
+  <button class="cta" data-close>Verstanden</button>
+</dialog>
+
+<script src="luegner-art.js"></script>
+<script src="luegner-regeln.js"></script>
+<script src="qr.js"></script>
+<script src="site.js"></script>
+<script src="luegner.js"></script>
+</body>
+</html>
