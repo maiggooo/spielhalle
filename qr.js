@@ -78,3 +78,10 @@ function qr(text) {
   flip(best); format(best);
   return m;
 }
+
+// Fertiges Bild zum Einsetzen: dunkel auf weiß mit Rand, damit Kameras es auch auf dunklen Seiten erkennen
+function qrBild(link) {
+  const m = qr(link), n = m.length + 8;
+  const d = m.flatMap((row, y) => row.flatMap((on, x) => on ? [`M${x + 4} ${y + 4}h1v1h-1z`] : [])).join("");
+  return `<svg class="qr" viewBox="0 0 ${n} ${n}" role="img" aria-label="QR-Code zum Beitreten"><rect width="${n}" height="${n}" fill="#fff"/><path d="${d}" fill="#111" shape-rendering="crispEdges"/></svg>`;
+}

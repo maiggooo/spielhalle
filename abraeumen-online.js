@@ -171,14 +171,15 @@ async function abrHost(A) {
       ${ohne.length ? `<li>Noch ohne Team: ${ohne.map(esc).join(', ')}</li>` : ''}</ul>`;
     const offen = $('raum').querySelector('details')?.open;
     const codeHtml = `<span class="code">${codeZu ? '•••••' : esc(code)}</span>`;
+    const qrHtml = codeZu ? '' : qrBild(raumLink(code)); // im Stream mit dem Code zusammen ausgeblendet
     const codeKnopf = `<button class="btn ghost" type="button" data-code>${codeZu ? '👁 Code zeigen' : '🙈 Code ausblenden'}</button>`;
     const html = !A.S
-      ? `<div class="lobby"><div class="kicker">Raumcode</div>${codeHtml}${codeKnopf}
-          <div>Die anderen öffnen Abräumen, tippen auf <b>Raum beitreten</b> und geben den Code ein.
+      ? `<div class="lobby"><div class="kicker">Raumcode</div>${codeHtml}${qrHtml}${codeKnopf}
+          <div>Die anderen scannen den QR-Code. Oder sie öffnen Abräumen, tippen auf <b>Raum beitreten</b> und geben den Code ein.
           <button class="btn ghost" type="button" data-teilen>Link schicken</button></div>
           <div>${tvDa() ? '📺 TV ist verbunden.' : '📺 Großer Bildschirm? Am TV oder Laptop Abräumen öffnen, Code eingeben, <b>Als TV-Bildschirm</b>.'}</div></div>
         <b>${leute.length} ${leute.length === 1 ? 'Mitspieler ist' : 'Mitspieler sind'} da</b>${teams.length ? liste : '<div>Leg unten Teams an, dann können sich alle eins aussuchen.</div>'}`
-      : `<details ${offen ? 'open' : ''}><summary>📡 ${codeHtml} · ${leute.length} Mitspieler${tvDa() ? ' · 📺 TV' : ''} ${codeKnopf}</summary>${liste}</details>
+      : `<details ${offen ? 'open' : ''}><summary>📡 ${codeHtml} · ${leute.length} Mitspieler${tvDa() ? ' · 📺 TV' : ''} ${codeKnopf}</summary>${qrHtml}${liste}</details>
         ${buzz ? '<div class="buzz">⚡ Buzzer ist offen …</div>' : buzzer ? `<div class="buzz">⚡ ${esc(buzzer.name)} (${esc(A.S.teams[buzzer.team]?.name)}) war am schnellsten</div>` : ''}`;
     $('raum').hidden = false;
     if (html !== raumHtml) { raumHtml = html; $('raum').innerHTML = html; }
@@ -334,8 +335,8 @@ async function abrSpieler(code, H) {
   // Vor dem Start: Team aussuchen, sehen wer schon wo ist
   function lobby(team) {
     const leute = Object.entries(raum.players || {}).filter(([id, p]) => id !== raum.hostId && !p.data?.tv).map(([, p]) => p);
-    return `${tv ? `<div class="tvcode"><div class="kicker">Raumcode</div><span class="code">${esc(code)}</span>
-        <p class="sub">Mitspielen: ${esc(location.host + location.pathname)} öffnen, <b>Raum beitreten</b>, Code eingeben</p></div>` : '<div class="gross lobbytitel">Lobby</div>'}
+    return `${tv ? `<div class="tvcode"><div><div class="kicker">Raumcode</div><span class="code">${esc(code)}</span></div>${qrBild(raumLink(code))}
+        <p class="sub">Mitspielen: QR-Code scannen oder ${esc(location.host + location.pathname)} öffnen, <b>Raum beitreten</b>, Code eingeben</p></div>` : '<div class="gross lobbytitel">Lobby</div>'}
       <p class="sub">${st.teams.length ? (tv ? 'Sucht euch am Handy ein Team aus.' : team == null ? 'Such dir ein Team aus.' : 'Du bist drin.') + ' Der Gamemaster startet, sobald alle da sind' : 'Der Gamemaster legt gerade die Teams an'}<span class="punkte3"><i>.</i><i>.</i><i>.</i></span></p>
       <div class="teamwahl lobbyteams">${st.teams.map((t, i) => {
         const wer = leute.filter(p => p.data?.team === i).map(p => `<span class="namechip">${esc(p.name)}</span>`).join('');

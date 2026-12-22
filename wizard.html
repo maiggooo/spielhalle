@@ -73,6 +73,7 @@
   .room-code { text-align:center; padding:18px 0 6px; }
   .room-code .lbl { font-family:'Outfit', sans-serif; font-size:10.5px; letter-spacing:.24em; text-transform:uppercase; color:var(--muted); }
   .room-code .code { font-family:'Outfit', sans-serif; font-weight:800; font-size:clamp(44px, 12vw, 72px); letter-spacing:.12em; color:var(--accent); line-height:1.1; }
+  .qr { display:block; width:min(56vw, 210px); margin:8px auto 14px; box-shadow:4px 4px 0 var(--accent); border-radius:10px; }
   .plist { list-style:none; display:grid; gap:6px; }
   .plist li { display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border:1px solid var(--rule-soft); font-family:'Outfit', sans-serif; font-size:18px; }
   .plist li small { font-family:'Outfit', sans-serif; font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); }
@@ -283,6 +284,8 @@
     <div class="room-code">
       <div class="lbl">Raumcode</div>
       <div class="code" id="lobbyCode">—</div>
+      <div id="lobbyQr"></div>
+      <div class="note">Mit der Handykamera scannen oder den Code eingeben</div>
     </div>
     <button class="btn ghost block" id="shareBtn">Einladung teilen</button>
 
@@ -360,6 +363,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="multiplayer.js"></script>
+<script src="qr.js?v=2"></script>
 <script>
 /* =========================================================
    RULES — pure functions on the shared state
@@ -772,8 +776,9 @@ async function leaveRoom() {
 $("#leaveLobbyBtn").addEventListener("click", leaveRoom);
 $("#leaveGameBtn").addEventListener("click", () => { if (confirm("Wirklich verlassen? Die Partie kann dann nicht weitergehen.")) leaveRoom(); });
 
+const roomLink = () => location.origin + location.pathname + "?r=" + getMp().code;
 $("#shareBtn").addEventListener("click", async () => {
-  const url = location.origin + location.pathname + "?r=" + getMp().code;
+  const url = roomLink();
   const text = `Spiel Wizard mit mir! Raumcode: ${getMp().code}`;
   try {
     if (navigator.share) await navigator.share({ title: "Wizard", text, url });
@@ -845,6 +850,7 @@ function onRoom(r) {
 function renderLobby(r, s) {
   showScreen("screen-lobby");
   $("#awayOverlay").classList.remove("show");
+  if ($("#lobbyCode").textContent !== r.code) $("#lobbyQr").innerHTML = qrBild(roomLink());
   $("#lobbyCode").textContent = r.code;
   const players = Object.entries(r.players || {}).sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
   const host = Multiplayer.hostOf(r);

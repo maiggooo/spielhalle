@@ -218,6 +218,7 @@
   #codeIn { text-transform:uppercase; letter-spacing:.3em; font-weight:800; }
   .raum .lobby { text-align:center; padding:6px 0; }
   .raum .lobby .code { display:block; font-size:clamp(40px, 13vw, 72px); line-height:1.1; }
+  .qr { display:block; width:min(56vw, 220px); margin:10px auto 12px; border-radius:12px; border:3px solid var(--gold-hi); box-shadow:0 0 26px color-mix(in srgb, var(--gold-hi) 45%, transparent); }
   .raum summary { cursor:pointer; font-weight:800; }
   .raum .code { font:400 22px var(--display); color:var(--gold-hi); letter-spacing:.12em; }
   .raum ul { margin:8px 0 0; padding-left:20px; }
@@ -294,6 +295,9 @@
   body.tv #spieler .team { max-width:220px; padding:4px 10px; }
   .tvcode { text-align:center; margin:6px 0 4px; }
   .tvcode .code { display:block; font:400 clamp(60px, 13vw, 120px) var(--display); letter-spacing:.15em; color:var(--gold-hi); text-shadow:0 0 30px var(--gold-hi); }
+  .tvcode { display:grid; grid-template-columns:auto auto; justify-content:center; align-items:center; column-gap:clamp(20px, 4vw, 60px); }
+  .tvcode .qr { width:min(34vh, 300px); margin:0; }
+  .tvcode .sub { grid-column:1 / -1; }
   .tvbuzz { margin-top:18px; color:var(--gold-hi); font-size:clamp(28px, 5vw, 44px); animation:aufpoppen .5s; }
   #gmWeg { position:fixed; left:50%; bottom:14px; transform:translateX(-50%); z-index:80; pointer-events:none; padding:8px 16px; border-radius:999px;
     background:rgba(26,10,13,.94); border:2px solid var(--gold-hi); color:var(--gold-hi); font:700 14px Outfit, sans-serif; white-space:nowrap; box-shadow:0 4px 18px rgba(0,0,0,.5); }
@@ -909,8 +913,8 @@
 
   /* ————— Online: Firebase und abraeumen-online.js erst laden, wenn jemand einen Raum öffnet oder beitritt ————— */
   const FIREBASE = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-';
-  const VERSION = '2026-12-15'; // bei Änderungen an den Online-Dateien hochsetzen, sonst mischt der Browser-Cache alt und neu
-  const onlineLaden = () => window.abrOnlineGeladen ??= [`${FIREBASE}app-compat.js`, `${FIREBASE}database-compat.js`, `${FIREBASE}auth-compat.js`, `multiplayer.js?v=${VERSION}`, `abraeumen-online.js?v=${VERSION}`]
+  const VERSION = '2026-12-23'; // bei Änderungen an den Online-Dateien hochsetzen, sonst mischt der Browser-Cache alt und neu
+  const onlineLaden = () => window.abrOnlineGeladen ??= [`${FIREBASE}app-compat.js`, `${FIREBASE}database-compat.js`, `${FIREBASE}auth-compat.js`, `multiplayer.js?v=${VERSION}`, `qr.js?v=${VERSION}`, `abraeumen-online.js?v=${VERSION}`]
     .reduce((kette, src) => kette.then(() => new Promise((ok, fehler) => document.head.append(Object.assign(document.createElement('script'),
       { src, onload: ok, onerror: () => fehler(new Error(`${src} lädt nicht`)) })))), Promise.resolve());
 

@@ -29,11 +29,13 @@ async function getMp() {
   if (mp) return mp;
   if (typeof Multiplayer === "undefined") {
     for (const f of ["app", "database", "auth"]) await loadJS(`https://www.gstatic.com/firebasejs/10.12.2/firebase-${f}-compat.js`);
+    await loadJS("qr.js?v=2");
     await loadJS("multiplayer.js");
   }
   return mp ||= Multiplayer.create("werwolf", { maxPlayers: 18 });
 }
 const me = () => mp?.me;
+const roomLink = () => location.origin + location.pathname + "?r=" + mp.code;
 
 /* ================= SPIELREGELN (laufen in Transaktionen) ================= */
 function norm(s) {
@@ -292,7 +294,7 @@ const ACTIONS = {
     if (b) b.textContent = flipLabel(k);
   },
   share: async () => {
-    const url = location.origin + location.pathname + "?r=" + mp.code;
+    const url = roomLink();
     try {
       if (navigator.share) await navigator.share({ title: "Werwölfe", text: `Spiel Werwölfe mit uns! Raumcode: ${mp.code}`, url });
       else { await navigator.clipboard.writeText(url); toast("Link kopiert"); }
@@ -361,8 +363,8 @@ function renderLobby(r, s) {
   const ps = Object.entries(r.players || {}).sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
   const st = s.settings, n = ps.length - (st.narrator ? 1 : 0), hostId = Multiplayer.hostOf(r);
   const chip = (a, id, on, label) => `<button class="chip accent${on ? " active" : ""}" data-act="${a}" data-id="${id}"${host ? "" : " disabled"}>${label}</button>`;
-  return `<div class="hero" style="border-bottom:none"><div class="eyebrow">Raumcode</div><div class="o-code">${r.code}</div>
-      <div class="lede">Alle öffnen Werwölfe am eigenen Handy und geben den Code ein.</div></div>
+  return `<div class="hero" style="border-bottom:none"><div class="eyebrow">Raumcode</div><div class="o-code">${r.code}</div>${qrBild(roomLink())}
+      <div class="lede">Mit der Handykamera scannen. Oder Werwölfe am eigenen Handy öffnen und den Code eingeben.</div></div>
     <div style="display:flex;justify-content:center">${btn("share", "Einladung teilen", "ghost")}</div>
     <div class="section-title">Im Dorf <span class="count-badge" style="margin-left:auto">${n} Spieler${st.narrator ? " + Erzähler" : ""}</span></div>
     <div class="players">${ps.map(([id, p], i) => `<div class="player-item"><span class="num">${i + 1}</span><span class="name">${esc(p.name)}</span>
