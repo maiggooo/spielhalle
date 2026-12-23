@@ -4,7 +4,8 @@
 //    { id:'xyz', name:'Name', emoji:'🎲', async frage(stufe, nimm, schwer) { … return { q, a, … }; } }
 //    schwer: true im Schwer-Modus. Listen nehmen im Normal-Modus nur ihren bekannten Anfang (siehe fenster).
 //    stufe: 1–8, je höher, desto schwerer. Im Schwer-Modus 1–5 = 100–500 (Runde 1), 6–8 = 1000/1500/2000 (Runde 2),
-//    sonst höchstens 5 (Zuordnung: STUFE und STUFE_NORMAL in abraeumen.html).
+//    sonst höchstens 5 mit halben Stufen (Zuordnung: STUFE und STUFE_NORMAL in abraeumen.html). Tabellen je Stufe
+//    deshalb mit wert() lesen (Zahlen, Zwischenwert) oder mit ganz() (würfelt bei 3,5 zwischen Stufe 3 und 4).
 //    nimm(liste): zufälliges Element, das in diesem Spiel noch nicht dran war (und möglichst auch in
 //    früheren Spielen nicht, das merkt sich der Browser).
 //    extra: true  → wird nie zufällig gewählt, nur von Hand (Fragen aus „Der Dümmste fliegt“).
@@ -44,6 +45,8 @@ const CC_BY_SA = 'https://creativecommons.org/licenses/by-sa/4.0/deed.de';
 const wikiQuelle = (titel, geaendert, sprache = 'de') =>
   [[`Text: Wikipedia, „${titel}“`, `https://${sprache}.wikipedia.org/wiki/${encodeURIComponent(titel.replace(/ /g, '_'))}`], ['CC BY-SA 4.0', CC_BY_SA], [geaendert]];
 const zufall = (von, bis) => von + Math.floor(Math.random() * (bis - von + 1));
+const ganz = stufe => Math.floor(stufe) + (Math.random() < stufe % 1);
+const wert = (tabelle, stufe) => { const i = Math.floor(stufe) - 1, r = stufe % 1; return r ? tabelle[i] * (1 - r) + tabelle[i + 1] * r : tabelle[i]; };
 const jahre = n => `${n} ${n === 1 ? 'Jahr' : 'Jahre'}`;
 
 // Fenster einer sortierten Liste für eine Stufe, mindestens MIN_FRAGEN groß.
@@ -413,7 +416,7 @@ const STAEDTE = [
   ['Helsinki', 60.17, 24.94], ['Wien', 48.21, 16.37], ['Zürich', 47.38, 8.54], ['Lissabon', 38.72, -9.14],
   ['Nuuk', 64.18, -51.69], ['Ushuaia', -54.8, -68.3], ['Las Vegas', 36.17, -115.14], ['Jakutsk', 62.03, 129.73]
 ];
-const WETTER_TOLERANZ = 4; // °C, gilt für alle Punktwerte
+const WETTER_TOLERANZ = [4, 3, 2.5, 2, 1.5, 1.5, 1, 1]; // °C je Stufe
 
 /* ————— Wikipedia-Bilder: Titel des deutschen Artikels oder [Titel, Antwort], bekannteste zuerst ————— */
 const wikiEintrag = e => Array.isArray(e) ? e : [e, e.replace(/_/g, ' ')];
@@ -988,7 +991,7 @@ const PREISE = [
   ["Airbus A380 (Listenpreis)", 400000000, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/48/Airbus_A380_overfly_crop.jpg/960px-Airbus_A380_overfly_crop.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Die ISS (gesamte Baukosten)", 150000000000, "US-Dollar", "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/The_station_pictured_from_the_SpaceX_Crew_Dragon_1.jpg/960px-The_station_pictured_from_the_SpaceX_Crew_Dragon_1.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"]
 ];
-const PREIS_PROZENT = [20, 18, 15, 15, 12, 12, 10, 10];
+const PREIS_PROZENT = [20, 18, 16, 14, 12, 11, 10, 10];
 const geld = (n, waehrung) => {
   const z = n >= 1e9 ? `${zahlDE(n / 1e9)} Mrd.` : n >= 1e6 ? `${zahlDE(n / 1e6)} Mio.` : zahlDE(n, 2);
   return waehrung === 'Euro' ? `${z} €` : `${z} ${waehrung}`;
@@ -1348,13 +1351,12 @@ const SPRICHWOERTER = [
 /* ————— Zahlenreihen: je Stufe ein paar Bauarten, alle zufällig ————— */
 const reihe = (n, start, schritt) => Array.from({ length: n }, (_, i) => start + i * schritt);
 const ZAHLENREIHEN = [
-  [() => reihe(6, zufall(1, 9), zufall(2, 10)), () => reihe(6, zufall(5, 20) * 5, 5)],
-  [() => reihe(6, zufall(60, 99), -zufall(3, 9)), () => reihe(6, zufall(1, 20), zufall(11, 25))],
-  [() => { const f = zufall(2, 3), s = zufall(1, 4); return Array.from({ length: 6 }, (_, i) => s * f ** i); },
-   () => { const s = zufall(1, 9); return Array.from({ length: 6 }, (_, i) => (s + i) ** 2); }],
+  [() => { const f = zufall(2, 3), s = f === 2 ? zufall(3, 12) : zufall(1, 4); return Array.from({ length: 6 }, (_, i) => s * f ** i); },
+   () => { const s = zufall(1, 9); return Array.from({ length: 6 }, (_, i) => (s + i) ** 2); },
+   () => reihe(6, zufall(130, 250), -zufall(12, 19))],
   [() => { const a = zufall(3, 9), b = zufall(1, a - 1); let x = zufall(5, 30); return Array.from({ length: 7 }, (_, i) => i ? (x += i % 2 ? a : -b) : x); },
    () => { let x = zufall(1, 10), d = zufall(1, 3); return Array.from({ length: 6 }, (_, i) => i ? (x += d * i) : x); }],
-  [() => { let x = zufall(1, 5); return Array.from({ length: 6 }, (_, i) => i ? (x = x * 2 + 1) : x); },
+  [() => { let x = zufall(1, 12); return Array.from({ length: 6 }, (_, i) => i ? (x = x * 2 + 1) : x); },
    () => { let x = zufall(2, 9), d = zufall(1, 4), dd = zufall(1, 3); return Array.from({ length: 6 }, (_, i) => i ? (x += d + dd * (i - 1)) : x); }],
   [() => { const r = [zufall(1, 6), zufall(1, 6)]; while (r.length < 7) r.push(r.at(-1) + r.at(-2)); return r; },
    () => { const a = zufall(2, 9), b = zufall(50, 90); return Array.from({ length: 8 }, (_, i) => i % 2 ? b - (i >> 1) * 3 : a + (i >> 1) * a); }],
@@ -1362,13 +1364,18 @@ const ZAHLENREIHEN = [
    () => { let x = zufall(3, 6), f = zufall(2, 3), k = zufall(1, 2); return Array.from({ length: 6 }, (_, i) => i ? (x = x * f - k) : x); }],
   [() => { const p = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61], s = zufall(0, 10); return p.slice(s, s + 6); },
    () => { let x = zufall(1, 4); return Array.from({ length: 6 }, (_, i) => i ? (x = x * (i + 1)) : x); },
-   () => { const s = zufall(1, 7); return Array.from({ length: 6 }, (_, i) => (s + i) ** 2 + (s + i)); }]
+   () => { const s = zufall(1, 7); return Array.from({ length: 6 }, (_, i) => (s + i) ** 2 + (s + i)); }],
+  [() => { let x = zufall(2, 6), k = zufall(1, 5); return Array.from({ length: 7 }, (_, i) => i ? (x = i % 2 ? x * 2 : x + k) : x); }, // abwechselnd mal 2 und plus k
+   () => { let x = zufall(1, 20); return Array.from({ length: 6 }, (_, i) => i ? (x += i * i) : x); }], // Abstände sind Quadratzahlen
+  [() => { const r = [zufall(1, 4), zufall(1, 4), zufall(1, 4)]; while (r.length < 7) r.push(r.at(-1) + r.at(-2) + r.at(-3)); return r; },
+   () => { const s = zufall(1, 5), k = zufall(1, 3); return Array.from({ length: 6 }, (_, i) => (s + i) ** 3 - k); }]
 ];
 
 /* ————— Fragen aus fragen.json (gleiche Datei wie „Der Dümmste fliegt“) ————— */
 let fragenDB = null;
 const holeFragen = () => fragenDB ??= holeJSON('fragen.json').catch(e => { fragenDB = null; throw e; });
-const QUIZ_STUFEN = { 1: ['einfach'], 2: ['einfach'], 3: ['mittel'], 4: ['mittel'], 5: ['mittel'], 6: ['mittel', 'schwer'], 7: ['schwer'], 8: ['schwer'] };
+// Je Stufe: 0 = einfach, 1 = mittel, 2 = schwer; 1,2 heißt mittel, aber jede fünfte Frage schwer
+const QUIZ_STUFEN = [0, .4, 1, 1.2, 1.4, 1.7, 2, 2];
 const QUIZ_AUFFUELLEN = { einfach: 'mittel', mittel: 'schwer', schwer: 'mittel' }; // falls eine Stufe zu wenig Fragen hat
 // themen: Themen aus fragen.json, die diese Kategorie zusammenfasst; info: wofür sie steht (Erklärung im Setup)
 function quizKategorie(id, themen, name, emoji, info) {
@@ -1376,9 +1383,9 @@ function quizKategorie(id, themen, name, emoji, info) {
     id, name, emoji, extra: true, quiz: true, erklaerung: `Wissensfragen aus „Der Dümmste fliegt“: ${info}.`,
     async frage(stufe, nimm) {
       const db = (await holeFragen()).fragen;
-      const stufen = QUIZ_STUFEN[stufe];
-      let pool = stufen.flatMap(s => db[s].filter(f => themen.includes(f.t)));
-      if (pool.length < MIN_FRAGEN) pool = pool.concat(db[QUIZ_AUFFUELLEN[stufen[0]]].filter(f => themen.includes(f.t)));
+      const s = ['einfach', 'mittel', 'schwer'][ganz(wert(QUIZ_STUFEN, stufe))];
+      let pool = db[s].filter(f => themen.includes(f.t));
+      if (pool.length < MIN_FRAGEN) pool = pool.concat(db[QUIZ_AUFFUELLEN[s]].filter(f => themen.includes(f.t)));
       const f = nimm(pool);
       return { q: f.q, a: f.a };
     }
@@ -1677,7 +1684,8 @@ const EREIGNISSE = [
 const ZUERST_ABSTAND = [[40, 1e4], [20, 60], [12, 30], [7, 15], [4, 9], [2, 5], [1, 3], [1, 2]]; // Jahre zwischen beiden, je Stufe
 const NAH = TIERE.map(wikiEintrag).flatMap((t, i) => ORTE[i] ? [t, ORTE[i]] : [t]); // Tiere und Orte abwechselnd
 
-const SCHAETZ_PROZENT = [50, 40, 30, 25, 20, 15, 10, 5];
+const JAHR_TOLERANZ = [5, 4, 3, 3, 2, 2, 1, 1];
+const SCHAETZ_PROZENT = [25, 22, 18, 15, 12, 10, 7, 5];
 
 /* ————— Kategorien ————— */
 
@@ -1734,10 +1742,11 @@ const KATEGORIEN = [
   {
     id: 'wetter', name: 'Wetterfrosch (live)', emoji: '🌡️',
     async frage(stufe, nimm) {
+      const grad = Math.round(wert(WETTER_TOLERANZ, stufe) * 2) / 2; // auf halbe Grad
       const [stadt, lat, lon] = nimm(STAEDTE);
       const d = await holeJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m&timezone=auto`);
       return {
-        q: `Wie warm ist es gerade in ${stadt}?`, sub: `Zählt, wenn höchstens ${WETTER_TOLERANZ} °C daneben.`,
+        q: `Wie warm ist es gerade in ${stadt}?`, sub: `Zählt, wenn höchstens ${zahlDE(grad)} °C daneben.`,
         a: `${zahlDE(d.current.temperature_2m)} °C`, info: `Ortszeit ${d.current.time.slice(11)} · Quelle: Open-Meteo`
       };
     }
@@ -1745,7 +1754,7 @@ const KATEGORIEN = [
   {
     id: 'jahr', name: 'Welches Jahr?', emoji: '📅',
     async frage(stufe, nimm, schwer) {
-      const toleranz = [5, 4, 3, 3, 2, 2, 1, 1][stufe - 1];
+      const toleranz = Math.round(wert(JAHR_TOLERANZ, stufe));
       const e = nimm(fenster(EREIGNISSE, stufe, schwer));
       return {
         q: e.text, sub: `In welchem Jahr war das? Zählt, wenn höchstens ${jahre(toleranz)} daneben.`,
@@ -1770,14 +1779,14 @@ const KATEGORIEN = [
         () => mal(krumm(36, 79), krumm(23, 49)),
         () => malMinus(krumm(36, 79), krumm(23, 49), krumm(120, 780))
       ];
-      const [rechnung, ergebnis] = aufgaben[stufe - 1]();
+      const [rechnung, ergebnis] = aufgaben[ganz(stufe) - 1]();
       return { q: `${rechnung} = ?`, a: zahlDE(ergebnis), sub: 'Ohne Taschenrechner!' };
     }
   },
   {
     id: 'zuerst', name: 'Was war zuerst?', emoji: '⏳', joker: false,
     async frage(stufe, nimm, schwer) {
-      const [min, max] = ZUERST_ABSTAND[stufe - 1];
+      const [min, max] = ZUERST_ABSTAND[ganz(stufe) - 1];
       const ev = EREIGNISSE.slice(0, schwer ? 100 + stufe * 12 : 110); // oben bekannte, im Schwer-Modus auch ältere Sachen
       const paare = ev.flatMap(a => ev.filter(b => b.year - a.year >= min && b.year - a.year <= max).map(b => [a, b]));
       const [frueh, spaet] = nimm(paare);
@@ -1795,13 +1804,13 @@ const KATEGORIEN = [
   listenKategorie('orte', 'Wo ist das?', '🗽', ORTE, async ([titel, name]) =>
     ({ q: 'Was ist das?', sub: 'Der Name reicht.', a: name, bild: await wikiBild(titel) })),
   listenKategorie('nah', 'Ganz nah dran', '🔍', NAH, async ([titel, name], stufe) => {
-    const { gross: bild, klein } = await wikiBilder(titel), zoom = [4, 5, 6, 7, 8, 9, 10, 12][stufe - 1];
+    const { gross: bild, klein } = await wikiBilder(titel), zoom = wert([4, 5, 6, 7, 8, 9, 10, 12], stufe);
     const o = await guteStelle(klein, zoom).catch(() => undefined); // klappt das nicht, wählt abraeumen.html zufällig
     return { q: 'Was ist das?', sub: 'Ein Tier oder ein berühmter Ort, ganz nah herangezoomt.', a: name, bild, zoom, o };
   }),
   // Wie „Ganz nah dran“, aber das Bild zoomt langsam heraus und alle Teams dürfen: wer zuerst buzzert oder reinruft
   { ...listenKategorie('zoomduell', 'Zoom-Duell', '🔎', NAH, async ([titel, name], stufe) => {
-    const { gross: bild, klein } = await wikiBilder(titel), zoom = [8, 10, 12, 14, 16, 18, 20, 24][stufe - 1];
+    const { gross: bild, klein } = await wikiBilder(titel), zoom = wert([8, 10, 12, 14, 16, 18, 20, 24], stufe);
     const o = await guteStelle(klein, zoom).catch(() => undefined);
     return { q: 'Was ist das?', sub: 'Das Bild zoomt heraus. Wer es zuerst erkennt, buzzert oder ruft rein.', a: name, bild, zoom, o };
   }), duell: true, timer: 0, joker: false },
@@ -1841,7 +1850,7 @@ const KATEGORIEN = [
   listenKategorie('wofuer', 'Wofür ist das?', '🧰', WOFUER, ([name, zweck, bild]) =>
     ({ q: 'Wofür benutzt man das?', a: zweck, info: name, bild }), .65),
   { ...listenKategorie('preis', 'Preis raten', '🏷️', PREISE, ([was, preis, waehrung, bild], stufe) => {
-    const p = PREIS_PROZENT[stufe - 1];
+    const p = Math.round(wert(PREIS_PROZENT, stufe));
     return { q: was, sub: `Was kostet das ungefähr? Zählt, wenn höchstens ${p} % daneben.`, a: `ca. ${geld(preis, waehrung)}`,
       info: `Richtig von ${geld(Math.round(preis * (1 - p / 100) * 100) / 100, waehrung)} bis ${geld(Math.round(preis * (1 + p / 100) * 100) / 100, waehrung)}`, bild };
   }, .9), joker: false },
@@ -1852,7 +1861,7 @@ const KATEGORIEN = [
   {
     id: 'reihen', name: 'Zahlenreihen', emoji: '🔢', timer: 10,
     async frage(stufe) {
-      const bauarten = ZAHLENREIHEN[stufe - 1], r = bauarten[zufall(0, bauarten.length - 1)]();
+      const bauarten = ZAHLENREIHEN[ganz(stufe) - 1], r = bauarten[zufall(0, bauarten.length - 1)]();
       return { q: `${r.slice(0, -1).join(', ')}, ?`, sub: 'Welche Zahl kommt als Nächstes?', a: String(r.at(-1)) };
     }
   },
@@ -1860,12 +1869,12 @@ const KATEGORIEN = [
     id: 'schaetzen', name: 'Schätz mal', emoji: '🎯', extra: true,
     async frage(stufe, nimm) {
       const f = nimm((await holeFragen()).schaetzfragen);
-      const p = SCHAETZ_PROZENT[stufe - 1];
+      const p = Math.round(wert(SCHAETZ_PROZENT, stufe));
       const jahr = /in welchem jahr/i.test(f.q); // Jahreszahlen: Prozent wären zu großzügig
-      const spanne = jahr ? Math.max(0, 8 - stufe) : Math.abs(f.a) * p / 100;
+      const spanne = jahr ? Math.round(wert(JAHR_TOLERANZ, stufe)) : Math.abs(f.a) * p / 100;
       return {
         q: f.q,
-        sub: jahr ? (spanne ? `Zählt, wenn höchstens ${jahre(spanne)} daneben.` : 'Muss genau stimmen.') : `Zählt, wenn höchstens ${p} % daneben.`,
+        sub: jahr ? `Zählt, wenn höchstens ${jahre(spanne)} daneben.` : `Zählt, wenn höchstens ${p} % daneben.`,
         a: `${zahlDE(f.a, 2)} ${f.unit || ''}`.trim(),
         info: spanne ? `Richtig von ${zahlDE(f.a - spanne, 2)} bis ${zahlDE(f.a + spanne, 2)}` : ''
       };
@@ -1888,7 +1897,7 @@ const ERKLAERUNGEN = {
   logos: 'Das Zeichen einer bekannten Marke in Schwarz, ohne Namen: Zu wem gehört es?',
   geschwaerzt: 'Der Anfang eines Wikipedia-Artikels, nur der Name ist geschwärzt: Wer oder was wird gesucht?',
   buchstaben: 'Die Buchstaben eines Worts sind durcheinander: Welches Wort steckt dahinter?',
-  wetter: 'Wie warm ist es gerade in einer Stadt irgendwo auf der Welt? Live-Wetter, ±4 °C zählt.',
+  wetter: 'Wie warm ist es gerade in einer Stadt irgendwo auf der Welt? Live-Wetter, je mehr Punkte, desto genauer.',
   jahr: 'Ein bekanntes Ereignis: In welchem Jahr war das? Ein paar Jahre daneben zählen noch.',
   kopfrechnen: 'Eine Rechenaufgabe ohne Taschenrechner, mit mehr Punkten schwerer. Nur 15 Sekunden Zeit.',
   zuerst: 'Zwei bekannte Ereignisse: Welches war früher? Je mehr Punkte, desto enger liegen sie beieinander.',
