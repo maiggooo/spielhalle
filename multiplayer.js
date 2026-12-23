@@ -85,7 +85,7 @@ const Multiplayer = {
     // Extra data a game keeps outside the listable rooms (e.g. team photos), readable only with the code.
     // Deleted together with the room; fails quietly where the rules don't have it.
     const dropExtras = code => db.ref(`games/${game}/fotos/${code}`).remove().catch(() => {});
-    let ref = null, off = null, myName = "", connOff = null;
+    let ref = null, off = null, myName = "", connOff = null, announced = 0, retry = 0;
     const touch = () => ref && ref.child("lastActive").set(Multiplayer.NOW());
 
     // Delete rooms that are empty or stale. Best effort, never blocks the caller.
@@ -137,7 +137,10 @@ const Multiplayer = {
       onChange(cb) {
         if (!ref) throw new Error("Erst host() oder join() aufrufen");
         if (off) off();
-        const handler = ref.on("value", snap => cb(snap.exists() ? { code: api.code, ...snap.val() } : null));
+        const handler = ref.on("value", snap => {
+          if (snap.exists() && !snap.child("players/" + me).exists()) announce();
+          cb(snap.exists() ? { code: api.code, ...snap.val() } : null);
+        });
         const r = ref;
         off = () => r.off("value", handler);
       },
@@ -164,20 +167,30 @@ const Multiplayer = {
       }
     };
 
+    // Put this player (back) into the room. Needed on every (re)connect, and also while connected: after a network
+    // switch the server notices the old, dead connection late and removes the player who is long back.
+    // Without the entry the rules reject everything the player writes.
+    async function announce() {
+      clearTimeout(retry);
+      if (!ref) return;
+      const wait = announced + 2000 - Date.now();   // rejected writes trigger another change, so at most every 2 s
+      if (wait > 0) { retry = setTimeout(announce, wait); return; }
+      announced = Date.now();
+      const r = ref, mine = r.child("players/" + me);
+      try {
+        await mine.onDisconnect().remove();
+        if (!(await r.child("createdAt").get()).exists() || r !== ref) return;   // room is gone or left, don't recreate it
+        await mine.update({ name: myName });
+        if (!(await mine.child("joinedAt").get()).exists()) await mine.child("joinedAt").set(Multiplayer.NOW());
+      } catch (e) { console.warn("Raum: Anmelden fehlgeschlagen", e?.code || e); }
+    }
+
     function enter(code, name) {
       api.code = code; myName = name;
       ref = roomRef(code);
       if (connOff) connOff();
-      // (Re)announce this player whenever the connection is (re)established
       const info = db.ref(".info/connected");
-      const h = info.on("value", async snap => {
-        if (!snap.val() || !ref) return;
-        const r = ref;
-        await r.child("players/" + me).onDisconnect().remove();
-        if (!(await r.child("createdAt").get()).exists()) return;   // room is gone, don't recreate it
-        await r.child("players/" + me).update({ name: myName });
-        if (!(await r.child("players/" + me + "/joinedAt").get()).exists()) r.child("players/" + me + "/joinedAt").set(Multiplayer.NOW());
-      });
+      const h = info.on("value", snap => { if (snap.val()) { announced = 0; announce(); } });
       connOff = () => info.off("value", h);
     }
     return api;

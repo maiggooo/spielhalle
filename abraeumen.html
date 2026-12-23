@@ -34,12 +34,6 @@
   .cta-row { margin-top:22px; display:flex; justify-content:center; gap:12px; flex-wrap:wrap; }
 
   /* Setup */
-  #kats2 summary { list-style:none; cursor:pointer; }
-  #kats2 summary::-webkit-details-marker { display:none; }
-  #kats2 summary h3 { margin:0; }
-  #kats2 details[open] summary h3 { margin-bottom:10px; }
-  #kats2 summary h3 span:first-child::before { content:'▸ '; }
-  #kats2 details[open] summary h3 span:first-child::before { content:'▾ '; }
   html .setting { max-width:760px; margin:0 auto 18px; text-align:left; } /* html: schlägt die Regel aus site.css */
   #screen-modus .resume-btn { max-width:560px; margin-left:auto !important; margin-right:auto !important; } /* site.js setzt den Rand inline */
   .setting h3 { font-size:12px; letter-spacing:.18em; text-transform:uppercase; color:var(--gold-hi); margin-bottom:10px; display:flex; justify-content:space-between; }
@@ -62,8 +56,76 @@
   /* Kurze Erklärung der Kategorie beim Drüberfahren (auf dem Handy nach dem Antippen) */
   .tipp { position:fixed; z-index:50; max-width:min(260px, calc(100vw - 16px)); padding:8px 12px; border-radius:10px; border:1px solid var(--gold-hi);
     background:#120809; color:#fff; box-shadow:0 8px 24px rgba(0,0,0,.55); pointer-events:none; font:500 13px/1.4 'Outfit', sans-serif; text-align:left; }
-  details.extra { margin-top:14px; }
-  details.extra summary { cursor:pointer; color:var(--ink-soft); font-size:14px; }
+  .setting h3 .nr { display:inline-grid; place-items:center; width:22px; height:22px; margin-right:8px; border-radius:50%; background:var(--gold-hi); color:#1A0A0D; letter-spacing:0; }
+  /* Aufklappbares: Themen der Kategorien, Runde 2, weitere Einstellungen */
+  .klapp > summary { display:flex; align-items:center; gap:10px; padding:10px 14px; cursor:pointer; list-style:none; font-weight:700; }
+  .klapp > summary::-webkit-details-marker { display:none; }
+  .klapp > summary::after { content:'▾'; margin-left:auto; color:var(--gold-hi); transition:rotate .2s; }
+  .klapp[open] > summary::after { rotate:180deg; }
+  .klapp > summary small { font-weight:500; color:var(--ink-soft); }
+  .gruppe { border:2px solid var(--rule-soft); border-radius:12px; background:var(--dark); }
+  .gruppe + .gruppe { margin-top:8px; }
+  .gruppe summary .e { font-size:22px; }
+  .gruppe summary .an { padding:2px 9px; border-radius:999px; background:var(--accent); color:var(--on-accent); font-size:12px; white-space:nowrap; }
+  .gewaehlt { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px; }
+  .gewaehlt .chip { padding:6px 12px; font-size:15px; }
+  .gewaehlt .frei { color:var(--ink-soft); font-size:14px; }
+  .kats { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:8px; padding:2px 10px 10px; }
+  .kat { padding:9px 12px; border:2px solid var(--rule-soft); border-radius:10px; background:transparent; color:var(--ink); font:500 13px/1.35 'Outfit', sans-serif; text-align:left; cursor:pointer; }
+  .kat b { display:block; font-size:15px; }
+  .kat small { color:var(--ink-soft); font-size:12.5px; }
+  .kat.sel { border-color:var(--gold-hi); background:color-mix(in srgb, var(--gold-hi) 16%, transparent); }
+  .kat.sel b::after { content:' ✓'; color:var(--gold-hi); }
+  .kat:disabled { opacity:.4; cursor:default; }
+  #kats2 { margin-top:14px; border-top:2px solid var(--rule-soft); }
+  #kats2 .klapp > summary { padding:12px 0 6px; }
+  /* Extras: ganze Karte ist der Schalter */
+  .extras { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:10px; }
+  .extraKarte { display:grid; grid-template-columns:auto 1fr auto; gap:2px 12px; align-items:start; padding:12px 14px; border:2px solid var(--rule-soft); border-radius:14px; background:var(--dark); cursor:pointer; }
+  .extraKarte:has(:checked) { border-color:var(--gold-hi); box-shadow:0 0 16px rgba(255,216,107,.25); }
+  .extraKarte:has(:focus-visible) { outline:3px solid var(--gold-hi); outline-offset:2px; }
+  .extraKarte .e { font-size:28px; line-height:1.1; }
+  .extraKarte b { display:block; font-size:16px; }
+  .extraKarte small { display:block; color:var(--ink-soft); font-size:13px; line-height:1.4; }
+  .extraKarte input { width:22px; height:22px; accent-color:var(--gold-hi); }
+  body:not(.online) .nurOnline { display:none; }
+  .mehr .check, .mehr #jokerSetting { padding:12px 14px; border-top:2px solid var(--rule-soft); }
+  html .setting.mehr { padding:0; }
+  /* Startknopf klebt unten und sagt, was noch fehlt */
+  .startleiste { position:sticky; bottom:10px; z-index:30; display:flex; align-items:center; justify-content:space-between; gap:14px; max-width:760px; margin:0 auto; padding:10px 14px;
+    border:2px solid var(--gold-hi); border-radius:16px; background:#1A0A0D; box-shadow:0 8px 28px rgba(0,0,0,.5); text-align:left; font-weight:700; }
+  .startleiste .btn { flex:none; }
+  @media (min-width:701px) and (max-width:1040px) { .startleiste { bottom:68px; } } /* Platz für die Tonknöpfe unten rechts */
+
+  /* Ereignismodus: Überraschungsfeld und Feuer-Serie */
+  .ereignis { width:fit-content; max-width:100%; margin:0 auto 14px; padding:6px 16px; border:2px solid var(--gold-hi); border-radius:999px; background:rgba(255,216,107,.14); color:var(--gold-hi); font-weight:700; }
+  .ereignis:empty { display:none; }
+  .team.feuer .p::after { content:'🔥'; display:inline-block; margin-left:.2em; font-size:.7em; transform-origin:50% 90%; animation:flackern .45s ease-in-out infinite alternate; }
+  @keyframes flackern { from { transform:rotate(-7deg) scale(.92); } to { transform:rotate(6deg) scale(1.14, 1.22); } }
+  /* Feld fliegt vom Brett in die Mitte und dreht sich um */
+  .flug { position:fixed; inset:0; z-index:75; display:grid; place-items:center; pointer-events:none; perspective:1100px; }
+  .flug .karte3d { position:relative; width:min(420px, 78vw); height:min(250px, 46vw); transform-style:preserve-3d; will-change:transform; }
+  .flug .seite { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; padding:14px; text-align:center; border-radius:22px; border:4px solid var(--gold-hi);
+    backface-visibility:hidden; -webkit-backface-visibility:hidden; background:var(--dark); color:var(--gold-hi); font:400 clamp(44px, 13vw, 84px)/1 var(--display); }
+  .flug .hinten { transform:rotateY(180deg); background:linear-gradient(160deg, #B3202F, #5A0E17); color:#fff; font-size:clamp(24px, 6.4vw, 40px); }
+  .flug .hinten .e { font-size:clamp(46px, 13vw, 84px); }
+  .flug .hinten small { font:600 clamp(13px, 3.4vw, 17px)/1.35 Outfit, sans-serif; color:#FFE9EC; }
+  .flug.ueb { background:rgba(4,16,11,.88); } /* sonst verrät das Schild auf der Frage die Überraschung vorher */
+  .flug.ueb .hinten { background:linear-gradient(160deg, #FFE9A3, #E8A31A); color:#3A1A04; border-color:#fff; }
+  .flug.ueb .hinten small { color:#3A1A04; }
+  /* Endspurt der Uhr: Rand pulsiert rot. Eigenes Team dran: Handy leuchtet in der Teamfarbe */
+  html.endspurt::after { content:''; position:fixed; inset:0; z-index:58; pointer-events:none; box-shadow:inset 0 0 110px 16px rgba(255,45,50,.7); animation:glimmen .5s ease-in-out infinite alternate; }
+  #spieler.duDran::before { content:''; position:fixed; inset:0; z-index:57; pointer-events:none; box-shadow:inset 0 0 0 5px var(--c), inset 0 0 50px var(--c); animation:glimmen 1.4s ease-in-out infinite alternate; }
+  @media (prefers-reduced-motion: reduce) { .team::before, .team .p::after, html.endspurt::after, #spieler.duDran::before { animation:none !important; } }
+  @media (pointer:coarse) { .teams { backdrop-filter:none; -webkit-backdrop-filter:none; background:#0A2E20; } } /* Weichzeichner kostet auf Handys bei jedem Bild */
+  /* Mitwetten */
+  .wetten { margin-top:12px; text-align:center; color:var(--gold-hi); font-weight:700; }
+  .wetten:empty { display:none; }
+  .wettknoepfe { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:8px; }
+  .wettknoepfe .btn { font-size:14px; padding:14px 12px; letter-spacing:.04em; }
+  /* Blitzrunde */
+  .blitzstand { margin-top:12px; text-align:center; font-weight:700; color:var(--ink-soft); }
+  .blitzstand .ja { color:var(--ok); } .blitzstand .nein { color:#FF8A8A; }
   .check { display:flex; gap:12px; align-items:flex-start; cursor:pointer; font-weight:700; }
   .check input { width:22px; height:22px; margin-top:2px; accent-color:var(--gold-hi); flex-shrink:0; }
   .check[hidden] { display:none; }
@@ -79,13 +141,15 @@
   .team .p { font:400 28px var(--display); line-height:1.2; font-variant-numeric:tabular-nums; }
   .team .tag { display:none; margin-top:4px; padding:2px 10px; border-radius:999px; background:var(--c); color:#1A0A0D; font-size:11px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
   .teams.fokus .team { opacity:.45; }
-  .teams.fokus .team.dran { opacity:1; transform:scale(1.08); animation:leuchten 1.2s ease-in-out infinite alternate; }
+  .teams.fokus .team.dran { opacity:1; transform:scale(1.08); }
   .team.dran .tag { display:inline-block; }
-  @keyframes leuchten {
-    from { box-shadow:0 0 0 2px var(--c), 0 0 10px var(--c); }
-    to   { box-shadow:0 0 0 4px var(--c), 0 0 34px var(--c), 0 0 60px var(--c); }
-  }
-  @media (prefers-reduced-motion: reduce) { .teams.fokus .team.dran { animation:none; box-shadow:0 0 0 4px var(--c), 0 0 30px var(--c); } }
+  /* Schein liegt in ::before und ändert nur seine Deckkraft: das macht die Grafikkarte, ein animierter box-shadow würde ständig neu gemalt */
+  .team.feuer { --schein:#FF6A1F; }
+  .teams.fokus .team.dran, #spieler .team.aktiv { --schein:var(--c); }
+  .team.feuer::before, .teams.fokus .team.dran::before, #spieler .team.aktiv::before { content:''; position:absolute; inset:-2px; border-radius:inherit; pointer-events:none;
+    box-shadow:0 0 0 3px var(--schein), 0 0 26px var(--schein), 0 0 50px var(--schein); animation:glimmen 1.2s ease-in-out infinite alternate; }
+  @keyframes glimmen { from { opacity:.3; } }
+  .team.vorn .n::before { content:'👑 '; }
 
   .ansage { font-size:clamp(20px, 3.4vw, 30px); font-weight:800; margin:18px 0 0; }
   .ansage b { color:var(--c); text-shadow:0 0 16px var(--c); }
@@ -203,8 +267,6 @@
   /* Online: Raum-Leiste beim GM */
   .raum { max-width:900px; margin:0 auto 10px; padding:8px 14px; border:2px dashed var(--gold-hi); border-radius:14px; font-size:14px; text-align:left; }
   .raum[hidden] { display:none; }
-  #jokerSetting { display:none; }
-  body.online #jokerSetting { display:block; }
   .jokerwahl { display:flex; flex-wrap:wrap; gap:10px 22px; }
   .jokerwahl label { display:flex; align-items:center; gap:8px; font-weight:700; }
   .jokerwahl input { width:64px; padding:6px 8px; border-radius:10px; border:2px solid var(--rule); background:var(--dark); color:var(--ink); font:inherit; }
@@ -226,7 +288,7 @@
   .raum .buzz { margin-top:6px; color:var(--gold-hi); font-weight:800; }
 
   /* Online: Mitspieler-Ansicht */
-  #spieler { display:none; }
+  #spieler { display:none; text-align:center; }
   body.spieler #spieler { display:block; }
   body.spieler .wrap > :not(#spieler):not(.tonBtn) { display:none !important; }
   body.spieler .zoombox::after { display:none; }
@@ -251,7 +313,7 @@
   #spieler .team { position:relative; flex:1 1 0; min-width:64px; max-width:150px; padding:5px 6px; transition:transform .3s, box-shadow .3s, opacity .3s; }
   #spieler .team .n { font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #spieler .team .p { font-size:22px; }
-  #spieler .team.aktiv { transform:translateY(-2px) scale(1.06); animation:leuchten 1.2s ease-in-out infinite alternate; z-index:1; }
+  #spieler .team.aktiv { transform:translateY(-2px) scale(1.06); z-index:1; }
   #spieler .team.mein::after { content:'DU'; position:absolute; top:-7px; right:-5px; padding:1px 6px; border-radius:999px; background:var(--c); color:#1A0A0D; font:800 9px Outfit, sans-serif; letter-spacing:.1em; }
   #spieler .team.jubel { animation:jubel .9s cubic-bezier(.34,1.56,.64,1); } /* sonst gewinnt .aktiv */
   #spieler .team.patzer { animation:wackeln .6s; }
@@ -276,7 +338,8 @@
   body.passt .frage-box { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:10px 20px; max-width:min(100%, 1300px); padding:14px 24px; }
   body.passt .frage-box > * { flex:0 0 100%; min-width:0; margin:0; }
   body.passt .frage-box > .frage.kfz { flex:none; }
-  body.passt .frage-box > :is(.sub, .joker, .medien):empty { display:none; }
+  body.passt .frage-box > .ereignis { flex:0 0 auto; }
+  body.passt .frage-box > :is(.sub, .joker, .medien, .ereignis):empty { display:none; }
   body.passt .frage-box > .medien { flex:1 1 45%; display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:10px 16px; }
   body.passt .frage-box > .loesung { flex:1 1 35%; }
   body.passt .frage-box > :is(.uhr, .joker, .klauinfo) { order:1; } /* sonst trennen sie Bild und Lösung */
@@ -345,8 +408,15 @@
   .welle i:nth-child(2) { animation-delay:-.3s !important; } .welle i:nth-child(3) { animation-delay:-.6s !important; }
   .welle i:nth-child(4) { animation-delay:-.15s !important; } .welle i:nth-child(5) { animation-delay:-.45s !important; }
   @keyframes welle { from { height:15%; } to { height:100%; } }
-  #spieler .buzzer:not(:disabled) { animation:buzzerPuls 1s ease-in-out infinite; } /* kein Reinploppen: würde bei jedem Neuzeichnen flackern */
-  @keyframes buzzerPuls { 50% { box-shadow:0 10px 0 #7a0a18, 0 0 0 14px rgba(255,80,80,.25), 0 0 80px rgba(255,60,60,.9); } }
+  .buzzer { position:relative; }
+  /* Handy: Buzzer ist immer ohne Scrollen erreichbar, solange er offen ist, macht das Bild Platz */
+  @media (max-width:700px) {
+    #spieler .buzzer { position:sticky; bottom:16px; z-index:20; width:min(200px, 54vw); }
+    #spieler .frage-box:has(~ .buzzer) .medien img { max-height:27vh; }
+    #spieler .zug:has(+ .buzzer) { display:none; } /* sagt nur, dass jetzt gebuzzert werden darf */
+  }
+  #spieler .buzzer:not(:disabled)::after { content:''; position:absolute; inset:-6px; border-radius:50%; border:6px solid #FF6B6B; pointer-events:none; animation:buzzerRing 1s ease-out infinite; }
+  @keyframes buzzerRing { from { transform:none; opacity:.9; } to { transform:scale(1.28); opacity:0; } }
 
   .lobbytitel { text-align:center; font-size:clamp(40px, 12vw, 72px); background:linear-gradient(90deg, var(--gold-hi), #fff, var(--gold-hi)); background-size:200% 100%;
     -webkit-background-clip:text; background-clip:text; color:transparent; animation:glanz 3s linear infinite; }
@@ -423,7 +493,7 @@
     .krone { top:-56px; font-size:52px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    body.spieler::before, .strahlen, .lobbytitel, .krone, #spieler .team.aktiv, #spieler .buzzer { animation:none !important; }
+    body.spieler::before, .strahlen, .lobbytitel, .krone, #spieler .buzzer::after { animation:none !important; }
     .ansicht.neu *, .banner > div, .slam, .stufe *, .rang, .rang .bar i { animation-duration:.01s !important; animation-delay:0s !important; }
   }
 
@@ -665,7 +735,7 @@
     <section class="screen" id="screen-setup">
       <button class="btn ghost" id="modusZurueck" type="button" style="padding:6px 12px;font-size:12px;margin-bottom:10px">← Andere Spielart</button>
       <div class="setting">
-        <h3><span>Teams</span><span id="teamZahl"></span></h3>
+        <h3><span><span class="nr">1</span>Teams</span><span id="teamZahl"></span></h3>
         <form class="add-row" id="teamForm">
           <input id="teamIn" placeholder="Teamname" maxlength="18" autocomplete="off" aria-label="Teamname">
           <button class="btn" type="submit">+ Dazu</button>
@@ -673,67 +743,60 @@
         <div class="chips" id="teamChips"></div>
       </div>
       <div class="setting">
-        <h3><span>Kategorien</span><span id="katZahl"></span></h3>
-        <div class="chips" id="katChips"></div>
-        <details class="extra" id="extraKats"><summary>Erweitert: Wissensfragen aus „Der Dümmste fliegt“</summary><div class="chips" id="katChipsExtra"></div></details>
-        <div class="cta-row" style="justify-content:flex-start;margin-top:12px"><button class="btn ghost" id="zufallBtn" type="button">🎲 Zufällig</button></div>
+        <h3><span><span class="nr">2</span>Kategorien</span><span id="katZahl"></span></h3>
+        <div id="katWahl"></div>
+        <div class="cta-row" style="justify-content:flex-start;margin-top:12px"><button class="btn ghost" id="zufallBtn" type="button">🎲 Neu würfeln</button></div>
+        <div id="kats2"><details class="klapp">
+          <summary>Runde 2 <small id="katZahl2"></small></summary>
+          <p class="note" style="margin:0 0 10px">Ohne Auswahl kommen dieselben wie in Runde 1. Vor Runde 2 kannst du noch tauschen.</p>
+          <div id="katWahl2"></div>
+          <div class="cta-row" style="justify-content:flex-start;margin-top:12px">
+            <button class="btn ghost" id="zufall2Btn" type="button">🎲 Andere als Runde 1</button>
+            <button class="btn ghost" id="leeren2Btn" type="button">Wie Runde 1</button>
+          </div>
+        </details></div>
       </div>
       <div class="setting">
-        <h3><span>Wie viele Fragen?</span></h3>
+        <h3><span><span class="nr">3</span>Wie lange?</span></h3>
         <div class="chips umfang" id="umfangChips"></div>
-        <label class="check" style="margin-top:12px"><input type="checkbox" id="schwerIn">
-          <span>Schwer-Modus<small>Für Profis: Die hohen Punktwerte ziehen auch seltene Kennzeichen, Phobien, Elemente, Songs und Co. Ohne Haken bleibt es machbar, vor allem in Runde 2.</small></span>
-        </label>
       </div>
-      <div class="setting" id="kats2"><details>
-        <summary><h3><span>Kategorien Runde 2</span><span id="katZahl2"></span></h3></summary>
-        <p class="note" style="margin:0 0 10px">Leer lassen heißt: dieselben wie in Runde 1. Vor Runde 2 kannst du noch tauschen.</p>
-        <div class="chips" id="katChips2"></div>
-        <details class="extra"><summary>Erweitert: Wissensfragen aus „Der Dümmste fliegt“</summary><div class="chips" id="katChips2Extra"></div></details>
-        <div class="cta-row" style="justify-content:flex-start;margin-top:12px">
-          <button class="btn ghost" id="zufall2Btn" type="button">🎲 Andere als Runde 1</button>
-          <button class="btn ghost" id="leeren2Btn" type="button">Wie Runde 1</button>
-        </div>
-      </details></div>
       <div class="setting">
-        <label class="check"><input type="checkbox" id="timerIn">
-          <span>Timer<small>Startet 5 Sekunden nach dem Aufdecken der Frage, Zeit zum Vorlesen. Ist sie um, piept es. Zahlenreihen haben immer 10, Kopfrechnen 15 Sekunden.</small></span>
+        <h3><span><span class="nr">4</span>Extras</span><span>nach Lust und Laune</span></h3>
+        <div class="extras">
+          <label class="extraKarte"><span class="e">🎁</span><span><b>Ereignismodus</b><small>Manche Felder haben eine Überraschung: doppelt, Bombe, Raubzug und mehr. Ab der 3. richtigen Antwort in Folge gibt es 🔥 50 % extra.</small></span><input type="checkbox" id="actionIn"></label>
+          <label class="extraKarte"><span class="e">⚡</span><span><b>Blitzrunde</b><small>Nach Runde 1: Jedes Team hat 45 Sekunden für so viele schnelle Fragen wie möglich.</small></span><input type="checkbox" id="blitzIn"></label>
+          <label class="extraKarte nurOnline"><span class="e">👀</span><span><b>Mitwetten</b><small>Die anderen Teams tippen am Handy, ob das Team am Zug es schafft. Wer richtig tippt, bekommt 10 % der Punkte.</small></span><input type="checkbox" id="wettenIn"></label>
+          <label class="extraKarte"><span class="e">🔎</span><span><b>Zoom-Finale</b><small>Am Ende zoomen 5 Bilder langsam heraus, alle spielen gleichzeitig. Je früher erkannt, desto mehr Punkte.</small></span><input type="checkbox" id="zoomFinaleIn"></label>
+          <label class="extraKarte"><span class="e">🏁</span><span><b>Wett-Finale</b><small>Ganz zum Schluss setzt jedes Team Punkte auf eine letzte Frage: gewinnen oder verlieren.</small></span><input type="checkbox" id="finaleIn"></label>
+        </div>
+      </div>
+      <div class="setting mehr"><details class="klapp">
+        <summary>⚙️ Weitere Einstellungen <small>Timer, Schwierigkeit, Streamer …</small></summary>
+        <label class="check"><input type="checkbox" id="schwerIn">
+          <span>Schwer-Modus<small>Für Profis: Hohe Punktwerte ziehen auch seltene Kennzeichen, Phobien, Songs und Co.</small></span>
         </label>
-        <label class="check" id="timerZeit" hidden style="margin-top:10px;font-weight:500">Sekunden pro Frage:
+        <label class="check"><input type="checkbox" id="timerIn">
+          <span>Timer<small>Startet 5 Sekunden nach dem Aufdecken, damit Zeit zum Vorlesen bleibt. Zahlenreihen haben immer 10, Kopfrechnen 15 Sekunden.</small></span>
+        </label>
+        <label class="check" id="timerZeit" hidden style="font-weight:500">Sekunden pro Frage:
           <input type="number" id="timerSek" min="5" max="300" step="5" value="20" style="width:80px;height:auto;padding:6px 8px;border-radius:10px;border:2px solid var(--rule);background:var(--dark);color:#fff;font:inherit">
         </label>
-      </div>
-      <div class="setting">
-        <label class="check"><input type="checkbox" id="finaleIn">
-          <span>Wett-Finale<small>Nach der letzten Runde setzt jedes Team einen Teil seiner Punkte auf eine letzte Wissensfrage: richtig gibt den Einsatz dazu, falsch zieht ihn ab. Online setzen und antworten die Teams geheim am Handy.</small></span>
-        </label>
-      </div>
-      <div class="setting">
-        <label class="check"><input type="checkbox" id="zoomFinaleIn">
-          <span>Zoom-Finale<small>Nach der letzten Runde 5 Bilder, die langsam herauszoomen. Alle Teams spielen gleichzeitig: Wer es zuerst erkennt, buzzert (online) oder ruft rein. Je früher, desto mehr Punkte. Falsch kostet nichts. Mit Wett-Finale kommt das Zoom-Finale zuerst.</small></span>
-        </label>
-      </div>
-      <div class="setting">
-        <label class="check"><input type="checkbox" id="tutorialIn" checked>
-          <span>Tutorial vor dem Start<small>Ein paar animierte Folien erklären Brett, Punkte und Abräumen, dazu je nach Einstellung Timer, Buzzer, Joker und Finale. Du blätterst weiter, alle schauen mit, online auch am Handy und am TV.</small></span>
-        </label>
-      </div>
-      <div class="setting" id="jokerSetting">
-        <h3><span>Joker pro Team</span></h3>
-        <div class="jokerwahl">
-          <label>🔤 Buchstaben-Joker <input type="number" id="jokerB" min="0" max="5" value="1"></label>
-          <label>🦝 Punkte-Klau <input type="number" id="jokerK" min="0" max="5" value="1"></label>
+        <div class="nurOnline" id="jokerSetting">
+          <div class="jokerwahl"><b>Joker pro Team</b>
+            <label>🔤 Buchstaben <input type="number" id="jokerB" min="0" max="5" value="1"></label>
+            <label>🦝 Punkte-Klau <input type="number" id="jokerK" min="0" max="5" value="1"></label>
+          </div>
+          <p class="note" style="margin:10px 0 0"><b>Buchstaben:</b> zeigt dem Team am Zug 10 % der Lösung.
+            <b>Punkte-Klau:</b> setzt ein anderes Team, bevor gewertet ist. Liegt das Team am Zug richtig, gehen die Punkte an die Klauer.</p>
         </div>
-        <p class="note" style="margin:10px 0 0">Die Teams setzen ihre Joker am Handy, du kannst sie auch für ein Team auslösen.
-          <b>Buchstaben-Joker:</b> zeigt dem Team am Zug zufällig 10 % der Lösung.
-          <b>Punkte-Klau:</b> setzt ein anderes Team, bevor das Team am Zug gewertet ist. Liegt es richtig, gehen die Punkte an die Klauer.</p>
-      </div>
-      <div class="setting">
-        <label class="check"><input type="checkbox" id="streamerIn">
-          <span>Streamer-Modus<small>Für den Stream vom PC: Die Lösung steht nur im Gamemaster-Fenster, nie im Spielfenster. Ohne Haken (Handy-Modus) deckst du die Lösung auf dem Handy kurz für dich auf.</small></span>
+        <label class="check"><input type="checkbox" id="tutorialIn" checked>
+          <span>Tutorial vor dem Start<small>Ein paar animierte Folien erklären die Regeln, passend zu euren Einstellungen.</small></span>
         </label>
-      </div>
-      <div class="cta-row"><button class="btn primary" id="startBtn" disabled>Los geht's →</button></div>
+        <label class="check"><input type="checkbox" id="streamerIn">
+          <span>Streamer-Modus<small>Für den Stream vom PC: Die Lösung steht nur im Gamemaster-Fenster, nie im Spielfenster.</small></span>
+        </label>
+      </details></div>
+      <div class="startleiste"><span id="startInfo"></span><button class="btn primary" id="startBtn" disabled>Los geht's →</button></div>
       <p class="note">Die Teams wählen und antworten immer abwechselnd. Falsch oder keine Antwort kostet die Hälfte der Punkte, dann darf ein anderes Team freiwillig abräumen.</p>
     </section>
 
@@ -761,6 +824,7 @@
       <div class="teams" id="teams2"></div>
       <div class="frage-box">
         <div class="kicker" id="fKat"></div>
+        <div class="ereignis" id="fEreignis"></div>
         <div class="frage" id="fText"></div>
         <div class="sub" id="fSub"></div>
         <div class="medien" id="fMedien"></div>
@@ -770,6 +834,7 @@
       </div>
       <div class="gmzettel" id="gmZettel" hidden></div>
       <div class="zug" id="zug"></div>
+      <div class="wetten" id="wetten"></div>
       <div class="cta-row">
         <button class="btn gmnur" id="jokerBtn" hidden>🔤 Joker</button>
         <button class="btn ghost gmnur" id="uhrStopBtn" hidden>⏹ Timer stoppen</button>
@@ -789,11 +854,18 @@
       <div class="teams" id="teams3" style="margin-top:22px"></div>
       <div class="setting" id="pauseKatsBox" style="margin-top:22px">
         <h3><span>Kategorien für die nächste Runde</span><span id="pauseKatZahl"></span></h3>
-        <div class="chips" id="pauseKats"></div>
-        <details class="extra"><summary>Erweitert: Wissensfragen aus „Der Dümmste fliegt“</summary><div class="chips" id="pauseKatsExtra"></div></details>
+        <div id="pauseWahl"></div>
         <div class="cta-row" style="justify-content:flex-start;margin-top:12px"><button class="btn ghost" id="pauseZufallBtn" type="button">🎲 Alle neu auslosen</button></div>
       </div>
       <div class="cta-row"><button class="btn primary" id="weiterRundeBtn">Los geht's →</button></div>
+    </section>
+
+    <!-- BLITZRUNDE -->
+    <section class="screen" id="screen-blitz">
+      <div class="teams" id="teams5"></div>
+      <div class="kicker" id="blitzKicker"></div>
+      <div class="uhr" id="blitzUhr" hidden><div class="balken"><i></i></div><b></b></div>
+      <div id="blitzInhalt"></div>
     </section>
 
     <!-- WETT-FINALE -->
@@ -881,9 +953,14 @@
     feld: [[392, 0, 'sine', .12], [587, .06, 'sine', .2]],
     tick: [[1400, 0, 'square', .04]],
     um: [[880, 0, 'square', .15], [660, .2, 'square', .15], [880, .4, 'square', .15], [660, .6, 'square', .35]],
+    flug: [[196, 0, 'sine', .3], [392, .1, 'sine', .3], [784, .22, 'sine', .3]],
+    ueb: [[110, 0, 'sawtooth', .5], [139, .16, 'sawtooth', .5], [165, .32, 'sawtooth', .5], [880, .75, 'triangle', .5], [1109, .81, 'triangle', .5], [1319, .87, 'triangle', .7]],
+    feuer: [[220, 0, 'sawtooth', .18], [330, .1, 'sawtooth', .18], [440, .2, 'sawtooth', .18], [880, .3, 'triangle', .6]],
+    krone: [[784, 0], [784, .14], [784, .24], [1047, .36, 'triangle', .6]],
+    herz: [[98, 0, 'triangle', .14], [82, .2, 'triangle', .18]],
     sieg: [[523, 0], [659, .14], [784, .28], [1047, .42, 'triangle', .3], [784, .62, 'triangle', .12], [1047, .74, 'triangle', .7]]
   };
-  function ton(art) {
+  function ton(art, hoch = 0) { // hoch: Halbtöne höher, für Serien
     if (!tonAn) return;
     try {
       ac ??= new (window.AudioContext || window.webkitAudioContext)();
@@ -892,7 +969,7 @@
       for (const [f, t, typ = 'triangle', d = .18] of TOENE[art]) {
         const o = ac.createOscillator(), g = ac.createGain();
         o.type = typ;
-        o.frequency.value = f;
+        o.frequency.value = f * 2 ** (hoch / 12);
         g.gain.setValueAtTime(.0001, t0 + t);
         g.gain.exponentialRampToValueAtTime(typ === 'triangle' || typ === 'sine' ? .3 : .12, t0 + t + .01);
         g.gain.exponentialRampToValueAtTime(.0001, t0 + t + d);
@@ -913,7 +990,7 @@
 
   /* ————— Online: Firebase und abraeumen-online.js erst laden, wenn jemand einen Raum öffnet oder beitritt ————— */
   const FIREBASE = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-';
-  const VERSION = '2026-12-23'; // bei Änderungen an den Online-Dateien hochsetzen, sonst mischt der Browser-Cache alt und neu
+  const VERSION = '2026-12-23d'; // bei Änderungen an den Online-Dateien hochsetzen, sonst mischt der Browser-Cache alt und neu
   const onlineLaden = () => window.abrOnlineGeladen ??= [`${FIREBASE}app-compat.js`, `${FIREBASE}database-compat.js`, `${FIREBASE}auth-compat.js`, `multiplayer.js?v=${VERSION}`, `qr.js?v=${VERSION}`, `abraeumen-online.js?v=${VERSION}`]
     .reduce((kette, src) => kette.then(() => new Promise((ok, fehler) => document.head.append(Object.assign(document.createElement('script'),
       { src, onload: ok, onerror: () => fehler(new Error(`${src} lädt nicht`)) })))), Promise.resolve());
@@ -940,19 +1017,28 @@
       el.style.setProperty('--bild', `${h / z}px`);
       return wrap.getBoundingClientRect().bottom + scrollY <= H;
     };
-    const suche = (ok, lo, hi) => {
+    // alt: Ergebnis vom letzten Mal. Passt es noch und größer nicht, spart das die ganze Suche (jeder Versuch rechnet das Layout neu)
+    const suche = (ok, lo, hi, alt) => {
       if (ok(hi)) return hi;
+      if (alt > lo && alt < hi && !ok(alt * 1.03) && ok(alt)) return alt;
       for (let i = 0; i < 8; i++) { const m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; }
       return lo;
     };
     document.body.classList.add('passt');
-    const z = suche(z => passt(z, bild ? H * .45 : 0), .3, hi);
-    passt(z, bild ? suche(h => passt(z, h), H * .45, H) : 0);
+    const z = el.altZoom = suche(z => passt(z, bild ? H * .45 : 0), .3, hi, el.altZoom);
+    passt(z, bild ? el.altBild = suche(h => passt(z, h), H * .45, H, el.altBild) : 0);
+  }
+  // fx.js verteilt laufend Klassen für Lack und Gold (fx-…). Die ändern nichts am Spiel und an der Größe.
+  function aendertWas(m) {
+    if (m.attributeName !== 'class') return true;
+    const ohneFx = s => (s || '').split(/\s+/).filter(c => c && !c.startsWith('fx-')).sort().join(' ');
+    return ohneFx(m.oldValue) !== ohneFx(m.target.getAttribute('class'));
   }
   // Neu einpassen, sobald sich in el etwas ändert. style gehört nicht dazu, das setzt einpassen selbst.
   // Ohne requestAnimationFrame: das steht still, wenn das Fenster verdeckt ist (zweiter Bildschirm, OBS)
   function einpassenBei(el, neu) {
-    new MutationObserver(neu).observe(el, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+    new MutationObserver(rs => { if (rs.some(m => aendertWas(m) && !m.target.parentElement?.closest('.uhr') && !m.target.closest?.('.uhr b, #gmUhr'))) neu(); }) // die Uhr zählt nur, sie braucht keinen anderen Platz
+      .observe(el, { subtree: true, childList: true, characterData: true, attributes: true, attributeOldValue: true, attributeFilter: ['hidden', 'class'] });
     addEventListener('resize', neu);
     ['load', 'error', 'toggle'].forEach(t => el.addEventListener(t, neu, true)); // Bilder haben erst nach dem Laden eine Höhe
     document.fonts?.ready.then(neu);
@@ -985,6 +1071,60 @@
       <h2 class="tuttitel">${esc(f.e)} ${esc(f.t)}</h2>
       <p class="tuttext">${f.x}</p></div>`;
   }
+
+  /* ————— Show-Bausteine, auch für Handys und TV (abraeumen-online.js) ————— */
+  // Große Ansage quer über den Bildschirm. Mehrere kommen nacheinander, 'sofort' (Buzzer) drängelt sich vor
+  function banner(html, art = '', farbe = '') {
+    const jetzt = performance.now(), sofort = art.includes('sofort');
+    if (sofort) document.querySelectorAll('.banner').forEach(b => b.remove());
+    const warten = sofort ? 0 : Math.max(0, (banner.frei || 0) - jetzt);
+    if (warten > 4000) return; // zu alt, bis es dran wäre
+    banner.frei = jetzt + warten + 1700;
+    setTimeout(() => {
+      const el = document.createElement('div');
+      el.className = `banner ${art}`;
+      if (farbe) el.style.setProperty('--c', farbe);
+      el.innerHTML = `<div>${html}</div>`;
+      document.body.append(el);
+      setTimeout(() => el.remove(), 1900);
+    }, warten);
+  }
+  // Feld fliegt vom Brett in die Mitte und dreht sich um. von: Rechteck des Felds, kat: „🏳️ Flaggen“, ueb: Überraschung { e, n, x }
+  function feldFlug(von, wert, kat, ueb) {
+    if (!von?.width || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    const el = document.createElement('div'), [emoji, ...name] = String(kat).split(' ');
+    el.className = `flug${ueb ? ' ueb' : ''}`;
+    el.innerHTML = `<div class="karte3d"><div class="seite">${esc(wert)}</div><div class="seite hinten"><span class="e">${esc(ueb ? ueb.e : emoji)}</span>${esc(ueb ? ueb.n : name.join(' '))}${ueb ? `<small>${esc(ueb.x)}</small>` : ''}</div></div>`;
+    document.body.append(el);
+    const karte = el.firstChild, w = karte.offsetWidth, h = karte.offsetHeight;
+    const start = `translate(${von.left + von.width / 2 - innerWidth / 2}px, ${von.top + von.height / 2 - innerHeight / 2}px) scale(${von.width / w}, ${von.height / h})`;
+    const F = ueb ? [ // kurz zittern, dann aufdecken und stehen lassen
+      { transform: `${start} rotateY(0deg)`, easing: 'cubic-bezier(.2,.8,.3,1)' }, { transform: 'scale(1) rotateY(0deg)', offset: .2 },
+      ...[-5, 5, -6, 6, -7, 7].map((g, i) => ({ transform: `scale(${1 + i * .012}) rotateZ(${g}deg)`, offset: .23 + i * .025 })),
+      { transform: 'scale(1.08) rotateY(0deg)', offset: .38, easing: 'cubic-bezier(.3,.7,.3,1.2)' }, { transform: 'scale(1) rotateY(180deg)', offset: .55 },
+      { transform: 'scale(1.02) rotateY(180deg)', offset: .9, easing: 'ease-in' }, { transform: 'scale(1.7) rotateY(180deg)' }]
+      : [{ transform: `${start} rotateY(0deg)`, easing: 'cubic-bezier(.25,.7,.3,1)' }, { transform: 'scale(1) rotateY(180deg)', offset: .5 },
+        { transform: 'scale(1) rotateY(180deg)', offset: .78, easing: 'ease-in' }, { transform: 'scale(1.5) rotateY(180deg)' }];
+    const dauer = ueb ? 2600 : 950;
+    karte.animate(F, { duration: dauer, fill: 'both' });
+    // Deckkraft auf der Hülle: auf der Karte selbst würde sie das 3D plattdrücken, dann bliebe die Rückseite unsichtbar
+    el.animate([{ opacity: ueb ? 0 : 1 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: ueb ? .9 : .78 }, { opacity: 0 }], { duration: dauer, fill: 'both' });
+    setTimeout(() => el.remove(), dauer + 30); // nicht auf das Ende der Animation warten, die steht in verdeckten Fenstern
+    ton(ueb ? 'ueb' : 'flug');
+    if (ueb) { banner.frei = performance.now() + dauer; navigator.vibrate?.([30, 40, 30, 40, 30, 300, 160]); setTimeout(() => window.fx?.burst('confetti', .5), dauer * .48); }
+    return true;
+  }
+  // Zeitbalken als eine durchgehende Animation statt vieler kleiner Schritte. Jede Sekunde aufrufen: greift nur ein,
+  // wenn der Balken falsch steht (startet er im verdeckten Tab, geht seine Uhr nach dem Zurückkommen vor)
+  function balkenLauf(el, rest, sek) {
+    const soll = Math.max(0, sek * 1000 - rest), alt = el.getAnimations()[0];
+    if (alt && alt.effect.getTiming().duration === sek * 1000 && Math.abs(alt.currentTime - soll) < 400) return;
+    alt?.cancel();
+    el.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: sek * 1000, fill: 'forwards' }).currentTime = soll;
+  }
+  function endspurt(an) { document.documentElement.classList.toggle('endspurt', !!an); }
+  // Index des Teams, das allein vorn liegt, sonst -1
+  function spitze(p) { const max = Math.max(...p), i = p.indexOf(max); return max > 0 && p.lastIndexOf(max) === i ? i : -1; }
 
   /* ————— Hintergrundmusik: im Browser erzeugt, leise. 🎵 neben 🔊, nach jedem Laden aus, unabhängig von 🔊.
      Lobby ruhig, Brett Runde 1 locker, Runde 2 dieselbe Folge höher, schneller und dichter, Finale in Moll mit Ticken.
@@ -1089,7 +1229,7 @@
     if (tv) einpassenBei($('spieler'), () => einpassen($('spieler'), Math.min(innerWidth / 900, 2.4)));
     $('musikBtn').hidden = !tv;
     scrollTo(0, 0);
-    onlineLaden().then(() => abrSpieler(code.toUpperCase(), { $, esc, punkte, ton, rangfolge, ranglisteHtml, siegerHtml, tutorialHtml, musik, tv }))
+    onlineLaden().then(() => abrSpieler(code.toUpperCase(), { $, esc, punkte, ton, rangfolge, ranglisteHtml, siegerHtml, tutorialHtml, musik, banner, feldFlug, balkenLauf, endspurt, spitze, tv }))
       .catch(e => { $('spieler').innerHTML = `<p class="sub">Online geht gerade nicht: ${esc(e.message)}</p>`; });
   }
   const RAUM = new URLSearchParams(location.search).get('raum');
@@ -1208,7 +1348,7 @@
   function musikLage() {
     const id = document.querySelector('.screen.on')?.id, zf = !!(S?.zf && !S.zf.fertig);
     return { 'screen-modus': 'lobby', 'screen-setup': 'lobby', 'screen-tutorial': 'lobby', 'screen-pause': zf ? 'finale' : 'lobby',
-      'screen-finale': 'finale', 'screen-brett': S?.runde ? 'r2' : 'r1', 'screen-frage': zf ? 'finale' : null }[id] ?? null;
+      'screen-finale': 'finale', 'screen-blitz': S?.blitz?.phase === 'laeuft' ? 'finale' : 'lobby', 'screen-brett': S?.runde ? 'r2' : 'r1', 'screen-frage': zf ? 'finale' : null }[id] ?? null;
   }
   function musikNachLage() { musik(window.abrOnline?.tvDa?.() ? null : musikLage()); } // TV da: der spielt sie
   window.musikNeu = musikNachLage;
@@ -1225,14 +1365,18 @@
   function renderSetup() {
     $('teamChips').innerHTML = teamsSetup.map((n, i) =>
       `<span class="chip team" style="--c:${FARBEN[i % FARBEN.length]}">${fotoFeld(n)}${esc(n)}<button class="x" type="button" data-i="${i}" aria-label="${esc(n)} entfernen">×</button></span>`).join('');
-    katChipsZeigen(katsSetup, 'katChips', 'katChipsExtra', 'katZahl');
-    katChipsZeigen(kats2Setup, 'katChips2', 'katChips2Extra', 'katZahl2');
-    if (!kats2Setup.length) $('katZahl2').textContent = 'wie Runde 1';
+    katWahlZeigen('katWahl', katsSetup, 'katZahl');
+    katWahlZeigen('katWahl2', kats2Setup, 'katZahl2');
+    if (!kats2Setup.length) $('katZahl2').textContent = 'dieselben wie Runde 1';
     $('kats2').hidden = UMFANG[umfangSetup].runden.length < 2;
     $('umfangChips').innerHTML = Object.entries(UMFANG).map(([id, u]) =>
       `<button class="chip ${id === umfangSetup ? 'sel' : ''}" data-u="${id}" type="button">${u.name}<small>${u.info}</small></button>`).join('');
     $('teamZahl').textContent = `${teamsSetup.length} / ${FARBEN.length}`;
-    $('startBtn').disabled = teamsSetup.length < 2 || !katsSetup.length; // 1 bis 6 Spalten; Runde 2 leer = wie Runde 1
+    const fehlt = 2 - teamsSetup.length, runden = UMFANG[umfangSetup].runden; // 1 bis 6 Spalten; Runde 2 leer = wie Runde 1
+    $('startBtn').disabled = fehlt > 0 || !katsSetup.length;
+    $('startInfo').textContent = fehlt > 0 ? (fehlt === 2 ? 'Leg mindestens 2 Teams an' : 'Noch 1 Team, dann geht es los')
+      : !katsSetup.length ? 'Such mindestens eine Kategorie aus'
+      : `${teamsSetup.length} Teams · ${runden.reduce((n, w, i) => n + w.length * (i && kats2Setup.length || katsSetup.length), 0)} Fragen`;
     $('teamForm').querySelector('button').disabled = teamsSetup.length >= FARBEN.length;
     lobbyMerken();
   }
@@ -1275,25 +1419,37 @@
     });
   });
   // Kategorie-Auswahl: im Setup und vor Runde 2 (dort mit den bisherigen vorausgewählt)
-  function katChipsZeigen(liste, haupt, extra, zahl) {
-    const chip = k => `<button class="chip ${liste.includes(k.id) ? 'sel' : ''}" data-id="${k.id}" data-tipp="${esc(k.erklaerung || '')}" type="button">${k.emoji} ${esc(k.name)}</button>`;
-    $(haupt).innerHTML = KATS.filter(k => !k.extra).map(chip).join('');
-    $(extra).innerHTML = KATS.filter(k => k.extra).map(chip).join('');
+  // Oben, was auf dem Brett liegt, darunter alle Kategorien nach Themen zum Aufklappen
+  function katWahlZeigen(id, liste, zahl) {
+    const box = $(id), offen = [...box.querySelectorAll('details[open]')].map(d => d.dataset.g), voll = liste.length >= SPALTEN;
+    const karte = k => `<button class="kat ${liste.includes(k.id) ? 'sel' : ''}" type="button" data-id="${k.id}" data-kurz="${k.emoji} ${esc(k.name)}" aria-pressed="${liste.includes(k.id)}" ${voll && !liste.includes(k.id) ? 'disabled' : ''}>
+      <b>${k.emoji} ${esc(k.name)}</b><small>${esc(k.erklaerung || '')}</small></button>`;
+    box.innerHTML = `<div class="gewaehlt">${liste.map(katVon).map(k =>
+        `<button class="chip sel" type="button" data-id="${k.id}" aria-label="${esc(k.name)} entfernen">${k.emoji} ${esc(k.name)} ×</button>`).join('')}
+        <span class="frei">${voll ? 'Brett ist voll. Zum Tauschen erst eine antippen.' : liste.length ? `Noch Platz für ${SPALTEN - liste.length}` : 'Klapp unten ein Thema auf und such dir was aus.'}</span></div>
+      ${GRUPPEN.map(g => {
+        const ks = KATS.filter(k => k.gruppe === g.id).sort((a, b) => g.kats.indexOf(a.id) - g.kats.indexOf(b.id)), an = ks.filter(k => liste.includes(k.id)).length;
+        // vor Runde 2 nur ein Thema auf einmal offen (name), dort muss alles ohne Scrollen passen
+        return `<details class="klapp gruppe" data-g="${g.id}" ${id === 'pauseWahl' ? 'name="pauseGruppe"' : ''} ${offen.includes(g.id) ? 'open' : ''}>
+          <summary><span class="e">${g.emoji}</span><span>${esc(g.name)}</span>${an ? `<span class="an">${an} gewählt</span>` : `<small>${ks.length} Kategorien</small>`}</summary>
+          <div class="kats">${ks.map(karte).join('')}</div></details>`;
+      }).join('')}`;
     $(zahl).textContent = `${liste.length} / ${SPALTEN}`;
   }
   const renderPauseKats = () => {
-    katChipsZeigen(katsSetup, 'pauseKats', 'pauseKatsExtra', 'pauseKatZahl');
+    katWahlZeigen('pauseWahl', katsSetup, 'pauseKatZahl');
     $('weiterRundeBtn').disabled = !katsSetup.length;
   };
   const katKlick = e => {
-    const id = e.target.closest('.chip')?.dataset.id;
+    const knopf = e.target.closest('[data-id]'), id = knopf?.dataset.id;
     if (!id) return;
-    const r2 = !!e.target.closest('#kats2'), liste = r2 ? kats2Setup : katsSetup;
+    const r2 = !!knopf.closest('#kats2'), liste = r2 ? kats2Setup : katsSetup, box = e.currentTarget;
     if (liste.includes(id)) liste.splice(liste.indexOf(id), 1);
     else if (liste.length < SPALTEN) liste.push(id);
     S ? renderPauseKats() : renderSetup();
+    if (knopf.matches('.kat')) box.querySelector(`.kat[data-id="${id}"]`)?.focus({ preventScroll: true }); // Tastatur bleibt an der Stelle
   };
-  ['katChips', 'katChipsExtra', 'katChips2', 'katChips2Extra', 'pauseKats', 'pauseKatsExtra'].forEach(id => $(id).addEventListener('click', katKlick));
+  ['katWahl', 'katWahl2', 'pauseWahl'].forEach(id => $(id).addEventListener('click', katKlick));
   $('zufall2Btn').addEventListener('click', () => {
     kats2Setup = mischen(KATS.filter(k => !k.extra && !katsSetup.includes(k.id)).map(k => k.id)).slice(0, SPALTEN);
     renderSetup();
@@ -1353,6 +1509,9 @@
       streamer: $('streamerIn').checked,
       schwer: $('schwerIn').checked,
       finale: $('finaleIn').checked,
+      action: $('actionIn').checked,
+      mitBlitz: $('blitzIn').checked,
+      wetten: !!window.abrOnline && $('wettenIn').checked,
       zoomFinale: $('zoomFinaleIn').checked,
       online: window.abrOnline?.code || null, // Raumcode, der Raum steht schon seit der Lobby
       timer: $('timerIn').checked ? Math.max(5, +$('timerSek').value || 20) : 0,
@@ -1360,6 +1519,7 @@
       waehlt: Math.floor(Math.random() * teamsSetup.length)
     };
     FRAGEN = {};
+    ueberraschungenVerteilen();
     sichern();
     if (S.streamer) open('?gm', 'abraeumen-gm'); // Gamemaster-Fenster gleich mit öffnen
     if (S.tut != null) return tutorial();
@@ -1406,9 +1566,19 @@
     el.classList.toggle('fokus', hervor >= 0);
     [...el.children].forEach((div, i) => {
       div.classList.toggle('dran', i === hervor);
+      div.classList.toggle('feuer', brennt(i));
+      div.classList.toggle('vorn', i === spitze(S.teams.map(t => t.punkte)));
       div.querySelector('.tag').textContent = tag || '';
     });
     zahlenZeigen();
+  }
+  // Neue Führung ansagen, sobald ein anderes Team allein vorn liegt
+  function fuehrungPruefen() {
+    const v = spitze(S.teams.map(t => t.punkte)), vorher = S.vorn;
+    if (v < 0 || v === vorher) return;
+    S.vorn = v;
+    sichern();
+    if (vorher != null) setTimeout(() => { banner(`<small>Neue Führung</small>👑 ${esc(S?.teams[v]?.name)}`, '', FARBEN[v]); ton('krone'); }, 900);
   }
   function zahlenZeigen() {
     document.querySelectorAll('.teams').forEach(el => [...el.children].forEach((div, i) => {
@@ -1511,6 +1681,10 @@
     if (S.timer) F.push({ d: 'uhr', e: '⏱️', t: 'Die Uhr läuft', x: `<b>${S.timer} Sekunden</b> pro Frage, nach kurzer Zeit zum Vorlesen. Ist sie um, piept es. Manche Kategorien haben eigene Zeiten.` });
     if (online) F.push({ d: 'buzzer', e: '⚡', t: 'Buzzern am Handy', x: 'Brett und Fragen seht ihr auch am Handy. Liegt ein Team falsch, geht der <b>Buzzer</b> auf: Das schnellste Team darf abräumen.' });
     if (online && (j.b || j.k)) F.push({ d: 'joker', e: '🃏', t: 'Joker', x: [j.b && `<b>${j.b}× Buchstaben-Joker</b>: zeigt euch 10 % der Lösung.`, j.k && `<b>${j.k}× Punkte-Klau</b>: setzt ihn, bevor ein anderes Team gewertet ist. Liegt es richtig, bekommt ihr seine Punkte.`].filter(Boolean).join(' ') });
+    if (S.action) F.push({ d: 'kats', e: '🎁', t: 'Überraschungsfelder', x: 'Manche Felder haben es in sich, das seht ihr erst beim Öffnen. Dazu die <b>🔥 Feuer-Serie</b>: Nach 2 richtigen Antworten in Folge bringt jede weitere <b>50 % mehr</b>.',
+      k: Object.values(UEBERRASCHUNGEN).map(u => ({ e: u.e, n: u.n, x: u.x })) });
+    if (S.wetten) F.push({ d: 'finale', e: '👀', t: 'Mitwetten', x: `Ist ein anderes Team dran, tippt ihr am Handy, ob es das schafft. <b>Richtig getippt: 10 % der Punkte.</b> Falsch kostet nichts, ihr habt ${WETT_SEK} Sekunden.` });
+    if (S.mitBlitz) F.push({ d: 'uhr', e: '⚡', t: 'Blitzrunde', x: `Nach Runde 1 hat jedes Team <b>${BLITZ_SEK} Sekunden</b> für so viele Fragen wie möglich. Jede richtige bringt <b>+${punkte(blitzWert())}</b>, falsch kostet nichts.` });
     if (S.runden.length > 1) F.push({ d: 'werte', e: '🚀', t: 'Runde 2: mehr Punkte', x: `Danach geht es um <b>${S.runden.at(-1).map(punkte).join(' · ')}</b> Punkte. Aufholen ist also immer drin.`, w: S.runden.at(-1) });
     if (S.zoomFinale) F.push({ d: 'zoom', e: '🔎', t: 'Zoom-Finale', x: `Nach der letzten Runde zoomen ${ZF_BILDER} Bilder langsam heraus, <b>alle spielen gleichzeitig</b>. Je früher ihr es erkennt, desto mehr Punkte: anfangs ${punkte(zfMax())}. Falsch kostet nichts.` });
     if (S.finale) F.push({ d: 'finale', e: '🏁', t: 'Wett-Finale', x: 'Zum Schluss setzt jedes Team einen Teil seiner Punkte auf eine letzte Frage. <b>Richtig: Einsatz dazu, falsch: Einsatz weg.</b>' });
@@ -1567,8 +1741,62 @@
   }
   $('brett').addEventListener('click', e => {
     const f = e.target.closest('.feld');
-    if (f && !f.disabled) { ton('feld'); oeffnen(f.dataset.k, +f.dataset.w); }
+    if (f && !f.disabled) oeffnen(f.dataset.k, +f.dataset.w, f.getBoundingClientRect());
   });
+
+  /* ————— Ereignismodus (optional, S.action) —————
+     S.ereignis: { feldKey: Art }, pro Runde neu verlost und bis zum Öffnen geheim. Beim offenen Feld steht die Art in S.offen.er.
+     Feuer-Serie: S.teams[i].serie zählt richtige Antworten in Folge, ab 2 brennt das Team und bekommt 50 % mehr. */
+  const UEBERRASCHUNGEN = {
+    doppelt: { e: '💎', n: 'Doppelt', x: 'Gewinn und Verlust zählen doppelt.' },
+    bombe: { e: '💣', n: 'Bombe', x: 'Falsch kostet die vollen Punkte statt der Hälfte.' },
+    sicher: { e: '🛡️', n: 'Ohne Risiko', x: 'Falsch kostet nichts.' },
+    raub: { e: '🏴‍☠️', n: 'Raubzug', x: 'Richtig klaut dem stärksten Gegner zusätzlich die Hälfte der Feldpunkte.' },
+    alle: { e: '📣', n: 'Alle gegen alle', x: 'Jedes Team darf sofort antworten, das schnellste ist dran.' }
+  };
+  function ueberraschungenVerteilen() {
+    if (!S.action) return;
+    const felder = mischen(werte().flatMap(w => S.kats.map(k => feldKey(k, w)))), arten = mischen(Object.keys(UEBERRASCHUNGEN));
+    S.ereignis = Object.fromEntries(felder.slice(0, Math.max(1, Math.round(felder.length * .3))).map((f, i) => {
+      const art = arten[i % arten.length];
+      return [f, art === 'raub' && !S.runde && f.endsWith(`-${werte()[0]}`) ? 'doppelt' : art]; // ganz am Anfang gibt es noch nichts zu klauen
+    }));
+  }
+  function brennt(i) { return !!S?.action && (S.teams[i]?.serie || 0) >= 2; }
+  const gewinn = w => S.offen.er === 'doppelt' ? w * 2 : w;
+  const feuerBonus = (t, w) => !S.offen.zf && brennt(t) ? gewinn(w) / 2 : 0;
+  const verlust = w => S.offen.zf || S.offen.er === 'sicher' ? 0 : S.offen.er === 'doppelt' || S.offen.er === 'bombe' ? w : w / 2;
+  const minus = w => verlust(w) ? `−${punkte(verlust(w))}` : 'kein Abzug';
+  // Raubzug: das Team mit den meisten Punkten außer t; wer nichts hat, kann nichts verlieren
+  const reichstes = t => S.teams.map((x, i) => ({ i, p: x.punkte })).filter(x => x.i !== t && x.p > 0).sort((a, b) => b.p - a.p)[0];
+
+  /* ————— Mitwetten (optional, S.wetten, nur online) —————
+     Solange das Team am Zug überlegt, tippen die anderen am Handy, ob es richtig liegt. Pro Team zählt der erste Tipp,
+     nach WETT_SEK Sekunden ist Schluss, damit niemand die Antwort abwartet. S.offen.wette = { bis, tipps: { team: true|false } } */
+  const WETT_SEK = 12;
+  let wettErgebnis = null; // { gut: [Teams], plus } der letzten Frage
+  const wettWert = w => Math.round(w / 10);
+  function wetteVomHandy(t, d, zeit) { // d: { id, r }, zeit: wann getippt wurde, in der Uhr dieses Geräts
+    const wt = S?.offen?.wette;
+    if (!wt || !aktuell || d.id !== wt.bis || zeit > wt.bis + 500 || !S.teams[t] || t === dranIndex() || S.offen.versucht.length || wt.tipps[t] != null) return;
+    wt.tipps[t] = !!d.r;
+    sichern();
+    renderWetten();
+  }
+  function wettenAuswerten(richtig) {
+    const wt = S.offen?.wette;
+    if (!wt) return;
+    const gut = Object.keys(wt.tipps).map(Number).filter(t => wt.tipps[t] === richtig), plus = wettWert(aktuell.w);
+    gut.forEach(t => { S.teams[t].punkte += plus; zaehl(t, 'tp'); });
+    wettErgebnis = { gut, plus, da: Object.keys(wt.tipps).length };
+    S.offen.wette = null;
+    renderWetten();
+  }
+  function renderWetten() {
+    const wt = S.offen?.wette;
+    $('wetten').innerHTML = wt ? `👀 Mitwetten: ${Object.keys(wt.tipps).length} von ${S.teams.length - 1} Teams haben getippt`
+      : wettErgebnis?.da ? wettErgebnis.gut.length ? `👀 Richtig getippt: ${wettErgebnis.gut.map(teamName).join(', ')} · +${punkte(wettErgebnis.plus)}` : '👀 Niemand hat richtig getippt' : '';
+  }
 
   /* ————— Frage ————— */
   // Wer gewählt hat, antwortet. Liegt das Team falsch, darf ein anderes freiwillig abräumen (S.offen.klauer).
@@ -1582,21 +1810,32 @@
     const fin = S?.fin?.q && !S.fin.fertig && $('screen-finale').classList.contains('on') ? S.fin : null;
     if (fin) return kanal?.postMessage({ kat: `🏁 Wett-Finale · ${katVon(fin.kat).name}`, q: fin.q, a: fin.a,
       info: S.online ? S.teams.map((t, i) => `${t.name}: ${fin.antwort[i] ? `„${fin.antwort[i]}“` : '…'} (Einsatz ${punkte(fin.einsatz[i])})`).join(' · ') : '' });
+    const bl = S?.blitz?.phase === 'laeuft' ? S.blitz : null;
+    if (bl) return kanal?.postMessage({ kat: '⚡ Blitzrunde', q: bl.q, a: bl.a, dran: S.teams[bl.reihe[bl.i]].name, farbe: S.teams[bl.reihe[bl.i]].farbe });
     if (!aktuell) return kanal?.postMessage({});
     const { q, k, w } = aktuell, kat = katVon(k), d = dranIndex();
     const au = $('fMedien').querySelector('audio');
-    kanal?.postMessage({ kat: S.offen?.zf ? '🔎 Zoom-Finale' : `${kat.emoji} ${kat.name}`, wert: S.offen?.zf ? S.offen.zw ?? zfMax() : w, q: q.q, a: q.a, info: q.info, schild: !!q.schild,
+    kanal?.postMessage({ kat: S.offen?.zf ? '🔎 Zoom-Finale' : `${kat.emoji} ${kat.name}${S.offen?.er ? ` · ${UEBERRASCHUNGEN[S.offen.er].e} ${UEBERRASCHUNGEN[S.offen.er].n}` : ''}`, wert: S.offen?.zf ? S.offen.zw ?? zfMax() : w, q: q.q, a: q.a, info: q.info, schild: !!q.schild,
       audio: !!au, musikAn: !!au && !au.paused && !au.ended,
       dran: d >= 0 ? S.teams[d].name : 'Will jemand abräumen?', farbe: d >= 0 ? S.teams[d].farbe : 'var(--gold-hi)' });
   }
 
-  async function oeffnen(k, w) {
+  async function oeffnen(k, w, von) { // von: wo das Feld auf dem Bildschirm liegt
     const gleich = S.offen?.k === k && S.offen?.w === w;
     S.offen = gleich ? S.offen : { k, w, versucht: [], klauer: null, ...(katVon(k).duell && { frei: true }), ...(S.zf && !S.zf.fertig && { zf: true }) };
+    const er = S.ereignis?.[feldKey(k, w)], ueb = !S.offen.zf && UEBERRASCHUNGEN[er];
+    if (ueb && !gleich) {
+      S.offen.er = er;
+      if (er === 'alle') S.offen.frei = true;
+    }
+    if (von) feldFlug(von, punkte(w), `${katVon(k).emoji} ${katVon(k).name}`, ueb) || ton('feld');
+    if (!gleich) wettErgebnis = null;
     sichern();
     const kat = katVon(k);
     aktuell = null;
     $('fKat').textContent = S.offen.zf ? `🔎 Zoom-Finale · Bild ${S.zf.i + 1} von ${ZF_BILDER}` : `${kat.emoji} ${kat.name} · ${punkte(w)} Punkte`;
+    $('fEreignis').textContent = ueb ? `${ueb.e} ${ueb.n}: ${ueb.x}` : '';
+    $('wetten').textContent = '';
     $('fText').textContent = 'Frage wird geladen …';
     $('fText').className = 'frage';
     $('fSub').textContent = '';
@@ -1627,6 +1866,7 @@
     if (S.offen?.k !== k || S.offen?.w !== w) return; // inzwischen woanders
     if (q.bild && q.zoom) q.o ??= `${zufall(25, 75)}% ${zufall(25, 75)}%`; // Ausschnitt fest, sonst springt er nach dem Neuladen
     S.offen.frage = q; // nach dem Neuladen dieselbe Frage statt einer neuen
+    if (S.wetten && !S.offen.wette && !S.offen.frei && !S.offen.versucht.length && S.offen.klauer == null) S.offen.wette = { bis: Date.now() + WETT_SEK * 1000, tipps: {} };
     sichern();
     aktuell = { k, w, q };
     $('fText').textContent = q.q;
@@ -1641,7 +1881,7 @@
     $('fLoesung').innerHTML = esc(q.a) + (q.info ? `<small>${esc(q.info)}</small>` : '') + (q.karte ? karteHtml(q.karte) : '');
     const nr = ++frageNr;
     bildNachweis(q.bild).then(h => { if (h && nr === frageNr) $('fLoesung').insertAdjacentHTML('beforeend', `<small class="nachweis">${h}</small>`); });
-    zoomLauf = S.offen.frei && q.zoom ? { z0: q.zoom, d: ZOOM_DAUER, pos: 0, um: Date.now(), an: false } : null;
+    zoomLauf = katVon(k).duell && q.zoom ? { z0: q.zoom, d: ZOOM_DAUER, pos: 0, um: Date.now(), an: false } : null;
     $('gmZettel').innerHTML = `${esc(q.a)}<small>Nur für dich, vor dem Zeigen wieder zudecken${q.info ? ' · ' + esc(q.info) : ''}</small>`;
     $('aufloesenBtn').hidden = false;
     $('neuFrageBtn').hidden = false;
@@ -1653,7 +1893,7 @@
      Kategorie kann eine eigene Zeit haben (Zahlenreihen 10 s, Kopfrechnen 15 s) ————— */
   let uhrLauf = null, uhrInfo = null; // uhrInfo: { ende, sek } der laufenden Uhr, für die Mitspieler
   const uhrSek = () => aktuell && (katVon(aktuell.k).timer ?? S.timer); // 0 heißt: diese Kategorie nie mit Timer
-  const uhrStop = () => { clearInterval(uhrLauf); uhrLauf = null; $('uhrStopBtn').hidden = true; };
+  const uhrStop = () => { endspurt(false); clearInterval(uhrLauf); uhrLauf = null; $('uhrStopBtn').hidden = true; };
   function uhrBereit(auto = true) {
     uhrStop();
     uhrInfo = null;
@@ -1666,8 +1906,11 @@
     $('uhr').querySelector('b').textContent = '';
     if (!sek || !auto) return;
     const los = Date.now() + 5000;
+    let alt;
     const warten = () => {
       const rest = Math.ceil((los - Date.now()) / 1000);
+      if (rest === alt) return;
+      alt = rest;
       if (rest <= 0) return $('uhrBtn').click();
       $('uhrBtn').textContent = `⏱ ${sek} s · los in ${rest} … (sofort starten)`;
     };
@@ -1684,10 +1927,13 @@
     let zuletzt;
     const schritt = () => {
       const rest = Math.max(0, ende - Date.now()), sekunden = Math.ceil(rest / 1000);
-      balken.style.transform = `scaleX(${rest / sek / 1000})`;
-      zahl.textContent = sekunden;
-      $('uhr').classList.toggle('knapp', sekunden <= 5);
-      if (sekunden !== zuletzt && sekunden <= 5 && sekunden > 0) ton('tick');
+      if (sekunden !== zuletzt) {
+        zahl.textContent = sekunden;
+        balkenLauf(balken, rest, sek);
+        $('uhr').classList.toggle('knapp', sekunden <= 5);
+        endspurt(sekunden <= 5 && sekunden > 0);
+        if (sekunden <= 5 && sekunden > 0) ton('tick');
+      }
       zuletzt = sekunden;
       if (rest) return;
       uhrStop();
@@ -1780,18 +2026,16 @@
   });
 
   /* ————— Zoom-Duell: Bild zoomt heraus, solange niemand antwortet. Handys und TV rechnen mit zoomBei() selbst mit ————— */
-  let zoomLauf = null, zoomTakt = null;
+  let zoomLauf = null;
   function zoomSetzen(an) {
     const zb = $('fMedien').querySelector('.zoombox');
-    clearInterval(zoomTakt);
     if (!zoomLauf || !zb) return;
     const jetzt = Date.now();
     if (zoomLauf.an !== an) Object.assign(zoomLauf, { pos: zoomLauf.pos + (zoomLauf.an ? (jetzt - zoomLauf.um) / 1000 : 0), um: jetzt, an });
     zb.classList.toggle('laeuft', an); // Klasse statt nur Stil: weckt den MutationObserver, der den Mitspielern Bescheid gibt
-    const schritt = () => zb.style.setProperty('--z', zoomBei(zoomLauf, Date.now()));
-    schritt();
-    if (an) zoomTakt = setInterval(schritt, 50);
+    zoomFahrt(zb, zoomLauf, jetzt);
   }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && zoomLauf?.an) zoomSetzen(true); }); // verdeckt gestartet: Stelle nachstellen
 
   // Karte mit Stecknadel aus OpenStreetMap-Kacheln. Alles in Prozent, damit sie mit der Box wächst (Handy, TV-Zoom).
   function karteHtml([lat, lon, z]) {
@@ -1813,10 +2057,10 @@
     $('zug').hidden = false;
     $('zug').style.setProperty('--c', d >= 0 ? S.teams[d].farbe : 'var(--gold-hi)');
     $('zug').innerHTML = (d >= 0 ? `
-      <div class="ansage">${teamName(d)} ${S.offen.klauer != null ? 'will abräumen' : 'ist dran'}</div>
+      <div class="ansage">${teamName(d)} ${S.offen.klauer == null ? 'ist dran' : S.offen.versucht.length || zf ? 'will abräumen' : 'war am schnellsten'}</div>
       <div class="knoepfe">
-        <button class="btn ok" data-r="1">✔ Richtig · +${punkte(w)}</button>
-        <button class="btn nein" data-r="0">✘ Falsch${S.offen.klauer != null ? '' : ' / keine Antwort'} · ${zf ? 'kein Abzug' : `−${punkte(w / 2)}`}</button>
+        <button class="btn ok" data-r="1">✔ Richtig · +${punkte(gewinn(w) + feuerBonus(d, w))}${feuerBonus(d, w) ? ' 🔥' : ''}</button>
+        <button class="btn nein" data-r="0">✘ Falsch${S.offen.klauer != null ? '' : ' / keine Antwort'} · ${minus(w)}</button>
       </div>${klau ? `<div class="klau">🦝 ${teamName(klau.von)} klaut die Punkte, wenn ${teamName(klau.gegen)} richtig liegt</div>` : ''}
       ${klauBar.length ? `<div class="klaubar">🦝 Punkte-Klau setzen für ${klauBar.map(i =>
         `<button class="btn" data-jk="${i}" style="border-color:${S.teams[i].farbe};color:${S.teams[i].farbe}">${esc(S.teams[i].name)} (${restJoker(i, 'k')})</button>`).join('')}</div>` : ''}` : `
@@ -1824,9 +2068,10 @@
       <div class="knoepfe">${uebrig().map(i =>
         `<button class="btn" style="border-color:${S.teams[i].farbe};color:${S.teams[i].farbe}" data-klau="${i}">${esc(S.teams[i].name)}</button>`).join('')}</div>
       <div class="warum">${zf ? `Team antippen, das zuerst dran war. Je früher, desto mehr: anfangs ${punkte(zfMax())}, am Ende ${punkte(zfMax() / 2)}. Falsch kostet nichts, das Team ist nur für dieses Bild raus.`
-        : `${S.offen.frei ? 'Team antippen, das zuerst dran war. ' : 'Freiwillig: '}Wer richtig liegt, bekommt +${punkte(w)}, wer falsch liegt, verliert ${punkte(w / 2)}.`}</div>`)
+        : `${S.offen.frei ? 'Team antippen, das zuerst dran war. ' : 'Freiwillig: '}Richtig gibt +${punkte(gewinn(w))}, falsch: ${minus(w)}.`}</div>`)
       + (schon ? `<div class="schon">Schon falsch: ${schon}</div>` : '');
     $('aufloesenBtn').textContent = d >= 0 && !S.offen.versucht.length || S.offen.frei && !S.offen.versucht.length ? 'Keiner weiß es · Auflösen' : 'Keiner will · Auflösen';
+    renderWetten();
     zoomSetzen(d === -1);
     $('gmBtn').hidden = S.streamer;
     $('gmBtn').textContent = $('gmZettel').hidden ? '👁 Lösung ansehen (nur GM)' : '🙈 Lösung zudecken';
@@ -1850,21 +2095,32 @@
     $('gmZettel').hidden = true; // nach dem Bewerten wieder zu
     if (b.dataset.r === '1') {
       const dieb = S.offen.klau?.gegen === t ? S.offen.klau.von : null, g = dieb ?? t;
-      S.teams[g].punkte += w;
+      const feuer = dieb == null ? feuerBonus(t, w) : 0, opfer = S.offen.er === 'raub' ? reichstes(g) : null, beute = opfer ? Math.min(w / 2, opfer.p) : 0;
+      const plus = gewinn(w) + feuer + beute;
+      S.teams[g].punkte += plus;
+      if (opfer) S.teams[opfer.i].punkte -= beute;
+      if (S.action && !zf) S.teams[t].serie = (S.teams[t].serie || 0) + 1;
+      wettenAuswerten(true);
       zaehl(t, 'r');
-      if (S.offen.klauer != null) zaehl(t, 'ab');
-      if (dieb != null) zaehl(dieb, 'kl', w);
-      if (!(S.stat ||= {}).teuer || w > S.stat.teuer.w) S.stat.teuer = { t, w };
+      if (S.offen.versucht.length) zaehl(t, 'ab');
+      if (dieb != null) zaehl(dieb, 'kl', plus);
+      if (!(S.stat ||= {}).teuer || plus > S.stat.teuer.w) S.stat.teuer = { t: g, w: plus };
+      const zusatz = [feuer && `🔥 davon ${punkte(feuer)} für die Serie`, opfer && `🏴‍☠️ davon ${punkte(beute)} von ${teamName(opfer.i)}`].filter(Boolean).join(' · ');
       window.fx?.burst('coins', w >= 1000 ? 1.5 : 1);
       if (w >= 1000) window.fx?.burst('confetti', .7);
-      ton('richtig');
-      aufloesen(g, dieb != null ? t : null);
+      ton('richtig', S.action ? Math.min(6, S.teams[t].serie || 0) : 0);
+      aufloesen(g, dieb != null ? t : null, plus, zusatz);
       effekt($('zug'), 'richtig');
       effekt($('teams2').children[g], 'jubel');
       if (dieb != null) { effekt($('teams2').children[t], 'patzer'); schwebe(t, '🦝 geklaut', 'minus'); }
-      return schwebe(g, `+${punkte(w)}`, 'plus');
+      if (opfer) { effekt($('teams2').children[opfer.i], 'patzer'); schwebe(opfer.i, `🏴‍☠️ −${punkte(beute)}`, 'minus'); }
+      if (S.action && !zf && S.teams[t].serie === 2) banner(`<small>2 in Folge</small>🔥 ${esc(S.teams[t].name)} brennt!`, '', S.teams[t].farbe), ton('feuer');
+      return schwebe(g, `+${punkte(plus)}`, 'plus');
     }
-    if (!zf) S.teams[t].punkte -= w / 2; // Zoom-Finale: falsch kostet nichts
+    const weg = verlust(w); // Zoom-Finale: falsch kostet nichts
+    S.teams[t].punkte -= weg;
+    if (!zf) S.teams[t].serie = 0;
+    wettenAuswerten(false);
     zaehl(t, 'f');
     S.offen.versucht.push(t);
     S.offen.klauer = null;
@@ -1876,16 +2132,18 @@
     else { sichern(); renderZug(); uhrBereit(false); } // frische Uhr, läuft erst, wenn jemand abräumen will
     effekt($('zug'), 'falsch');
     effekt($('teams2').children[t], 'patzer');
-    schwebe(t, zf ? '✘' : `−${punkte(w / 2)}`, 'minus');
+    schwebe(t, weg ? `−${punkte(weg)}` : '✘', 'minus');
   });
 
   // Lösung für alle aufdecken. gewinner: Team-Index oder -1, wenn keiner richtig lag
   // beklaut: Team, das richtig lag, dessen Punkte aber per Punkte-Klau an gewinner gingen
-  function aufloesen(gewinner, beklaut = null) {
+  // plus: was gewinner bekommt, zusatz: woher Extrapunkte kommen (HTML)
+  function aufloesen(gewinner, beklaut = null, plus = 0, zusatz = '') {
     if (!aktuell) return;
+    wettenAuswerten(false); // noch offen heißt: aufgelöst, ohne dass das Team am Zug richtig lag
+    if (gewinner < 0 && S.offen && dranIndex() >= 0 && !S.offen.zf) S.teams[dranIndex()].serie = 0;
     S.waehlt = (S.waehlt + 1) % S.teams.length; // strikt abwechselnd: nach jeder Frage wählt das nächste Team
     if (!S.weg.includes(feldKey(aktuell.k, aktuell.w))) S.weg.push(feldKey(aktuell.k, aktuell.w)); // Doppeltipp: nur einmal
-    const gw = S.offen?.zw ?? aktuell.w;
     if (S.offen?.zf) S.zf.i++;
     $('zurueckBtn').textContent = !S.offen?.zf ? 'Zurück zum Brett →' : S.zf.i < ZF_BILDER ? 'Nächstes Bild →' : 'Weiter →';
     S.offen = null;
@@ -1898,8 +2156,8 @@
     $('fMedien').querySelector('.zoombox')?.classList.add('auf');
     if (aktuell.q.loesungsbild) $('fMedien').insertAdjacentHTML('beforeend', `<img src="${esc(aktuell.q.loesungsbild)}" alt="">`);
     $('zug').style.setProperty('--c', gewinner >= 0 ? S.teams[gewinner].farbe : 'var(--rule-soft)');
-    $('zug').innerHTML = `<div class="ansage" style="margin:0">${beklaut != null ? `🦝 ${teamName(gewinner)} klaut ${teamName(beklaut)} +${punkte(aktuell.w)}`
-      : gewinner >= 0 ? `${teamName(gewinner)} räumt ab: +${punkte(gw)}` : 'Keiner lag richtig'}</div>`;
+    $('zug').innerHTML = `<div class="ansage" style="margin:0">${beklaut != null ? `🦝 ${teamName(gewinner)} klaut ${teamName(beklaut)} +${punkte(plus)}`
+      : gewinner >= 0 ? `${teamName(gewinner)} räumt ab: +${punkte(plus)}` : 'Keiner lag richtig'}</div>${zusatz ? `<div class="warum">${zusatz}</div>` : ''}`;
     $('gmBtn').hidden = true;
     $('aufloesenBtn').hidden = true;
     $('jokerBtn').hidden = true;
@@ -1910,6 +2168,7 @@
     $('punkteBtn2').hidden = false;
     $('zurueckBtn').hidden = false;
     renderTeams('teams2', gewinner, gewinner >= 0 ? 'räumt ab' : '');
+    fuehrungPruefen();
     aktuell = null;
     gmMelden();
   }
@@ -1946,6 +2205,8 @@
     best('ab', '🧹', 'Abräumer', n => `${n}× abgeräumt, was andere vergeigt haben`);
     best('kl', '🦝', 'Meisterdieb', n => `+${punkte(n)} per Punkte-Klau`);
     if (st.teuer && T[st.teuer.t]) a.push({ e: '💎', titel: 'Teuerste Frage', wer: T[st.teuer.t].name, f: T[st.teuer.t].farbe, was: `${punkte(st.teuer.w)} Punkte geknackt` });
+    best('bl', '⚡', 'Blitzbirne', n => `${n} richtige in der Blitzrunde`);
+    best('tp', '🔮', 'Hellseher', n => `${n}× richtig mitgewettet`);
     best('f', '😬', 'Pechvogel', n => `${n}× daneben`);
     return a;
   }
@@ -2110,10 +2371,107 @@
     oeffnen('zoomduell', w);
   }
 
+  /* ————— Blitzrunde (optional, S.mitBlitz), nach Runde 1 —————
+     S.blitz = { reihe: [Teams, letztes zuerst], i, phase: 'bereit' | 'laeuft' | 'um', n: [richtige je Team], ende, kat, q, sub, a, letzte, fertig }
+     Nur Kategorien, deren Fragen ohne Netz und ohne Bild sofort da sind. */
+  const BLITZ_SEK = 45, BLITZ_KATS = ['kopfrechnen', 'hauptstaedte', 'abk', 'sprichwort', 'reihen', 'emoji'];
+  const blitzWert = () => S.runden[0][0];
+  let blitzTakt = null, blitzZettel = false, blitzLaedt = false;
+  function blitzStart() {
+    S.blitz ||= { reihe: rangfolge(S.teams.map(t => ({ p: t.punkte }))).map(t => t.i).reverse(), i: 0, phase: 'bereit', n: S.teams.map(() => 0) };
+    sichern();
+    zeige('screen-blitz');
+    renderBlitz();
+    if (S.blitz.phase === 'laeuft') blitzUhr(); // nach dem Neuladen läuft die Zeit weiter
+  }
+  async function blitzFrage() {
+    const b = S.blitz, id = mischen(BLITZ_KATS.filter(k => k !== b.kat))[0];
+    const q = await katVon(id).frage(zufall(1, 2), nimmFuer(id), false);
+    Object.assign(b, { kat: id, q: q.q, sub: q.sub || '', a: q.a });
+  }
+  function renderBlitz() {
+    const b = S.blitz, t = b.reihe[b.i], n = b.n[t], letztes = b.i === b.reihe.length - 1;
+    renderTeams('teams5', t, 'ist dran');
+    $('blitzKicker').textContent = `⚡ Blitzrunde · Team ${b.i + 1} von ${b.reihe.length}`;
+    $('blitzUhr').hidden = b.phase !== 'laeuft';
+    const stand = `${n} richtig · +${punkte(n * blitzWert())}`;
+    $('blitzInhalt').innerHTML = b.phase === 'bereit' ? `<div class="gross slam">${teamName(t)}</div>
+        <p class="sub">${BLITZ_SEK} Sekunden, so viele Fragen wie möglich. Jede richtige bringt +${punkte(blitzWert())}, falsch kostet nichts. Wisst ihr es nicht: einfach „weiter“ rufen.</p>
+        <div class="cta-row"><button class="btn primary" type="button" data-bl="start">⚡ Zeit starten</button></div>`
+      : b.phase === 'laeuft' ? `<div class="frage-box"><div class="frage${/[\p{L}\p{N}]/u.test(b.q) ? '' : ' emoji'}">${esc(b.q)}</div><div class="sub">${esc(b.sub)}</div></div>
+        ${blitzZettel && !S.streamer ? `<div class="gmzettel">${esc(b.a)}<small>Nur für dich</small></div>` : ''}
+        <div class="zug" style="--c:${S.teams[t].farbe}"><div class="knoepfe"><button class="btn ok" type="button" data-bl="1">✔ Richtig</button><button class="btn nein" type="button" data-bl="0">✘ Falsch / weiter</button></div></div>
+        <div class="blitzstand">${stand}${b.letzte ? ` · eben: <span class="${b.letzte.ok ? 'ja' : 'nein'}">${b.letzte.ok ? '✔' : '✘'} ${esc(b.letzte.a)}</span>` : ''}</div>
+        ${S.streamer ? '' : `<div class="cta-row"><button class="btn ghost" type="button" data-bl="zettel">${blitzZettel ? '🙈 Lösungen zudecken' : '👁 Lösungen zeigen (nur GM)'}</button></div>`}`
+      : `<div class="gross slam">⏰ Zeit um!</div><div class="ansage">${teamName(t)}: ${stand}</div>
+        ${b.q ? `<p class="sub">Letzte Frage: ${esc(b.q)} <b>${esc(b.a)}</b></p>` : ''}
+        <div class="cta-row">${b.q ? '<button class="btn ok" type="button" data-bl="nach">✔ Letzte Antwort zählt noch</button>' : ''}
+          <button class="btn primary" type="button" data-bl="weiter">${letztes ? 'Weiter →' : 'Nächstes Team →'}</button></div>`;
+    gmMelden();
+  }
+  function blitzUhr() {
+    clearInterval(blitzTakt);
+    const el = $('blitzUhr'), zahl = el.querySelector('b'), balken = el.querySelector('i');
+    let zuletzt = null;
+    const schritt = () => {
+      const b = S?.blitz;
+      if (b?.phase !== 'laeuft') return clearInterval(blitzTakt);
+      const rest = Math.max(0, b.ende - Date.now()), s = Math.ceil(rest / 1000);
+      if (s !== zuletzt) { zahl.textContent = s; balkenLauf(balken, rest, BLITZ_SEK); el.classList.toggle('knapp', s <= 10); endspurt(s <= 10 && s > 0); if (s <= 10 && s > 0) ton(s <= 5 ? 'tick' : 'herz'); zuletzt = s; }
+      if (rest) return;
+      clearInterval(blitzTakt);
+      b.phase = 'um';
+      sichern();
+      ton('um');
+      navigator.vibrate?.([200, 100, 200]);
+      renderBlitz();
+      fuehrungPruefen();
+      musikNachLage();
+    };
+    blitzTakt = setInterval(schritt, 100);
+    schritt();
+  }
+  function blitzRichtig(t) {
+    S.blitz.n[t]++;
+    S.teams[t].punkte += blitzWert();
+    zaehl(t, 'bl');
+    S.blitz.folge = (S.blitz.folge || 0) + 1; // jede weitere in Folge klingt höher
+    ton('richtig', Math.min(12, S.blitz.folge - 1));
+    window.fx?.burst('coins', .4);
+  }
+  $('blitzInhalt').addEventListener('click', async e => {
+    const b = S?.blitz, was = e.target.closest('[data-bl]')?.dataset.bl;
+    if (!b || !was || blitzLaedt) return;
+    const t = b.reihe[b.i];
+    if (was === 'zettel') { blitzZettel = !blitzZettel; return renderBlitz(); }
+    if (was === 'nach') { blitzRichtig(t); b.q = null; }
+    if (was === 'weiter') {
+      Object.assign(b, { i: b.i + 1, phase: 'bereit', q: null, letzte: null });
+      if (b.i >= b.reihe.length) { b.fertig = true; sichern(); return rundeVorbei(); }
+    }
+    if (was === 'start' || was === '1' || was === '0') {
+      if (was === '1') blitzRichtig(t);
+      if (was === '0') { b.folge = 0; ton('feld'); }
+      if (was === 'start') b.folge = 0;
+      if (was !== 'start') b.letzte = { a: b.a, ok: was === '1' };
+      blitzLaedt = true;
+      try { await blitzFrage(); } finally { blitzLaedt = false; }
+      if (was === 'start') { Object.assign(b, { phase: 'laeuft', ende: Date.now() + BLITZ_SEK * 1000 }); blitzUhr(); musikNachLage(); }
+    }
+    sichern();
+    renderBlitz();
+  });
+  // Was Handys und TV sehen: die Lösung erst, wenn die Frage durch ist
+  function blitzStand() {
+    const b = S.blitz, t = b.reihe[b.i];
+    return { phase: b.phase, t, n: b.n[t], plus: b.n[t] * blitzWert(), wert: blitzWert(), sek: BLITZ_SEK, q: b.phase === 'laeuft' ? b.q : '', sub: b.sub || '', letzte: b.letzte || null, folge: b.folge || 0 };
+  }
+
   /* ————— Rundenende und Sieg ————— */
   function rundeVorbei() {
     kanal?.postMessage({});
     const letzte = S.runde >= S.runden.length - 1;
+    if (S.mitBlitz && !S.runde && !S.blitz?.fertig) return blitzStart();
     if (letzte && S.zoomFinale && !S.zf?.fertig) return zoomFinale();
     if (letzte && S.finale && !S.fin?.fertig) return finaleStart();
     if (S.runde < S.runden.length - 1) {
@@ -2141,6 +2499,7 @@
     S.kats = KATS.filter(k => katsSetup.includes(k.id)).map(k => k.id);
     S.runde++;
     S.weg = [];
+    ueberraschungenVerteilen();
     sichern();
     brett();
   });
@@ -2176,20 +2535,20 @@
     if (!S?.streamer || !kanal) return;
     const screen = document.querySelector('.screen.on');
     const knoepfe = [...screen.querySelectorAll('button')].filter(b =>
-      (b.offsetParent || b.classList.contains('gmnur') && !b.closest('[hidden]')) && !b.closest('.teams') && b.id !== 'abbrechenBtn' && !b.classList.contains('punkteBtn')); // die öffnen Dialoge im Spielfenster
+      (b.offsetParent || b.closest('details.gruppe') || b.classList.contains('gmnur') && !b.closest('[hidden]')) && !b.closest('.teams') && b.id !== 'abbrechenBtn' && !b.classList.contains('punkteBtn')); // die öffnen Dialoge im Spielfenster
     document.querySelectorAll('[data-gm]').forEach(b => { delete b.dataset.gm; }); // alte Nummern an inzwischen versteckten Knöpfen weg
     knoepfe.forEach((b, i) => { b.dataset.gm = i; });
     kanal.postMessage({
-      knoepfe: knoepfe.map(b => ({ t: b.textContent.trim(), c: b.className, s: b.getAttribute('style') || '', d: b.disabled, feld: b.classList.contains('feld') })),
+      knoepfe: knoepfe.map(b => ({ t: b.dataset.kurz || b.textContent.trim(), c: b.className, s: b.getAttribute('style') || '', d: b.disabled, feld: b.classList.contains('feld') })),
       kopf: screen.id === 'screen-brett' ? [...$('brett').querySelectorAll('.kopf')].map(k => k.textContent.trim()) : null,
-      uhr: screen.id === 'screen-frage' && !$('uhr').hidden ? $('uhr').querySelector('b').textContent : '',
+      uhr: screen.id === 'screen-frage' && !$('uhr').hidden ? $('uhr').querySelector('b').textContent : screen.id === 'screen-blitz' && !$('blitzUhr').hidden ? $('blitzUhr').querySelector('b').textContent : '',
       wer: screen.id === 'screen-brett' ? $('wer').textContent : '',
       teams: S.teams.map(t => [t.name, t.farbe, t.punkte])
     });
   }
   let sendePlan;
-  new MutationObserver(() => { clearTimeout(sendePlan); sendePlan = setTimeout(() => { knoepfeSenden(); window.abrOnline?.senden(); }, 80); })
-    .observe(document.querySelector('main'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'disabled', 'class'] });
+  new MutationObserver(rs => { if (!rs.some(aendertWas)) return; clearTimeout(sendePlan); sendePlan = setTimeout(() => { knoepfeSenden(); window.abrOnline?.senden(); }, 80); })
+    .observe(document.querySelector('main'), { subtree: true, childList: true, characterData: true, attributes: true, attributeOldValue: true, attributeFilter: ['hidden', 'disabled', 'class'] });
 
   // Spielfenster im laufenden Spiel ohne Scrollen. Handys haben ihr eigenes Layout, Startseite und Setup scrollen normal
   einpassenBei(document.querySelector('main'), () => {
@@ -2210,7 +2569,8 @@
     },
     get lobbyCode() { try { return JSON.parse(sessionStorage.getItem(LOBBY))?.code || null; } catch { return null; } },
     get lobbyTeams() { return teamsSetup.map((name, i) => ({ name, farbe: FARBEN[i % FARBEN.length] })); },
-    dranIndex, uebrig, katVon, werte, sichern, ton, esc, punkte, $, joker, jokerOk, awards, finaleVomHandy, finaleStand, tutorialFolien, musikLage
+    dranIndex, uebrig, katVon, werte, sichern, ton, esc, punkte, $, joker, jokerOk, awards, finaleVomHandy, finaleStand, tutorialFolien, musikLage,
+    brennt, blitzStand, wetteVomHandy, wettWert, get wettErgebnis() { return wettErgebnis; }, UEBERRASCHUNGEN
   };
   function onlineStarten() {
     onlineLaden().then(() => abrHost(ABR)).then(lobbyMerken).catch(e => alert(`Der Online-Raum geht gerade nicht: ${e.message}`));

@@ -7,7 +7,8 @@
 //    sonst höchstens 5 (Zuordnung: STUFE und STUFE_NORMAL in abraeumen.html).
 //    nimm(liste): zufälliges Element, das in diesem Spiel noch nicht dran war (und möglichst auch in
 //    früheren Spielen nicht, das merkt sich der Browser).
-//    extra: true  → steht im Setup unter „Erweitert“ und wird nicht zufällig gewählt.
+//    extra: true  → wird nie zufällig gewählt, nur von Hand (Fragen aus „Der Dümmste fliegt“).
+//    Im Setup stehen die Kategorien nach Themen sortiert: Zuordnung in GRUPPEN unten.
 //    Kurze Erklärung (erscheint beim Drüberfahren im Setup und auf dem Brett): in ERKLAERUNGEN unten.
 //
 // Für eine Kategorie aus einer Liste reicht meist:
@@ -331,11 +332,17 @@ const WETTER_TOLERANZ = 4; // °C, gilt für alle Punktwerte
 
 /* ————— Wikipedia-Bilder: Titel des deutschen Artikels oder [Titel, Antwort], bekannteste zuerst ————— */
 const wikiEintrag = e => Array.isArray(e) ? e : [e, e.replace(/_/g, ' ')];
+// Originalfotos haben oft 4 bis 8 MB, das dauert auf Handys ewig. In der Breite b sind es ein paar hundert KB.
+// Wikimedia hat feste Breiten (330, 500, 960, 1280, 1920), Bilder kleiner als b gibt es nur als Original.
+function passend(original, klein, b) {
+  if (!original) return klein;
+  return klein && original.width > b && /\/\d+px-/.test(klein) ? klein.replace(/\/\d+px-/, `/${b}px-`) : original.source;
+}
 async function wikiBilder(titel) {
   const d = await holeJSON(`https://de.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(titel)}`);
-  const bild = d.originalimage?.source || d.thumbnail?.source;
+  const bild = passend(d.originalimage, d.thumbnail?.source, 960);
   if (!bild) throw new Error(`Kein Bild bei ${titel}`);
-  return { bild, klein: d.thumbnail?.source || bild };
+  return { bild, gross: passend(d.originalimage, d.thumbnail?.source, 1920), klein: d.thumbnail?.source || bild };
 }
 const wikiBild = async titel => (await wikiBilder(titel)).bild;
 
@@ -347,6 +354,23 @@ const wikiBild = async titel => (await wikiBilder(titel)).bild;
 // In d Sekunden von z0 auf 1, gleichmäßig fürs Auge (exponentiell).
 const ZOOM_DAUER = 30;
 const zoomBei = (zl, jetzt) => zl.z0 ** (1 - Math.min(1, (zl.pos + (zl.an ? (jetzt - zl.um) / 1000 : 0)) / zl.d));
+// Zoomt die Zoombox als fertige Animation: läuft flüssig in der Grafikkarte statt 20-mal pro Sekunde per Skript.
+function zoomFahrt(zb, zl, jetzt) {
+  zoomHalt(zb);
+  zb.style.setProperty('--z', zoomBei(zl, jetzt));
+  const rest = zl.d * 1000 - zl.pos * 1000 - (jetzt - zl.um), img = zb.querySelector('img');
+  if (!zl.an || rest <= 0 || !img) return;
+  zb.fahrt = img.animate(Array.from({ length: 41 }, (_, i) => ({ transform: `scale(${zoomBei(zl, jetzt + rest * i / 40)})` })), { duration: rest, fill: 'forwards' });
+}
+// Anhalten, wo das Bild gerade ist, damit das Aufdecken von dort weiterzoomt
+function zoomHalt(zb) {
+  if (!zb.fahrt) return;
+  const img = zb.querySelector('img');
+  if (img) zb.style.setProperty('--z', new DOMMatrix(getComputedStyle(img).transform).a);
+  zb.fahrt.cancel();
+  zb.fahrt = null;
+  img?.offsetWidth;
+}
 async function guteStelle(src, zoom) {
   const img = new Image();
   img.crossOrigin = 'anonymous'; // Wikimedia erlaubt das, sonst ließe sich das Bild nicht auslesen
@@ -1202,13 +1226,13 @@ const KATEGORIEN = [
   listenKategorie('orte', 'Wo ist das?', '🗽', ORTE, async ([titel, name]) =>
     ({ q: 'Was ist das?', sub: 'Der Name reicht.', a: name, bild: await wikiBild(titel) })),
   listenKategorie('nah', 'Ganz nah dran', '🔍', NAH, async ([titel, name], stufe) => {
-    const { bild, klein } = await wikiBilder(titel), zoom = [4, 5, 6, 7, 8, 9, 10, 12][stufe - 1];
+    const { gross: bild, klein } = await wikiBilder(titel), zoom = [4, 5, 6, 7, 8, 9, 10, 12][stufe - 1];
     const o = await guteStelle(klein, zoom).catch(() => undefined); // klappt das nicht, wählt abraeumen.html zufällig
     return { q: 'Was ist das?', sub: 'Ein Tier oder ein berühmter Ort, ganz nah herangezoomt.', a: name, bild, zoom, o };
   }),
   // Wie „Ganz nah dran“, aber das Bild zoomt langsam heraus und alle Teams dürfen: wer zuerst buzzert oder reinruft
   { ...listenKategorie('zoomduell', 'Zoom-Duell', '🔎', NAH, async ([titel, name], stufe) => {
-    const { bild, klein } = await wikiBilder(titel), zoom = [8, 10, 12, 14, 16, 18, 20, 24][stufe - 1];
+    const { gross: bild, klein } = await wikiBilder(titel), zoom = [8, 10, 12, 14, 16, 18, 20, 24][stufe - 1];
     const o = await guteStelle(klein, zoom).catch(() => undefined);
     return { q: 'Was ist das?', sub: 'Das Bild zoomt heraus. Wer es zuerst erkennt, buzzert oder ruft rein.', a: name, bild, zoom, o };
   }), duell: true, timer: 0, joker: false },
@@ -1301,3 +1325,14 @@ const ERKLAERUNGEN = {
   schaetzen: 'Eine Schätzfrage: Wer nah genug dran ist, liegt richtig. Aus „Der Dümmste fliegt“.'
 };
 KATEGORIEN.forEach(k => { k.erklaerung ??= ERKLAERUNGEN[k.id]; });
+
+// Aufklappbare Themen im Setup. Was hier fehlt, landet in der ersten Gruppe.
+const GRUPPEN = [
+  { id: 'wissen', name: 'Allgemeinwissen', emoji: '🧠', kats: ['wissen', 'alltag', 'elemente', 'phobien'] },
+  { id: 'zahlen', name: 'Zahlen & Jahre', emoji: '🔢', kats: ['kopfrechnen', 'reihen', 'jahr', 'zuerst', 'preis', 'wetter', 'schaetzen'] },
+  { id: 'welt', name: 'Länder & Orte', emoji: '🌍', kats: ['flaggen', 'umrisse', 'hauptstaedte', 'orte', 'kennzeichen'] },
+  { id: 'bilder', name: 'Tiere & Bilderrätsel', emoji: '🖼️', kats: ['tiere', 'hunde', 'nah', 'wofuer'] },
+  { id: 'pop', name: 'Musik, Film & Games', emoji: '🎬', kats: ['songs', 'leute', 'emoji', 'spiele', 'pokemon', 'popsport'] },
+  { id: 'sprache', name: 'Wörter & Sprache', emoji: '💬', kats: ['buchstaben', 'sprichwort', 'abk', 'sprachen'] }
+];
+KATEGORIEN.forEach(k => { k.gruppe = (GRUPPEN.find(g => g.kats.includes(k.id)) || GRUPPEN[0]).id; });

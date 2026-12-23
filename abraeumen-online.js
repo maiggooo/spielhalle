@@ -16,6 +16,16 @@ function serverUhr() {
   return uhr;
 }
 
+// War das Handy gesperrt oder eine andere App vorn, ist die Verbindung oft tot, ohne dass es jemand merkt: Man sieht
+// einen alten Stand und Buzzes hängen fest. Beim Zurückkommen deshalb gleich neu verbinden.
+let wegSeit = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return void (wegSeit = Date.now());
+  if (Date.now() - wegSeit < 3000 || !firebase.apps.length) return;
+  firebase.database().goOffline();
+  firebase.database().goOnline();
+});
+
 /* ————— Host: GM-Gerät ————— */
 async function abrHost(A) {
   const { $, esc } = A;
@@ -66,7 +76,7 @@ async function abrHost(A) {
   function zustand() {
     if (!A.S) return { screen: 'lobby', teams: A.lobbyTeams.map(t => ({ n: t.name, f: t.farbe, p: 0 })), kats: A.lobbyKats, bgm: A.musikLage() };
     const S = A.S, screen = document.querySelector('.screen.on')?.id.replace('screen-', '') || 'setup';
-    const st = { screen, bgm: A.musikLage(), teams: S.teams.map(t => ({ n: t.name, f: t.farbe, p: t.punkte, ...(t.joker && { j: t.joker }) })), waehlt: S.waehlt };
+    const st = { screen, bgm: A.musikLage(), teams: S.teams.map(t => ({ n: t.name, f: t.farbe, p: t.punkte, ...(t.joker && { j: t.joker }), ...(A.brennt(S.teams.indexOf(t)) && { fe: 1 }) })), waehlt: S.waehlt };
     if (screen === 'brett') st.brett = {
       kats: S.kats.map(id => { const k = A.katVon(id); return `${k.emoji} ${k.name}`; }),
       werte: A.werte(), zu: A.werte().map(w => S.kats.map(k => S.weg.includes(`${S.runde}-${k}-${w}`) ? 1 : 0).join('')), // je Zeile: 1 = schon gespielt
@@ -84,7 +94,12 @@ async function abrHost(A) {
         dran: $('zug').hidden ? '' : $('zug').querySelector('.ansage')?.textContent || '',
         farbe: $('zug').style.getPropertyValue('--c') || ''
       };
+      if (S.offen && !S.offen.zf) st.frage.feld = [A.werte().indexOf(S.offen.w), S.kats.indexOf(S.offen.k)]; // Zeile, Spalte: das Feld fliegt vom Brett nach vorn
+      if (A.wettErgebnis?.da) st.frage.wettErg = A.wettErgebnis;
+      if (S.offen?.er) st.frage.er = A.UEBERRASCHUNGEN[S.offen.er];
       if (S.offen && A.aktuell) {
+        const wt = S.offen.wette;
+        if (wt) st.frage.wette = { id: wt.bis, ende: wt.bis + uhr.versatz, w: A.wettWert(A.aktuell.w), da: Object.keys(wt.tipps).map(Number) }; // wer getippt hat, nicht was
         st.frage.dranI = A.dranIndex();
         st.frage.klau = S.offen.klau || null;
         st.frage.ev = S.offen.ev || null;
@@ -97,6 +112,10 @@ async function abrHost(A) {
       if (A.uhr && !$('uhr').hidden) st.uhr = { ende: A.uhr.ende + uhr.versatz, sek: A.uhr.sek };
       if (A.zoomLauf && zb) { st.frage.zl = { ...A.zoomLauf, um: A.zoomLauf.um + uhr.versatz }; st.frage.zoom = st.frage.zoom.replace(/--z:[^;]*/, `--z:${A.zoomLauf.z0}`); } // Stand fest, die Handys rechnen selbst
       if (musik && au && musik.src === au.src) st.frage.musik = musik;
+    }
+    if (screen === 'blitz' && S.blitz && !S.blitz.fertig) {
+      st.blitz = A.blitzStand();
+      if (S.blitz.phase === 'laeuft') st.uhr = { ende: S.blitz.ende + uhr.versatz, sek: st.blitz.sek };
     }
     if (screen === 'finale' && S.fin) st.fin = A.finaleStand();
     if (screen === 'tutorial' && S.tut != null) { const f = A.tutorialFolien(); st.tut = { i: Math.min(S.tut, f.length - 1), f }; }
@@ -219,12 +238,20 @@ async function abrHost(A) {
       .sort((a, b) => a.data.fin.n - b.data.fin.n).forEach(p => A.finaleVomHandy(p.data.team, p.data.fin));
   }
 
+  // Mitwetten: { id, r, t } vom Handy, früheste zuerst, denn pro Team zählt der erste Tipp
+  function wettenPruefen() {
+    if (!A.S?.offen?.wette) return;
+    mitspieler().map(([, p]) => p.data).filter(d => d?.wette && Number.isInteger(d.team))
+      .sort((a, b) => a.wette.t - b.wette.t).forEach(d => A.wetteVomHandy(d.team, d.wette, d.wette.t - uhr.versatz));
+  }
+
   mp.onChange(r => {
     if (!r) return;
     raum = r;
     buzzPruefen();
     jokerPruefen();
     finalePruefen();
+    wettenPruefen();
     raumZeigen();
   });
 
@@ -248,7 +275,7 @@ async function abrHost(A) {
 
 /* ————— Mitspieler ————— */
 async function abrSpieler(code, H) {
-  const { $, esc, punkte, ton } = H;
+  const { $, esc, punkte, ton, banner, balkenLauf, endspurt } = H;
   const box = $('spieler');
   // H außerdem: rangfolge, ranglisteHtml, siegerHtml (siehe abraeumen.html)
   const mp = Multiplayer.create(ONLINE_SPIEL, { maxPlayers: 40 });
@@ -258,6 +285,7 @@ async function abrSpieler(code, H) {
   let ich = null;
   if (tv) ich = { name: '📺 TV', team: null };
   else try { const m = JSON.parse(localStorage.getItem(MERK)); if (m && Date.now() - (m.zeit || 0) < 12 * 3600e3) ich = m; } catch {}
+  let meinTipp = null, wettTakt = null; // Mitwetten: { id, r } dieses Handys
   let finMein = null; // was dieses Handy fürs Wett-Finale geschickt hat: { id, e, a, n }
   let st = null, raum = null, fotos = [], fotosPrivat = null, meinBuzz = null, alteTeams = null, medienKey = '', musikKey = '', umGemeldet = 0;
 
@@ -295,6 +323,7 @@ async function abrSpieler(code, H) {
 
   async function beitreten(name) {
     box.innerHTML = '<p class="sub">Verbinde …</p>';
+    altBild = '';
     try { await mp.join(code, name); }
     catch (e) { return beitretenForm(e.message === 'Raum nicht gefunden' ? `Raum ${code} gibt es nicht (mehr). Code richtig?` : e.message); }
     ich = { name, team: ich?.team ?? null, teamName: ich?.teamName ?? null };
@@ -306,11 +335,27 @@ async function abrSpieler(code, H) {
       st = r?.state?.spiel || null;
       if (st) st.teams ??= []; // Firebase speichert leere Listen nicht
       fotos = fotosPrivat || r?.state?.fotos || [];
+      nachtragen();
       zeichnen();
     });
     // Fotos liegen getrennt vom Raum, nur mit dem Code lesbar (siehe abrHost)
     firebase.database().ref(`games/${ONLINE_SPIEL}/fotos/${code}`).on('value',
       s => { fotosPrivat = s.val(); if (fotosPrivat) { fotos = fotosPrivat; zeichnen(); } }, () => {});
+  }
+  // Bei jedem Verbindungsabbruch löscht Firebase den Spieler samt Team und Buzz, zurück kommt nur der Name.
+  // Ohne Team zählt der GM keinen Buzz. Deshalb alles, was im Raum fehlt, noch einmal schicken.
+  function nachtragen() {
+    const p = raum?.players?.[mp.me];
+    if (!p) return; // multiplayer.js meldet uns gerade neu an, danach kommt die nächste Änderung
+    const d = p.data || {}, neu = {};
+    if (tv) { if (!d.tv) neu.tv = true; }
+    else {
+      if (Number.isInteger(ich.team) && d.team !== ich.team) neu.team = ich.team;
+      if (st?.buzz && meinBuzz === st.buzz.n && d.buzz?.n !== meinBuzz) neu.buzz = { n: meinBuzz, t: Multiplayer.NOW() };
+      if (meinTipp && st?.frage?.wette?.id === meinTipp.id && d.wette?.id !== meinTipp.id) neu.wette = { ...meinTipp, t: Multiplayer.NOW() };
+      if (finMein && st?.screen === 'finale' && d.fin?.id !== finMein.id) neu.fin = finMein;
+    }
+    if (Object.keys(neu).length) mp.setMine(neu).catch(() => {});
   }
   function merken() { if (!tv) localStorage.setItem(MERK, JSON.stringify({ ...ich, zeit: Date.now() })); }
   function teamSetzen(i) {
@@ -355,11 +400,12 @@ async function abrSpieler(code, H) {
 
   // Wer ist gerade dran: auf dem Brett das wählende Team, bei der Frage das mit der Farbe der Ansage
   const aktivesTeam = () => st.screen === 'brett' ? st.waehlt
+    : st.screen === 'blitz' ? st.blitz?.t ?? -1
     : st.screen !== 'frage' ? -1
     : st.frage?.dranI ?? (st.frage?.farbe ? st.teams.findIndex(t => t.f === st.frage.farbe) : -1);
 
   // Animationen nur beim Wechsel der Ansicht, nicht bei jedem Neuzeichnen (das passiert bei jeder Änderung im Raum)
-  let letzteAnsicht = '', altZu = null, altLoesung = null, altBuzzN = null, altBuzzer = '', jubelEnde = '', altEv;
+  let letzteAnsicht = '', altZu = null, altLoesung = null, altBuzzN = null, altBuzzer = '', jubelEnde = '', altEv, altUeb = '';
 
   // Ist der GM weg (Handy gesperrt, Tab zu), steht sonst einfach alles still
   function gmHinweis(an) {
@@ -368,13 +414,24 @@ async function abrSpieler(code, H) {
     if (!an) el?.remove();
   }
 
+  // Alles, was man sieht, hängt davon ab. Buzzert oder tippt jemand anders, ändert sich hier meist nichts, dann bleibt die Ansicht stehen
+  let altBild = '', altDran = false;
+  const bildKey = () => JSON.stringify([st, ich, meinBuzz, meinTipp, finMein, fotos.map(f => f.length), !!raum.players?.[raum.hostId], Math.round(versatz / 200),
+    st.screen === 'lobby' && Object.values(raum.players || {}).map(p => [p.name, p.data?.team, p.data?.tv]), st.frage?.wette && st.frage.wette.ende > Date.now() + versatz]);
+  const duDran = (an, farbe) => { box.classList.toggle('duDran', an); if (an) box.style.setProperty('--c', farbe); };
+
   function zeichnen() {
+    if (raum && st && st.screen !== 'zu') {
+      const key = bildKey();
+      if (key === altBild) return;
+      altBild = key;
+    } else { altBild = ''; duDran(false); endspurt(false); }
     gmHinweis(!!raum && !!st && !['zu', 'ende'].includes(st.screen) && !raum.players?.[raum.hostId]);
     if (!raum || st?.screen === 'zu') return void (audio.pause(), tv && H.musik(null), box.innerHTML = '<p class="sub">Der Raum ist zu. Der Gamemaster hat das Spiel beendet.</p>');
     if (!st) return void (box.innerHTML = '<p class="sub">Warte auf den Gamemaster …</p>');
     teamAbgleichen();
     const team = Number.isInteger(ich.team) && st.teams[ich.team] ? ich.team : null;
-    const ansicht = [st.screen, st.brett?.titel, st.frage?.kat, st.frage?.q, st.fin?.phase, st.tut?.i].join('|');
+    const ansicht = [st.screen, st.brett?.titel, st.frage?.kat, st.frage?.q, st.fin?.phase, st.tut?.i, st.blitz?.phase, st.blitz?.t].join('|');
     const neu = ansicht !== letzteAnsicht;
     letzteAnsicht = ansicht;
     const diff = punkteDiff();
@@ -383,13 +440,14 @@ async function abrSpieler(code, H) {
       : `<div class="ich"><span>Raum <b>${esc(code)}</b> · ${esc(ich.name)}${team != null ? ` · <b style="color:${st.teams[team].f}">${esc(st.teams[team].n)}</b>` : ''}</span>
       ${team != null && st.screen !== 'ende' ? '<button class="btn ghost" type="button" data-wechseln style="padding:4px 10px;font-size:11px">Team wechseln</button>' : ''}</div>`;
     const teams = `<div class="teams">${st.teams.map((t, i) =>
-      `<div class="team${i === aktiv ? ' aktiv' : ''}${i === team ? ' mein' : ''}" style="--c:${t.f}">${fotoHtml(i)}<div class="n">${esc(t.n)}</div><div class="p">${punkte(diff ? diff.alt[i] ?? t.p : t.p)}</div>${t.j ? `<div class="jz">🔤${t.j.b || 0} 🦝${t.j.k || 0}</div>` : ''}</div>`).join('')}</div>`;
+      `<div class="team${i === aktiv ? ' aktiv' : ''}${t.fe ? ' feuer' : ''}${i === H.spitze(st.teams.map(x => x.p)) ? ' vorn' : ''}${i === team ? ' mein' : ''}" style="--c:${t.f}">${fotoHtml(i)}<div class="n">${esc(t.n)}</div><div class="p">${punkte(diff ? diff.alt[i] ?? t.p : t.p)}</div>${t.j ? `<div class="jz">🔤${t.j.b || 0} 🦝${t.j.k || 0}</div>` : ''}</div>`).join('')}</div>`;
     let inhalt = '';
     if (st.screen === 'lobby') inhalt = lobby(team);
     else if (team == null && !tv) inhalt = teamWahl();
     else if (st.screen === 'brett' && st.brett) inhalt = brett(st.brett, neu);
     else if (st.screen === 'frage' && st.frage) inhalt = frage(st.frage, team);
     else if (st.screen === 'tutorial' && st.tut?.f?.[st.tut.i]) inhalt = H.tutorialHtml(st.tut.f[st.tut.i], st.tut.i, st.tut.f.length, st.teams, neu);
+    else if (st.screen === 'blitz' && st.blitz) inhalt = blitz(st.blitz, team);
     else if (st.screen === 'finale' && st.fin) inhalt = finale(st.fin, team);
     else if (st.screen === 'pause') inhalt = `<div class="gross slam">Runde vorbei!</div><p class="sub">${esc(st.pause || '')}</p>${rangliste(team)}`;
     else if (st.screen === 'ende') inhalt = ende(team);
@@ -397,6 +455,10 @@ async function abrSpieler(code, H) {
 
     // Medien (Bilder, Audio) nur neu bauen, wenn sie sich ändern, sonst flackert es und Musik bricht ab
     const alteMedien = box.querySelector('#sMedien');
+    // Vom Brett zur Frage: das gewählte Feld merken, bevor es weg ist
+    const [zeile, spalte] = st.screen === 'frage' && st.frage?.feld || [], altesBrett = zeile >= 0 && box.querySelector('.brett');
+    const feld = altesBrett && altesBrett.querySelectorAll('.feld')[zeile * altesBrett.querySelectorAll('.kopf').length + spalte];
+    const flug = feld && [feld.getBoundingClientRect(), feld.textContent, altesBrett.querySelectorAll('.kopf')[spalte].textContent, st.frage.er];
     const tippt = document.activeElement?.id === 'finIn' ? document.activeElement.value : null; // Eingabe überlebt das Neuzeichnen
     box.innerHTML = `<div class="ansicht${neu ? ' neu' : ''}">${tv && st.screen === 'lobby' ? '' : kopf}${st.screen === 'lobby' || st.screen === 'ende' ? '' : teams}${inhalt}</div>`;
     const neueMedien = box.querySelector('#sMedien');
@@ -405,42 +467,54 @@ async function abrSpieler(code, H) {
       if (alteMedien && key === medienKey) neueMedien.replaceWith(alteMedien);
       else { medienKey = key; neueMedien.innerHTML = medien(f); }
       const zb = box.querySelector('#sMedien .zoombox');
-      if (zb) { zb.setAttribute('style', f.zoom); zb.classList.toggle('auf', f.auf); }
+      if (zb && f.auf) { zoomHalt(zb); zb.classList.add('auf'); }
+      else if (zb) { if (!zb.fahrt) zb.setAttribute('style', f.zoom); zb.classList.remove('auf'); }
     }
     zoomZeigen();
     if (tippt != null && $('finIn')) { $('finIn').value = tippt; $('finIn').focus(); }
     if (diff) punkteZeigen(diff, team);
-    if (neu) ansichtNeu(team);
-    ereignisse(team);
+    const geflogen = flug && H.feldFlug(...flug);
+    if (neu) ansichtNeu(team, geflogen);
+    ereignisse(team, geflogen);
+    const binDran = team != null && aktiv === team && !st.frage?.loesung;
+    duDran(binDran, st.teams[team]?.f);
+    if (binDran && !altDran && st.screen === 'brett') { banner('🎯 Ihr wählt!', '', st.teams[team].f); navigator.vibrate?.([60, 40, 60]); }
+    altDran = binDran;
     uhrZeigen();
     musikSteuern();
+    clearTimeout(wettTakt); // Tippzeit vorbei: Knöpfe weg, auch wenn sich sonst nichts tut
+    const rest = st.frage?.wette ? st.frage.wette.ende - Date.now() - versatz : 0;
+    if (rest > 0) wettTakt = setTimeout(zeichnen, rest + 50);
   }
 
   // Beim Wechsel: Ton und ein bisschen Show
-  function ansichtNeu(team) {
-    if (st.screen === 'frage') ton('feld');
+  function ansichtNeu(team, geflogen) {
+    if (st.screen === 'frage' && !geflogen) ton('feld');
     if (st.screen === 'pause') { ton('joker'); window.fx?.burst('confetti', .6); }
     if (st.screen === 'ende') siegerShow(team);
   }
 
   // Lösung, Buzzer auf, wer gebuzzert hat: jeweils einmal ansagen
-  function ereignisse(team) {
+  function ereignisse(team, geflogen) {
     const f = st.screen === 'frage' ? st.frage : null;
     const loesung = f?.loesung || null;
     if (loesung && loesung !== altLoesung) box.querySelector('.loesung')?.classList.add('frisch');
     altLoesung = loesung;
     const n = st.buzz?.n ?? null;
     if (n && n !== altBuzzN && !st.buzz.gesperrt?.includes(team)) {
-      banner('⚡ Buzzer offen!', 'gold');
+      banner('⚡ Buzzer offen!', geflogen ? 'gold' : 'gold sofort'); // bei „Alle gegen alle“ erst das Feld aufdecken
       navigator.vibrate?.([60, 60, 60]);
     }
     altBuzzN = n;
     const wer = st.buzzer && f && !loesung ? `${st.buzzer.name}|${st.buzzer.team}` : '';
     if (wer && wer !== altBuzzer) {
       const t = st.teams[st.buzzer.team];
-      banner(`<small>am schnellsten</small>⚡ ${esc(st.buzzer.name)}`, '', t?.f);
+      banner(`<small>am schnellsten</small>⚡ ${esc(st.buzzer.name)}`, 'sofort', t?.f);
     }
     altBuzzer = wer;
+    const ueb = f?.er ? `${f.kat}|${f.er.n}` : '';
+    if (ueb && ueb !== altUeb && !loesung && !geflogen) { banner(`<small>Überraschungsfeld</small>${esc(f.er.e)} ${esc(f.er.n)}`, 'gold'); navigator.vibrate?.([40, 40, 120]); }
+    altUeb = ueb;
     // Joker: einmal groß ansagen, wer was gesetzt hat
     const ev = f?.ev, id = ev?.id ?? null;
     if (id && altEv !== undefined && id !== altEv) {
@@ -450,16 +524,6 @@ async function abrSpieler(code, H) {
       ton('joker');
     }
     altEv = id;
-  }
-
-  // Große Ansage quer über den Bildschirm, liegt außerhalb von box und übersteht das Neuzeichnen
-  function banner(html, art = '', farbe = '') {
-    const el = document.createElement('div');
-    el.className = `banner ${art}`;
-    if (farbe) el.style.setProperty('--c', farbe);
-    el.innerHTML = `<div>${html}</div>`;
-    document.body.append(el);
-    setTimeout(() => el.remove(), 1900);
   }
 
   function brett(b, neu) {
@@ -491,6 +555,7 @@ async function abrSpieler(code, H) {
     const musikAn = f.musik?.an && !f.loesung;
     return `<div class="frage-box${musikAn ? ' musik' : ''}">
         <div class="kicker">${esc(f.kat)}</div>
+        <div class="ereignis">${f.er ? `${esc(f.er.e)} ${esc(f.er.n)}: ${esc(f.er.x)}` : ''}</div>
         <div class="${esc(f.cls)}">${esc(f.q)}</div>
         <div class="sub">${esc(f.sub)}</div>
         <div class="medien" id="sMedien"></div>
@@ -504,7 +569,36 @@ async function abrSpieler(code, H) {
       ${st.buzz && tv ? '<div class="ansage tvbuzz">⚡ Buzzer offen!</div>' : st.buzz ? (darf
         ? `<button class="buzzer" type="button" data-buzz ${gebuzzert ? 'disabled' : ''}>${gebuzzert ? 'Gebuzzert!' : 'BUZZ!'}</button>`
         : '<p class="sub">Dein Team lag schon falsch, jetzt sind die anderen dran.</p>') : ''}
-      ${jokerLeiste(f, team)}`;
+      ${wetten(f, team)}${jokerLeiste(f, team)}`;
+  }
+
+  // Mitwetten: Schafft es das Team am Zug? Ein Tipp pro Team, nur solange die Zeit läuft
+  function wetten(f, team) {
+    const w = f.wette, name = i => `<b style="color:${esc(st.teams[i]?.f || '')}">${esc(st.teams[i]?.n || '')}</b>`;
+    if (!w) {
+      const erg = f.wettErg;
+      return erg ? `<div class="wetten">👀 ${erg.gut?.length ? `Richtig getippt: ${erg.gut.map(name).join(', ')} · +${punkte(erg.plus)}` : 'Niemand hat richtig getippt'}</div>` : '';
+    }
+    const zeit = w.ende - Date.now() - versatz > 0, da = w.da || [];
+    if (tv) return `<div class="wetten">👀 ${zeit ? 'Mitwetten läuft' : 'Tipps sind zu'}: ${da.length} von ${st.teams.length - 1} Teams haben getippt</div>`;
+    if (team === f.dranI) return '';
+    const mein = meinTipp?.id === w.id ? meinTipp : null;
+    if (mein || da.includes(team)) return `<div class="wetten">👀 ${mein ? `Dein Tipp: ${mein.r ? '👍 schafft es' : '👎 schafft es nicht'}` : 'Dein Team hat schon getippt'}</div>`;
+    return zeit ? `<div class="wetten">👀 Schafft ${name(f.dranI)} das? Richtig getippt: +${punkte(w.w)}
+      <div class="wettknoepfe"><button class="btn ok" type="button" data-wette="1">👍 Schafft es</button><button class="btn nein" type="button" data-wette="0">👎 Schafft es nicht</button></div></div>` : '';
+  }
+
+  // Blitzrunde: alle sehen die Fragen, antworten darf nur das Team am Zug
+  function blitz(b, team) {
+    const t = st.teams[b.t] || {}, mein = b.t === team, name = `<b style="--c:${esc(t.f)}">${esc(t.n)}</b>`;
+    const stand = `${b.n || 0} richtig · +${punkte(b.plus || 0)}`, kopf = '<div class="kicker">⚡ Blitzrunde</div>';
+    if (b.phase === 'bereit') return `${kopf}<div class="gross slam">${mein ? 'Ihr seid dran!' : esc(t.n)}</div>
+      <p class="sub">${b.sek} Sekunden, so viele Fragen wie möglich. Jede richtige bringt +${punkte(b.wert)}, falsch kostet nichts.</p>`;
+    if (b.phase === 'um') return `${kopf}<div class="gross slam">⏰ Zeit um!</div><div class="ansage">${name}: ${stand}</div>`;
+    return `${kopf}<div class="uhr" id="sUhr" hidden><div class="balken"><i></i></div><b></b></div>
+      <div class="frage-box"><div class="frage${/[\p{L}\p{N}]/u.test(b.q) ? '' : ' emoji'}">${esc(b.q)}</div><div class="sub">${esc(b.sub)}</div></div>
+      <div class="ansage">${mein ? 'Laut antworten!' : `${name} antwortet`}</div>
+      <div class="blitzstand">${stand}${b.letzte ? ` · eben: <span class="${b.letzte.ok ? 'ja' : 'nein'}">${b.letzte.ok ? '✔' : '✘'} ${esc(b.letzte.a)}</span>` : ''}</div>`;
   }
 
   // Wett-Finale: erst Einsatz setzen, dann Antwort tippen, am Ende alle Ergebnisse. TV sieht nur, wer schon so weit ist.
@@ -580,7 +674,9 @@ async function abrSpieler(code, H) {
     if (!alt || alt.length !== neu.length || alt.every((p, i) => p === neu[i])) return null;
     return { alt, neu };
   }
+  let vorn = null;
   function punkteZeigen({ alt, neu }, team) {
+    vorn ??= H.spitze(alt) >= 0 ? H.spitze(alt) : null;
     const boxen = box.querySelectorAll('.teams .team');
     neu.forEach((p, i) => {
       if (p === alt[i]) return;
@@ -596,11 +692,15 @@ async function abrSpieler(code, H) {
       el.classList.add(d > 0 ? 'jubel' : 'patzer');
       setTimeout(() => el.classList.remove('jubel', 'patzer'), 1200);
     });
-    const plus = neu.findIndex((p, i) => p > alt[i]), minus = neu.findIndex((p, i) => p < alt[i]);
+    if (st.screen !== 'ende') { // Führungswechsel, in der Blitzrunde erst wenn die Zeit um ist
+      const v = H.spitze(neu);
+      if (v >= 0) { if (vorn != null && v !== vorn && st.screen !== 'blitz') setTimeout(() => { banner(`<small>Neue Führung</small>👑 ${esc(st.teams[v]?.n)}`, '', st.teams[v]?.f); ton('krone'); }, 900); if (st.screen !== 'blitz') vorn = v; }
+    }
+    const plus = neu[team] > alt[team] ? team : neu.findIndex((p, i) => p > alt[i]), minus = neu.findIndex((p, i) => p < alt[i]);
     if (plus >= 0) {
-      ton('richtig');
+      ton('richtig', st.screen === 'blitz' ? Math.min(12, Math.max(0, (st.blitz?.folge || 1) - 1)) : 0);
       navigator.vibrate?.([30, 40, 30]);
-      if (plus === team) { window.fx?.burst('confetti', 1.2); banner(`🎉 +${punkte(neu[plus] - alt[plus])} für euch!`, 'gold'); }
+      if (plus === team) { window.fx?.burst('confetti', st.screen === 'blitz' ? .3 : 1.2); if (st.screen !== 'blitz') banner(`🎉 +${punkte(neu[plus] - alt[plus])} für euch!`, 'gold'); }
       else window.fx?.burst('coins', .8);
     } else if (minus >= 0) {
       ton('falsch');
@@ -610,31 +710,32 @@ async function abrSpieler(code, H) {
   }
 
   // Zoom-Duell: Bild zoomt heraus wie beim GM, gerechnet mit Serverzeit
-  let zoomTakt = null;
   function zoomZeigen() {
-    clearInterval(zoomTakt);
     const zl = st.screen === 'frage' && st.frage?.zl, zb = box.querySelector('#sMedien .zoombox');
     if (!zl || !zb || st.frage.auf) return;
     zb.classList.toggle('laeuft', zl.an);
-    const schritt = () => zb.style.setProperty('--z', zoomBei(zl, Date.now() + versatz));
-    schritt();
-    if (zl.an) zoomTakt = setInterval(schritt, 50);
+    zoomFahrt(zb, zl, Date.now() + versatz);
   }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && st) zoomZeigen(); }); // verdeckt gestartet: Stelle nachstellen
 
   let uhrTakt = null;
   function uhrZeigen() {
     clearInterval(uhrTakt);
-    const u = st.uhr, el = box.querySelector('#sUhr');
+    endspurt(false);
+    const u = st.uhr, el = box.querySelector('#sUhr'), knapp = st.screen === 'blitz' ? 10 : 5;
     if (!u || !el || st.frage?.loesung) return;
     el.hidden = false;
     let zuletzt;
     const schritt = () => {
       const rest = Math.max(0, u.ende - (Date.now() + versatz)), s = Math.ceil(rest / 1000);
-      el.querySelector('i').style.transform = `scaleX(${rest / u.sek / 1000})`;
-      el.querySelector('b').textContent = rest ? s : '⏰ Zeit um!';
-      el.classList.toggle('knapp', s <= 5);
-      el.classList.toggle('um', !rest);
-      if (s !== zuletzt && s <= 5 && s > 0) ton('tick');
+      if (s !== zuletzt) {
+        el.querySelector('b').textContent = rest ? s : '⏰ Zeit um!';
+        balkenLauf(el.querySelector('i'), rest, u.sek);
+        el.classList.toggle('knapp', s <= knapp);
+        el.classList.toggle('um', !rest);
+        endspurt(s <= knapp && s > 0);
+        if (s <= knapp && s > 0) ton(s <= 5 ? 'tick' : 'herz');
+      }
       zuletzt = s;
       if (!rest) {
         clearInterval(uhrTakt);
@@ -672,15 +773,27 @@ async function abrSpieler(code, H) {
       jk.disabled = true;
       return;
     }
-    const b = e.target.closest('[data-buzz]');
-    if (b && st?.buzz && meinBuzz !== st.buzz.n) {
-      meinBuzz = st.buzz.n;
-      mp.setMine({ buzz: { n: st.buzz.n, t: Multiplayer.NOW() } });
-      navigator.vibrate?.(60);
+    const wt = e.target.closest('[data-wette]');
+    if (wt && st?.frage?.wette) {
+      meinTipp = { id: st.frage.wette.id, r: wt.dataset.wette === '1' };
+      mp.setMine({ wette: { ...meinTipp, t: Multiplayer.NOW() } });
+      navigator.vibrate?.(40);
       ton('joker');
-      zeichnen();
+      return zeichnen();
     }
+    buzzern(e);
   });
+  // Buzzer zählt schon beim Aufsetzen des Fingers: schneller, und der Tipp geht nicht verloren, wenn die Ansicht
+  // zwischen Aufsetzen und Loslassen neu gezeichnet wird. Der Klick oben bleibt für die Tastatur.
+  function buzzern(e) {
+    if (tv || !e.target.closest('[data-buzz]') || !st?.buzz || meinBuzz === st.buzz.n) return;
+    meinBuzz = st.buzz.n;
+    mp.setMine({ team: ich.team, buzz: { n: meinBuzz, t: Multiplayer.NOW() } }).catch(() => {}); // abgelehnt: nachtragen() schickt ihn noch einmal
+    navigator.vibrate?.(60);
+    ton('joker');
+    zeichnen();
+  }
+  box.addEventListener('pointerdown', buzzern);
 
   let versatz = 0;
   await mp.ready;

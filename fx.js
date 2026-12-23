@@ -80,21 +80,54 @@
   // 0 Materialien: Rote Kästen werden Lack, goldene Knöpfe Metall, dunkle Felder vertieft.
   // Erkennung über die Farbe, weil jedes Spiel eigene Klassennamen hat. Neue Elemente werden laufend mitgenommen.
   const MAT = { "rgb(142, 22, 34)": "fx-lacquer", "rgb(255, 216, 107)": "fx-gold", "rgb(26, 10, 13)": "fx-sunk", "rgb(255, 255, 255)": "fx-ivory" };
-  function materials() {
-    document.querySelectorAll(".wrap *").forEach(el => {
-      let want = MAT[getComputedStyle(el).backgroundColor];
+  const MATS = Object.values(MAT);
+  // Nur roots und was darin liegt. Erst alles lesen, dann schreiben, sonst rechnet der Browser die Stile nach jedem Element neu.
+  function materials(roots = [document.body]) {
+    const els = new Set();
+    for (const r of roots) {
+      if (!r.isConnected) continue;
+      if (r.matches(".wrap *")) els.add(r);
+      r.querySelectorAll(".wrap *").forEach(el => els.add(el));
+    }
+    const changes = [];
+    for (const el of els) {
+      const st = getComputedStyle(el);
+      let want = MAT[st.backgroundColor];
       // Karten (Rollen, Wizard-Spielkarten, Münzwurf) behalten ihr eigenes Design
-      if (el.closest(".flip-card, .fx-toss") || (want === "fx-ivory" && el.closest(".card"))) want = undefined;
-      for (const cls of Object.values(MAT)) if (el.classList.contains(cls) !== (cls === want)) el.classList.toggle(cls, cls === want);
-      if (want === "fx-gold" && getComputedStyle(el).position === "static") el.style.position = "relative";
+      if (want && (el.closest(".flip-card, .fx-toss") || (want === "fx-ivory" && el.closest(".card")))) want = undefined;
+      const lift = want === "fx-gold" && st.position === "static";
+      if (lift || MATS.some(cls => el.classList.contains(cls) !== (cls === want))) changes.push([el, want, lift]);
+    }
+    for (const [el, want, lift] of changes) {
+      for (const cls of MATS) if (el.classList.contains(cls) !== (cls === want)) el.classList.toggle(cls, cls === want);
+      if (lift) el.style.position = "relative";
+    }
+    observer.takeRecords(); // die eigenen Klassen sind keine Änderung, die wieder geprüft werden muss
+  }
+  // Geänderte Stellen sofort prüfen und nach typischen Farbübergängen (bis ca. 0,4 s) noch einmal
+  let dirty = new Set(), queued = false, allTimer = 0;
+  function later(el) {
+    dirty.add(el);
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      const roots = [...dirty]; dirty.clear(); queued = false;
+      materials(roots);
+      setTimeout(materials, 450, roots);
     });
   }
-  let queued = false;
-  // sofort prüfen und nach typischen Farbübergängen (bis ca. 0,4 s) noch einmal
-  const later = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; materials(); setTimeout(materials, 450); }); } };
+  const observer = new MutationObserver(records => {
+    for (const m of records) {
+      if (m.type === "attributes") later(m.target);
+      else for (const n of m.addedNodes) if (n.nodeType === 1) later(n); // reiner Text (Uhren, Zähler) ändert keine Farben
+    }
+  });
   materials();
-  new MutationObserver(later).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
-  addEventListener("transitionend", later); // Farbwechsel mit Übergang erst am Ende prüfen
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "disabled", "open"] });
+  addEventListener("transitionend", e => { if (/background|^all$/.test(e.propertyName) && e.target.nodeType === 1) later(e.target); }); // Farbwechsel mit Übergang erst am Ende prüfen
+  // Farben, die an :checked, Nachbarn oder style hängen: nach einer Eingabe einmal alles, in Ruhe
+  const all = () => { clearTimeout(allTimer); allTimer = setTimeout(() => (window.requestIdleCallback || (f => f()))(() => materials()), 500); };
+  ["click", "change"].forEach(t => addEventListener(t, all, { passive: true }));
 
   // 1 Neon: Spielname im Kopf jeder Spielseite leuchtet, der hervorgehobene Teil flackert.
   document.querySelectorAll(".mast .brand").forEach(b => { b.classList.add("fx-neon"); b.querySelector("em")?.classList.add("fx-flicker"); });
@@ -119,37 +152,55 @@
   addEventListener("pointerdown", e => { if (e.target.closest("button, .btn, [role=button], a.cell, a.card")) navigator.vibrate?.(10); }, { passive: true });
 
   // 4 Konfetti und Münzregen
-  let cv, cx, parts = [], running = false;
+  let cv, cx, parts = [], running = false, last = 0, slow = 0, coin, dpr = 1, frame = 0, guard = 0;
+  let quality = 1; // sinkt, wenn das Gerät nicht mitkommt, dann fliegt beim nächsten Mal weniger
+  function drawCoin() { // Münze einmal malen und danach nur noch stempeln, Schrift pro Bild wäre teuer
+    coin = document.createElement("canvas"); coin.width = coin.height = 30 * dpr;
+    const c = coin.getContext("2d"); c.scale(dpr, dpr); c.translate(15, 15);
+    c.beginPath(); c.arc(0, 0, 13, 0, 6.3); c.fillStyle = "#E8B83A"; c.fill();
+    c.lineWidth = 3; c.strokeStyle = "#9A6B10"; c.stroke();
+    c.fillStyle = "#FFE9A3"; c.font = "bold 14px Outfit, sans-serif"; c.textAlign = "center"; c.fillText("S", 0, 5);
+  }
   function burst(kind = "confetti", amount = 1) {
-    if (calm) return;
+    if (calm || document.hidden) return; // verdeckt staut sich sonst alles und platzt beim Zurückkommen auf einmal
     if (!cv) { cv = document.createElement("canvas"); cv.id = "fx-canvas"; document.body.appendChild(cv); cx = cv.getContext("2d"); }
-    cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio;
+    if (!running) { // nicht mitten im Regen: Größe setzen leert das Bild. Mehr als 2-fache Auflösung sieht man bei Konfetti nicht
+      dpr = Math.min(2, devicePixelRatio || 1);
+      cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+      cv.style.display = ""; drawCoin();
+    }
     const colors = kind === "boom" ? ["#FF4A1C", "#FFB347", "#FFD86B", "#C8371D", "#fff"] : ["#FFD86B", "#E8B83A", "#C4283A", "#fff", "#2FBF71"];
-    const coins = kind === "coins", n = Math.round((coins ? 60 : 150) * amount);
+    const coins = kind === "coins", n = Math.min(Math.round((coins ? 60 : 150) * amount * quality), 450 - parts.length);
     for (let i = 0; i < n; i++) parts.push({
       coins, x: coins ? Math.random() * innerWidth : innerWidth / 2, y: coins ? -20 - Math.random() * 400 : innerHeight * .55,
       vx: coins ? 0 : (Math.random() - .5) * 16, vy: coins ? 2 + Math.random() * 3 : -9 - Math.random() * 11,
       r: Math.random() * 6.3, vr: (Math.random() - .5) * .3, c: colors[i % colors.length], s: coins ? 13 : 8
     });
     navigator.vibrate?.([20, 40, 20]);
-    if (!running) { running = true; requestAnimationFrame(tick); }
+    clearTimeout(guard); guard = setTimeout(stop, 6000); // fällt sonst in 2 bis 3 s heraus; hier hängt das Gerät
+    if (!running) { running = true; last = 0; slow = 0; frame = requestAnimationFrame(tick); }
   }
-  function tick() {
-    cx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-    cx.clearRect(0, 0, innerWidth, innerHeight);
+  // Alles weg, egal in welchem Zustand: nie bleibt Konfetti auf dem Bildschirm stehen
+  function stop() {
+    cancelAnimationFrame(frame); clearTimeout(guard);
+    parts = []; running = false;
+    if (cv) cv.style.display = "none";
+  }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });
+  function tick(now) {
+    const ms = last ? now - last : 16.7, k = Math.min(ms, 50) / 16.7; last = now; // gleiches Tempo bei 60 und 120 Hz
+    if (ms > 28 && ms < 250) { if (++slow === 12 && quality > .3) { quality *= .6; parts = parts.filter((_, i) => i % 2); slow = 0; } } else if (slow) slow -= .25;
+    cx.setTransform(1, 0, 0, 1, 0, 0);
+    cx.clearRect(0, 0, cv.width, cv.height);
     parts = parts.filter(p => p.y < innerHeight + 40);
     for (const p of parts) {
-      p.vy += .35; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
-      cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r);
-      if (p.coins) {
-        cx.scale(Math.abs(Math.cos(p.r * 2)) + .05, 1);
-        cx.beginPath(); cx.arc(0, 0, p.s, 0, 6.3); cx.fillStyle = "#E8B83A"; cx.fill();
-        cx.lineWidth = 3; cx.strokeStyle = "#9A6B10"; cx.stroke();
-        cx.fillStyle = "#FFE9A3"; cx.font = "bold 14px Outfit, sans-serif"; cx.textAlign = "center"; cx.fillText("S", 0, 5);
-      } else { cx.fillStyle = p.c; cx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); }
-      cx.restore();
+      p.vy += .35 * k; p.vx *= .99 ** k; p.x += p.vx * k; p.y += p.vy * k; p.r += p.vr * k;
+      const c = Math.cos(p.r) * dpr, s = Math.sin(p.r) * dpr, w = p.coins ? Math.abs(Math.cos(p.r * 2)) + .05 : 1;
+      cx.setTransform(c * w, s * w, -s, c, p.x * dpr, p.y * dpr);
+      if (p.coins) cx.drawImage(coin, -15, -15, 30, 30);
+      else { cx.fillStyle = p.c; cx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); }
     }
-    if (parts.length) requestAnimationFrame(tick); else { running = false; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    if (parts.length) frame = requestAnimationFrame(tick); else stop();
   }
 
   // 5 Kippkarte: kippt mit Maus oder Finger, ein Lichtreflex wandert mit.
