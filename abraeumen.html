@@ -196,6 +196,7 @@
   .medien img { display:block; max-width:100%; max-height:46vh; margin:18px auto 0; border-radius:12px; object-fit:contain; }
   .medien img.silhouette { filter:brightness(0) drop-shadow(0 0 2px rgba(255,255,255,.5)); }
   .medien img.flagge { max-width:min(100%, 560px); box-shadow:0 6px 20px rgba(0,0,0,.5); }
+  .medien img.logo { width:min(300px, 60vw); aspect-ratio:1; box-sizing:border-box; padding:28px; background:#fff; } /* schwarze SVG-Zeichen ohne eigene Größe */
   .medien audio { width:min(460px, 100%); margin-top:18px; }
   .loesung { display:none; margin-top:20px; padding:16px; border-radius:12px; background:var(--ok-soft); border:2px solid var(--ok); color:var(--ok); font-size:clamp(22px, 3.6vw, 36px); font-weight:800; }
   .loesung.on { display:block; }
@@ -1876,10 +1877,11 @@
     $('fSub').textContent = q.sub || '';
     $('fMedien').innerHTML =
       (q.bild && q.zoom ? `<div class="zoombox" style="--z:${q.zoom};--o:${q.o}"><img src="${esc(q.bild)}" alt="" draggable="false"></div>` : '') +
-      (q.bild && !q.zoom ? `<img src="${esc(q.bild)}" alt="" class="${q.silhouette ? 'silhouette' : ''} ${k === 'flaggen' ? 'flagge' : ''}">` : '') +
+      (q.bild && !q.zoom ? `<img src="${esc(q.bild)}" alt="" class="${q.silhouette ? 'silhouette' : ''} ${{ flaggen: 'flagge', logos: 'logo' }[k] || ''}">` : '') +
       (q.audio ? `<audio controls preload="none" src="${esc(q.audio)}"></audio>` : '');
     $('fLoesung').innerHTML = esc(q.a) + (q.info ? `<small>${esc(q.info)}</small>` : '') + (q.karte ? karteHtml(q.karte) : '');
     const nr = ++frageNr;
+    if (q.quelle) $('fLoesung').insertAdjacentHTML('beforeend', `<small class="nachweis">${q.quelle.map(([text, url]) => url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>` : esc(text)).join(' · ')}</small>`);
     bildNachweis(q.bild).then(h => { if (h && nr === frageNr) $('fLoesung').insertAdjacentHTML('beforeend', `<small class="nachweis">${h}</small>`); });
     zoomLauf = katVon(k).duell && q.zoom ? { z0: q.zoom, d: ZOOM_DAUER, pos: 0, um: Date.now(), an: false } : null;
     $('gmZettel').innerHTML = `${esc(q.a)}<small>Nur für dich, vor dem Zeigen wieder zudecken${q.info ? ' · ' + esc(q.info) : ''}</small>`;

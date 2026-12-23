@@ -26,6 +26,7 @@
 //    audio        Audio-URL (Player erscheint unter der Frage, startet erst auf Knopfdruck)
 //    loesungsbild Bild-URL, die erst beim Auflösen erscheint
 //    zoom         Zahl: Bild so stark vergrößert zeigen (Ausschnitt), beim Auflösen ganz
+//    quelle       [[Text, Link], …]: Quellenangabe und Lizenz, klein unter der Lösung (Wikimedia-Bilder bekommen ihre von selbst)
 //    schild       true: Frage als Autokennzeichen darstellen
 //    karte        [Breite, Länge, Zoom]: beim Auflösen eine Karte mit Stecknadel zeigen
 // Kategorie mit duell: true: alle Teams dürfen sofort antworten (Buzzer bzw. reinrufen), siehe Zoom-Duell.
@@ -38,6 +39,10 @@ const holeJSON = async url => {
 };
 const bereich = (von, bis) => Array.from({ length: bis - von + 1 }, (_, i) => von + i);
 const zahlDE = (n, stellen = 1) => n.toLocaleString('de-DE', { maximumFractionDigits: stellen });
+const CC_BY_SA = 'https://creativecommons.org/licenses/by-sa/4.0/deed.de';
+// Texte aus Wikipedia: Artikel (mit Autorenliste), Lizenz und Hinweis auf Änderungen
+const wikiQuelle = (titel, geaendert, sprache = 'de') =>
+  [[`Text: Wikipedia, „${titel}“`, `https://${sprache}.wikipedia.org/wiki/${encodeURIComponent(titel.replace(/ /g, '_'))}`], ['CC BY-SA 4.0', CC_BY_SA], [geaendert]];
 const zufall = (von, bis) => von + Math.floor(Math.random() * (bis - von + 1));
 const jahre = n => `${n} ${n === 1 ? 'Jahr' : 'Jahre'}`;
 
@@ -45,15 +50,16 @@ const jahre = n => `${n} ${n === 1 ? 'Jahr' : 'Jahre'}`;
 // Schwer-Modus: ganze Liste, Stufen 1–8. Normal: nur der bekannte Anfang (BEKANNT, mindestens 40 Einträge),
 // Stufen 1–5 darauf verteilt, mit größeren Fenstern für mehr Abwechslung.
 const BEKANNT = 0.4;
-function fenster(liste, stufe, schwer = true) {
+function fenster(liste, stufe, schwer = true, bekannt = BEKANNT) {
   const max = schwer ? 8 : 5;
-  if (!schwer) liste = liste.slice(0, Math.max(40, Math.ceil(liste.length * BEKANNT)));
+  if (!schwer) liste = liste.slice(0, Math.max(40, Math.ceil(liste.length * bekannt)));
   const g = Math.min(Math.max(MIN_FRAGEN, Math.ceil(liste.length / (schwer ? 4 : 3))), liste.length);
   const start = Math.round((Math.min(stufe, max) - 1) * (liste.length - g) / (max - 1));
   return liste.slice(start, start + g);
 }
-const listenKategorie = (id, name, emoji, liste, machFrage) =>
-  ({ id, name, emoji, frage: async (stufe, nimm, schwer) => machFrage(nimm(fenster(liste, stufe, schwer)), stufe) });
+// bekannt: Anteil für den Normal-Modus, größer bei Listen, in denen fast alles geläufig ist
+const listenKategorie = (id, name, emoji, liste, machFrage, bekannt) =>
+  ({ id, name, emoji, frage: async (stufe, nimm, schwer) => machFrage(nimm(fenster(liste, stufe, schwer, bekannt)), stufe) });
 
 /* ————— Länder (nach Bekanntheit sortiert): Code, Name, Hauptstadt, Notiz ————— */
 const LAENDER = [
@@ -165,6 +171,13 @@ const SONGS = [
   'Rammstein Du hast', 'Taylor Swift Shake It Off', 'Avicii Wake Me Up', 'Mark Ronson Uptown Funk',
   'Peter Fox Haus am See', 'Wham! Last Christmas', 'Eminem Lose Yourself', 'Dua Lipa Levitating',
   'Cro Easy', 'Nirvana Smells Like Teen Spirit', 'Andreas Bourani Auf uns', 'Harry Styles As It Was',
+  'Lil Nas X Old Town Road', 'Tones and I Dance Monkey', 'Ed Sheeran Thinking Out Loud', 'Ed Sheeran Galway Girl', 'Passenger Let Her Go',
+  'James Blunt You\'re Beautiful', 'Milky Chance Stolen Dance', 'Clean Bandit Rather Be', 'Rag\'n\'Bone Man Human', 'Alice Merton No Roots',
+  'Kings of Leon Sex on Fire', 'The White Stripes Seven Nation Army', 'Metallica Nothing Else Matters', 'Scorpions Wind of Change',
+  'Bryan Adams Summer of \'69', 'John Denver Take Me Home Country Roads', 'Neil Diamond Sweet Caroline', 'Mariah Carey All I Want for Christmas Is You',
+  'George Michael Careless Whisper', 'Eurythmics Sweet Dreams (Are Made of This)', 'Alphaville Forever Young', 'Cher Believe',
+  'Vengaboys Boom, Boom, Boom, Boom!!', 'O-Zone Dragostea Din Tei', 'Crazy Frog Axel F', 'Darude Sandstorm', 'Alan Walker Faded', 'Major Lazer Lean On',
+  'OMI Cheerleader', 'MAGIC! Rude',
   'Linkin Park In the End', 'Rihanna Umbrella', 'Miley Cyrus Flowers', 'Die Toten Hosen Tage wie diese',
   'Billie Eilish bad guy', 'Robin Schulz Sugar', 'Katy Perry Roar', 'Gotye Somebody That I Used to Know',
   'Seeed Ding', 'Kraftklub Songs für Liam', 'Britney Spears Toxic', 'Bonez MC RAF Camora 500 PS',
@@ -181,6 +194,12 @@ const SONGS = [
   'Mark Forster Chöre', 'Helene Fischer Herzbeben', 'DJ Ötzi Ein Stern', 'Wolfgang Petry Wahnsinn',
   'Matthias Reim Verdammt ich lieb dich', 'Roland Kaiser Joana', 'Die Ärzte Schrei nach Liebe', 'Rammstein Sonne',
   'Tokio Hotel Durch den Monsun', 'Silbermond Das Beste', 'Unheilig Geboren um zu leben', 'Los del Rio Macarena',
+  'Meghan Trainor All About That Bass', 'Amy Winehouse Rehab', 'Kanye West Stronger', 'Drake One Dance', 'Ava Max Sweet but Psycho',
+  'DJ Robin Schürze Layla', 'Nina Chuba Wildberry Lillet', 'Kerstin Ott Die immer lacht', 'Mickie Krause Schatzi schenk mir ein Foto',
+  'Olaf Henning Cowboy und Indianer', 'Peter Schilling Major Tom', 'Sportfreunde Stiller Ein Kompliment', 'Reinhard Mey Über den Wolken',
+  'Udo Jürgens Ich war noch niemals in New York', 'Udo Jürgens Griechischer Wein', 'Shawn Mendes Camila Cabello Señorita', 'Camila Cabello Havana',
+  'Taylor Swift Cruel Summer', 'Avril Lavigne Complicated', 'P!nk So What', 'Robbie Williams Angels', 'Snap! Rhythm Is a Dancer',
+  'Ace of Base All That She Wants', 'Corona The Rhythm of the Night', 'Daddy Yankee Gasolina',
   'Eiffel 65 Blue', 'Aqua Barbie Girl', 'Britney Spears ...Baby One More Time', 'Beyoncé Single Ladies',
   'Lady Gaga Poker Face', 'Katy Perry Firework', 'Eminem Without Me', 'Coolio Gangsta\'s Paradise',
   'Vanilla Ice Ice Ice Baby', 'MC Hammer U Can\'t Touch This', 'Rick Astley Never Gonna Give You Up', 'Whitney Houston I Wanna Dance with Somebody',
@@ -204,6 +223,10 @@ const SONGS = [
   'Philipp Poisel Wie soll ein Mensch das ertragen', 'Adel Tawil Lieder', 'Mo-Do Eins, Zwei, Polizei', 'Christina Aguilera Genie in a Bottle',
   'Destiny\'s Child Survivor', 'Beyoncé Crazy in Love', 'Rihanna Diamonds', 'Kesha TiK ToK',
   'Nelly Furtado Maneater', 'Eminem Love the Way You Lie', '50 Cent In da Club', 'Snoop Dogg Drop It Like It\'s Hot',
+  'Baha Men Who Let the Dogs Out', 'Nico Santos Rooftop', 'Zartmann Tau mich auf', 'Alex Warren Ordinary', 'Lola Young Messy', 'Die Prinzen Millionär',
+  'Echt Du trägst keine Liebe in dir', 'Xavier Naidoo Dieser Weg', 'Ich + Ich So soll es bleiben', 'Loreen Euphoria',
+  'Conchita Wurst Rise Like a Phoenix', 'The Rasmus In the Shadows', 'Evanescence Bring Me to Life', 'Maroon 5 This Love',
+  'The Black Eyed Peas Where Is the Love?', 'Usher Yeah!', 'Jason Derulo Savage Love', 'Sean Paul Get Busy',
   'Will Smith Men in Black', 'House of Pain Jump Around', 'Cyndi Lauper Girls Just Want to Have Fun', 'Madonna Like a Prayer',
   'Prince Purple Rain', 'Tina Turner The Best', 'Kim Wilde Kids in America', 'Dexys Midnight Runners Come On Eileen',
   'Queen Another One Bites the Dust', 'Lenny Kravitz Fly Away', 'Coldplay Yellow', 'Coldplay Fix You',
@@ -226,6 +249,11 @@ const LEUTE = [
   'Angela_Merkel', 'Cristiano_Ronaldo', 'Taylor_Swift', 'Elon_Musk', 'Barack_Obama', 'Lionel_Messi', 'Donald_Trump', 'Albert_Einstein',
   'Michael_Jackson', 'Beyoncé', 'Olaf_Scholz', 'Billie_Eilish', 'Thomas_Müller', 'Helene_Fischer', 'Leonardo_DiCaprio', 'Rihanna',
   'Wladimir_Putin', 'Ed_Sheeran', 'Jürgen_Klopp', 'Heidi_Klum', 'Til_Schweiger', 'Kim_Kardashian', 'Keanu_Reeves', 'Lady_Gaga',
+  'Lamine_Yamal', 'Jude_Bellingham', 'Ronaldinho', 'David_Beckham', 'Diego_Maradona', 'Pelé', 'Pep_Guardiola', 'Sabrina_Carpenter', 'Olivia_Rodrigo',
+  'Drake_(Rapper)', 'The_Weeknd', 'Jay-Z', 'Madonna_(Künstlerin)', 'Miley_Cyrus', 'Katy_Perry', 'Justin_Timberlake', 'Britney_Spears',
+  'Pink_(Musikerin)', 'Elton_John', 'Paul_McCartney', 'John_Lennon', 'Freddie_Mercury', 'David_Bowie', 'Bob_Marley', 'Mick_Jagger', 'Jennifer_Lawrence',
+  'Julia_Roberts', 'Natalie_Portman', 'Emma_Stone', 'Millie_Bobby_Brown', 'Jenna_Ortega', 'Tom_Holland_(Schauspieler)', 'Zac_Efron', 'Adam_Sandler',
+  'Jim_Carrey', 'Rowan_Atkinson', 'Jackie_Chan', 'Bruce_Willis', 'Sylvester_Stallone',
   'Brad_Pitt', 'Angelina_Jolie', 'Mark_Zuckerberg', 'Bill_Gates', 'Steve_Jobs', 'Manuel_Neuer', 'Dieter_Bohlen', 'Günther_Jauch',
   'Stefan_Raab', 'Jan_Böhmermann', 'Joko_Winterscheidt', 'Klaas_Heufer-Umlauf', 'Bill_Kaulitz', 'Sebastian_Vettel', 'Dirk_Nowitzki', 'Friedrich_Merz',
   'Justin_Bieber', 'Ariana_Grande', 'Selena_Gomez', 'Bruno_Mars', 'Jennifer_Lopez', 'Elvis_Presley', 'Marilyn_Monroe', 'Charlie_Chaplin',
@@ -233,6 +261,11 @@ const LEUTE = [
   'Tom_Hanks', 'Robert_Downey_Jr.', 'Chris_Hemsworth', 'Jennifer_Aniston', 'Matthias_Schweighöfer', 'Elyas_M’Barek', 'Barbara_Schöneberger', 'Thomas_Gottschalk',
   'Michael_Bully_Herbig', 'Otto_Waalkes', 'Hape_Kerkeling', 'Mario_Barth', 'Lena_Meyer-Landrut', 'Mark_Forster', 'Sido', 'MontanaBlack', 'Pietro_Lombardi_(Sänger)', 'Gronkh', 'Knossi', 'Julien_Bam', 'Daniela_Katzenberger', 'Bastian_Schweinsteiger', 'Oliver_Kahn', 'Philipp_Lahm',
   'Joshua_Kimmich', 'Neymar', 'Robert_Lewandowski', 'Harry_Kane', 'Rafael_Nadal', 'Novak_Djokovic', 'Muhammad_Ali', 'Michael_Jordan',
+  'Samuel_L._Jackson', 'Denzel_Washington', 'George_Clooney', 'Matt_Damon', 'Harrison_Ford', 'Jack_Nicholson', 'Al_Pacino', 'Robert_De_Niro',
+  'Christoph_Waltz', 'Daniel_Brühl', 'Moritz_Bleibtreu', 'Christian_Ulmen', 'Bastian_Pastewka', 'Anke_Engelke', 'Michael_Mittermeier', 'Oliver_Pocher',
+  'Elton_(Moderator)', 'Kai_Pflaume', 'Markus_Lanz', 'Carolin_Kebekus', 'Felix_Lobrecht', 'Palina_Rojinski', 'Lena_Gercke', 'Tom_Kaulitz',
+  'Shirin_David', 'Nina_Chuba', 'Ski_Aggu', 'Roland_Kaiser', 'Andrea_Berg', 'DJ_Ötzi', 'Wincent_Weiss', 'Antonio_Rüdiger', 'Niclas_Füllkrug',
+  'İlkay_Gündoğan',
   'Stephen_Hawking', 'Leonardo_da_Vinci', 'John_F._Kennedy', 'Winston_Churchill', 'Abraham_Lincoln', 'Frank-Walter_Steinmeier', 'Karl_Lauterbach',
   'Kim_Jong-un', 'Robert_Habeck', 'Ursula_von_der_Leyen', 'Christian_Lindner', 'Markus_Söder', 'Annalena_Baerbock', 'Joe_Biden', 'Emmanuel_Macron',
   'Wolodymyr_Selenskyj', 'Michael_Schumacher', 'Boris_Becker', 'Steffi_Graf', 'Wladimir_Klitschko', 'Franz_Beckenbauer', 'Toni_Kroos', 'Jamal_Musiala',
@@ -243,6 +276,10 @@ const LEUTE = [
   'Sophia_Thomalla', 'Atze_Schröder', 'Luke_Mockridge', 'Kurt_Krömer', 'Lothar_Matthäus', 'Mesut_Özil', 'Miroslav_Klose', 'Kai_Havertz',
   'Leroy_Sané', 'Julian_Nagelsmann', 'Joachim_Löw', 'Zlatan_Ibrahimović', 'Mohamed_Salah', 'Alexander_Zverev', 'Michael_Phelps', 'Mike_Tyson',
   'Tiger_Woods', 'Kobe_Bryant', 'Tom_Brady', 'Mick_Schumacher', 'Julius_Caesar', 'Kleopatra_VII.', 'Che_Guevara', 'Fidel_Castro',
+  'Marco_Reus', 'Mats_Hummels', 'Jérôme_Boateng', 'Lukas_Podolski', 'Rudi_Völler', 'Jannik_Sinner', 'Carlos_Alcaraz', 'Dennis_Schröder',
+  'Conor_McGregor', 'Meghan,_Duchess_of_Sussex', 'William,_Prince_of_Wales', 'Catherine,_Princess_of_Wales', 'Diana,_Princess_of_Wales',
+  'Melania_Trump', 'Michelle_Obama', 'Hillary_Clinton', 'George_W._Bush', 'J._D._Vance', 'Tim_Cook', 'MrBeast', 'PewDiePie', 'Leo_XIV.',
+  'Benedikt_XVI.', 'Mutter_Teresa',
   'Mao_Zedong', 'Xi_Jinping', 'Recep_Tayyip_Erdoğan', 'Kamala_Harris', 'Boris_Johnson', 'Sahra_Wagenknecht', 'Gregor_Gysi', 'Alice_Weidel',
   'Jens_Spahn', 'Hubert_Aiwanger', 'Boris_Pistorius', 'Snoop_Dogg', 'Apache_207', 'Capital_Bra', 'Udo_Lindenberg', 'Herbert_Grönemeyer',
   'Nena', 'Peter_Maffay', 'Otto_von_Bismarck', 'Konrad_Adenauer', 'Willy_Brandt', 'Helmut_Kohl', 'Helmut_Schmidt', 'Gerhard_Schröder',
@@ -259,6 +296,15 @@ const EMOJIS = [
   ['👻🚫', 'Ghostbusters'], ['🧸🤠🚀', 'Toy Story'], ['🦈🌊🏖️', 'Der weiße Hai'], ['🍫🏭🎫', 'Charlie und die Schokoladenfabrik'],
   ['🐷☔🟤', 'Peppa Wutz'], ['🐶🐾🚒🚓', 'Paw Patrol'], ['🐱🐭🧀', 'Tom und Jerry'], ['🐻🍯🎈', 'Winnie Puuh'],
   ['🧢⚡🐭', 'Pokémon'], ['⛏️🟩🧟', 'Minecraft'], ['🟡👻🍒', 'Pac-Man'], ['🍄⭐🐢🏎️', 'Mario Kart'],
+  ['🎀👠💗🚗', 'Barbie'], ['🔵👽🌳🏹', 'Avatar – Aufbruch nach Pandora'], ['🃏🤡💄🚬', 'Joker'], ['🕴️🔫🍸', 'James Bond'],
+  ['🛡️🧪🐗🐕', 'Asterix und Obelix'], ['👧🐒🐴💪', 'Pippi Langstrumpf'], ['👵🛏️❄️', 'Frau Holle'], ['🦍👶🌴💪', 'Tarzan'], ['🐉⚔️👧🇨🇳', 'Mulan'],
+  ['🕯️🏠🦋🇨🇴', 'Encanto'], ['🦁💰💼📺', 'Die Höhle der Löwen'], ['🌴🪳👑📺', 'Dschungelcamp (Ich bin ein Star – Holt mich hier raus!)'],
+  ['🎤🪑🔄🔴', 'The Voice'], ['👠📸💃🌹', 'Germany’s Next Topmodel'], ['🌹🤵👩👩👩', 'Der Bachelor'],
+  ['🐺🐐🐐🐐🏠', 'Der Wolf und die sieben Geißlein'], ['🐈👢👑', 'Der gestiefelte Kater'], ['🐭🟠🐘📺', 'Die Sendung mit der Maus'],
+  ['🐑🚜🐕😄', 'Shaun das Schaf'], ['🔵🍄🏘️', 'Die Schlümpfe'], ['🩷🐆💎🕵️', 'Der rosarote Panther'], ['🐕🍖👻🚐', 'Scooby-Doo'],
+  ['🤖🔫😎🏍️', 'Terminator'], ['🤠🏺🐍', 'Indiana Jones'], ['🦌🌳🔥🐰', 'Bambi'], ['🐶⚫⚪🧥', '101 Dalmatiner'], ['🏹🦊💰🌳', 'Robin Hood'],
+  ['⚔️🔴😂🦸‍♂️', 'Deadpool'], ['🔱🐠💪🌊', 'Aquaman'], ['👨‍🏫🚨💰🏫', 'Fack ju Göhte'], ['🐘🌼🍬', 'Benjamin Blümchen'],
+  ['👧🧹🥔🐸', 'Bibi Blocksberg'], ['🐭❤️🧤🏰', 'Micky Maus'],
   ['🧱⬇️🎮', 'Tetris'], ['🐦😡🐷', 'Angry Birds'], ['🐒👦🌴🐍', 'Das Dschungelbuch'], ['👦👃🪵', 'Pinocchio'],
   ['🎄👹💚', 'Der Grinch'], ['👹👁️🚪😱', 'Die Monster AG'], ['🦁🦓🦒🦛🗽', 'Madagascar'], ['🍌👓💛🦹', 'Ich – Einfach unverbesserlich'],
   ['🔥🚒👨‍🚒', 'Feuerwehrmann Sam'], ['🧔🔨🏗️', 'Bob der Baumeister'], ['🐓🐈🐕🫏🎶', 'Die Bremer Stadtmusikanten'], ['👩🏼‍🦳🗼', 'Rapunzel'],
@@ -270,6 +316,15 @@ const EMOJIS = [
   ['🎈🏠👴🐕', 'Oben'], ['🟡👓🍌', 'Minions'], ['🧽🍍🌊', 'SpongeBob Schwammkopf'], ['🍄👨‍🔧👸', 'Der Super Mario Bros. Film'],
   ['🐝🌼🍯', 'Die Biene Maja'], ['🍎👸🪞', 'Schneewittchen'], ['👠🕛🎃', 'Cinderella'], ['🐺👵🧺', 'Rotkäppchen'],
   ['🍬🏠🧙‍♀️', 'Hänsel und Gretel'], ['🧠😊😢😡', 'Alles steht Kopf'], ['🌹🦁👸', 'Die Schöne und das Biest'], ['🐸👑💋', 'Der Froschkönig'],
+  ['🏎️💨👨‍👨‍👦🔧', 'Fast & Furious'], ['🚗🤖💥', 'Transformers'], ['👨‍🚀🐒🗽', 'Planet der Affen'], ['🧪👴🥒🛸', 'Rick and Morty'],
+  ['🎄💰👴👻👻👻', 'Eine Weihnachtsgeschichte'], ['🎅❄️🚂🔔', 'Der Polarexpress'], ['🇸🇪🎶👰🏝️', 'Mamma Mia!'], ['🎤👑👨🏻🎹', 'Bohemian Rhapsody'],
+  ['💣🎩🔬☢️', 'Oppenheimer'], ['🪐🏜️🐛', 'Dune – Der Wüstenplanet'], ['📞👻🔪😱', 'Scream'], ['🎃🔪🎭', 'Halloween'], ['🧸🍺🗣️', 'Ted'],
+  ['🐺💵🏙️🥂', 'The Wolf of Wall Street'], ['🌙🏛️🦖🔦', 'Nachts im Museum'], ['🐟😢🔎💙', 'Findet Dorie'],
+  ['👸🐻🏹', 'Merida – Legende der Highlands'], ['🐱🎹🎺🇫🇷', 'Aristocats'], ['🔔⛪🇫🇷', 'Der Glöckner von Notre-Dame'], ['🦆💰🎩🏊', 'DuckTales'],
+  ['🐞🐈‍⬛🗼', 'Miraculous'], ['👨‍⚕️💊🦯😒', 'Dr. House'], ['💉🔪🩸🚤', 'Dexter'], ['⛓️👨‍🦲🗺️🏃', 'Prison Break'],
+  ['👠🍸🗽👩👩👩👩', 'Sex and the City'], ['🪂🏗️🔫🕺', 'Fortnite'], ['🗡️🛡️🧝👸', 'The Legend of Zelda'], ['🦍🛢️🍌', 'Donkey Kong'],
+  ['🚗⚽🚀', 'Rocket League'], ['💎🟢🏠👨‍👩‍👧', 'Die Sims'], ['🏝️🦝🏠🐟', 'Animal Crossing'], ['👴🐈🥧🐔', 'Pettersson und Findus'],
+  ['👧🌟🌟👗💰', 'Sterntaler'],
   ['🌹😴👸', 'Dornröschen'], ['🕶️💊🐇', 'Matrix'], ['👨‍🚀🌽🕳️⏳', 'Interstellar'], ['🃏😈🦇', 'The Dark Knight'],
   ['🏃‍♂️🍫📦', 'Forrest Gump'], ['🚗⏰⚡', 'Zurück in die Zukunft'], ['💤🌀🏙️', 'Inception'], ['🧪👨‍🏫💸', 'Breaking Bad'],
   ['🐉👑❄️', 'Game of Thrones'], ['🔦🚲👾', 'Stranger Things'], ['🦑🎮💰', 'Squid Game'], ['☕🛋️👫', 'Friends'],
@@ -285,6 +340,10 @@ const EMOJIS = [
   ['🛸👽🇺🇸💥', 'Independence Day'], ['👰🔪🗡️', 'Kill Bill'], ['🍔🔫💼', 'Pulp Fiction'], ['🧙‍♀️👠🌪️', 'Der Zauberer von Oz'],
   ['🌍🧊🦣', 'Ice Age'], ['🍕🐢🥷', 'Teenage Mutant Ninja Turtles'], ['☂️👜🌬️👩', 'Mary Poppins'], ['🐉🧒🔥', 'Drachenzähmen leicht gemacht'],
   ['🎸💀🌼', 'Coco'], ['🥊🏃‍♂️🏛️', 'Rocky'], ['🛩️🕶️🏐', 'Top Gun'], ['🏛️⚔️🦁', 'Gladiator'],
+  ['👹🌸🗡️👘', 'Demon Slayer'], ['📓🍎💀', 'Death Note'], ['🧱🏰👹🧣', 'Attack on Titan'], ['🪒🧢🐎🥃', 'Peaky Blinders'], ['⚖️👔🏙️', 'Suits'],
+  ['🧑‍🌾🥕🐄🏡', 'Stardew Valley'], ['👧🐷👻♨️🐉', 'Chihiros Reise ins Zauberland'], ['🌳🐈🚌☔', 'Mein Nachbar Totoro'],
+  ['🧟🚂🇰🇷', 'Train to Busan'], ['📼📞📺👧', 'Ring'], ['🐻🪓🏔️❄️', 'The Revenant – Der Rückkehrer'], ['👽🚀😱🐈', 'Alien'],
+  ['🧙‍♂️🐭🧹💧', 'Fantasia'],
   ['🚌💣🏎️', 'Speed'], ['🌪️🐄🚗', 'Twister'], ['🔪🏠👨‍👩‍👧', 'Knives Out'], ['🧛🏰🦇', 'Dracula'],
   ['🧟⚡🔩', 'Frankenstein'], ['🐋⚓🧔', 'Moby Dick'], ['📺🏠👀🌊🚪', 'Die Truman Show'], ['🛁🔪🏨', 'Psycho'],
   ['🐦🐦🐦😱', 'Die Vögel'], ['🧔🏝️🏐', 'Cast Away – Verschollen'], ['📚🧒🦁🐲', 'Die unendliche Geschichte'], ['👦🏿🚂🏝️', 'Jim Knopf und Lukas der Lokomotivführer'],
@@ -300,7 +359,7 @@ const EMOJIS = [
 /* ————— Buchstabensalat: kurze Wörter zuerst ————— */
 const WOERTER = (
   'HAUS HUND BAUM BALL BROT MOND AUTO BUCH BERG GELD HOSE PARK WALD SAND ROSE BETT TOPF KUCHEN ' +
-  'KATZE BLUME SONNE STERN APFEL PIZZA STUHL TISCH LAMPE KERZE WOLKE INSEL BIRNE GABEL ' +
+  'KATZE BLUME SONNE APFEL PIZZA STUHL TISCH KERZE WOLKE BIRNE ' +
   'FENSTER GARTEN SCHULE KIRCHE BRILLE TASCHE KOFFER SPIEGEL ZUCKER BUTTER MESSER TELLER ' +
   'FAHRRAD KAROTTE PINGUIN GIRAFFE ELEFANT KAMERA GITARRE TROMPETE SCHLITTEN KALENDER ' +
   'FLUGZEUG REGENBOGEN SCHOKOLADE BIBLIOTHEK TELEFON DINOSAURIER KROKODIL SCHMETTERLING ' +
@@ -311,6 +370,19 @@ const WOERTER = (
   'ABENTEUER GEHEIMNIS MARMELADE ZAUBERER SCHATZKISTE PIRATENSCHIFF RAUMSCHIFF ASTRONAUT ' +
   'VULKANAUSBRUCH THERMOMETER KOPFHOERER TASCHENLAMPE REGENSCHIRM BRIEFTRAEGER ERDBEERKUCHEN ' +
   'KAUGUMMI SPAGHETTI LAKRITZE ZWIEBELRING BRATWURST PFANNKUCHEN QUIZSENDUNG SPIELHALLE ' +
+  'ZEBRA HEXE CLOWN KNOPF SCHUH JACKE SOCKE HONIG KAMIN PIRAT PUPPE GEIGE FLOETE POKAL HANDY PILOT ' +
+  'GURKE KAKTUS BANANE TOMATE ZITRONE KIRSCHE ZWIEBEL MUETZE WECKER KISSEN TEPPICH DUSCHE ROBOTER ' +
+  'DRACHE VAMPIR KOENIG RITTER PRINZESSIN TROMMEL KLAVIER WUERFEL PUZZLE SCHACH FUSSBALL KUECHE ' +
+  'PFANNE LOEFFEL KRAWATTE HANDSCHUH REGENJACKE SCHLUESSEL BRIEFKASTEN TASCHENRECHNER ' +
+  'FERNBEDIENUNG KOPFKISSEN BADEWANNE WASSERHAHN ZAHNPASTA TOILETTENPAPIER HANDTUCH STECKDOSE ' +
+  'GLUEHBIRNE WOHNZIMMER FUEHRERSCHEIN PARKPLATZ FLUGHAFEN BAHNHOF MOTORRAD TRAKTOR SCHIFF ' +
+  'VERKEHRSSCHILD SCHWIMMBAD STRANDKORB SANDBURG SONNENCREME EISDIELE LAGERFEUER RUCKSACK ' +
+  'SCHLAFSACK WASSERFALL GEWITTER SCHNEEFLOCKE TANNENBAUM ADVENTSKALENDER LEBKUCHEN FEUERWERK ' +
+  'GEMUESE KARTOFFEL PAPRIKA ERDBEERE HIMBEERE WASSERMELONE KNOBLAUCH CURRYWURST SCHNITZEL POMMES ' +
+  'BROETCHEN FRUEHSTUECK PAPAGEI SCHLANGE HAMSTER KAENGURU SCHNECKE DELFIN EISBAER DETEKTIV ZIRKUS ' +
+  'MUSEUM THEATER KONZERT KARNEVAL GESPENST SCHLOSS SCHWERT GOLDMEDAILLE TORWART SCHIEDSRICHTER ' +
+  'ELFMETER COMPUTER TASTATUR BILDSCHIRM PASSWORT POPCORN GROSSMUTTER HOCHZEIT ZAHNARZT BAECKER ' +
+  'KELLNER PFLASTER FIEBER SKELETT DAUMEN ELLENBOGEN GAENSEHAUT ' +
   'NASHORN WALROSS EICHHOERNCHEN FLEDERMAUS SCHILDKROETE TINTENFISCH MAULWURF STACHELSCHWEIN'
 ).split(' ').sort((a, b) => a.length - b.length);
 
@@ -324,6 +396,19 @@ const STAEDTE = [
   ['Rom', 41.9, 12.5], ['Madrid', 40.42, -3.7], ['Istanbul', 41.01, 28.98], ['Athen', 37.98, 23.73],
   ['Los Angeles', 34.05, -118.24], ['Chicago', 41.88, -87.63], ['Toronto', 43.65, -79.38], ['Buenos Aires', -34.6, -58.38],
   ['Lima', -12.05, -77.04], ['Nairobi', -1.29, 36.82], ['Marrakesch', 31.63, -8.01], ['Peking', 39.9, 116.41],
+  ['Köln', 50.94, 6.96], ['Frankfurt am Main', 50.11, 8.68], ['Stuttgart', 48.78, 9.18], ['Leipzig', 51.34, 12.37], ['Dresden', 51.05, 13.74],
+  ['Bremen', 53.08, 8.8], ['Hannover', 52.37, 9.73], ['Nürnberg', 49.45, 11.08], ['Kiel', 54.32, 10.14], ['Palma de Mallorca', 39.57, 2.65],
+  ['Barcelona', 41.39, 2.17], ['Sevilla', 37.39, -5.99], ['Mailand', 45.46, 9.19], ['Venedig', 45.44, 12.32], ['Neapel', 40.85, 14.27],
+  ['Amsterdam', 52.37, 4.9], ['Brüssel', 50.85, 4.35], ['Kopenhagen', 55.68, 12.57], ['Stockholm', 59.33, 18.07], ['Dublin', 53.35, -6.26],
+  ['Edinburgh', 55.95, -3.19], ['Prag', 50.08, 14.44], ['Warschau', 52.23, 21.01], ['Budapest', 47.5, 19.04], ['Kiew', 50.45, 30.52],
+  ['Bukarest', 44.43, 26.1], ['Antalya', 36.9, 30.7], ['Innsbruck', 47.27, 11.4], ['Nizza', 43.7, 7.27], ['Las Palmas (Gran Canaria)', 28.12, -15.43],
+  ['Funchal (Madeira)', 32.65, -16.91], ['Tromsø', 69.65, 18.96], ['Longyearbyen (Spitzbergen)', 78.22, 15.65], ['Miami', 25.76, -80.19],
+  ['San Francisco', 37.77, -122.42], ['Washington, D.C.', 38.91, -77.04], ['New Orleans', 29.95, -90.07], ['Vancouver', 49.28, -123.12],
+  ['Montreal', 45.5, -73.57], ['Havanna', 23.11, -82.37], ['Cancún', 21.16, -86.85], ['Bogotá', 4.71, -74.07], ['Santiago de Chile', -33.45, -70.67],
+  ['São Paulo', -23.55, -46.63], ['Casablanca', 33.57, -7.59], ['Dakar', 14.72, -17.47], ['Lagos', 6.52, 3.38], ['Addis Abeba', 9.01, 38.75],
+  ['Johannesburg', -26.2, 28.05], ['Mekka', 21.39, 39.86], ['Doha', 25.29, 51.53], ['Teheran', 35.69, 51.39], ['Bagdad', 33.31, 44.37],
+  ['Jerusalem', 31.77, 35.21], ['Kathmandu', 27.72, 85.32], ['Denpasar (Bali)', -8.65, 115.22], ['Manila', 14.6, 120.98], ['Hanoi', 21.03, 105.85],
+  ['Shanghai', 31.23, 121.47], ['Ulaanbaatar', 47.92, 106.92], ['Perth', -31.95, 115.86], ['Melbourne', -37.81, 144.96], ['Auckland', -36.85, 174.76],
   ['Seoul', 37.57, 126.98], ['Hongkong', 22.32, 114.17], ['Delhi', 28.61, 77.21], ['Honolulu', 21.31, -157.86],
   ['Helsinki', 60.17, 24.94], ['Wien', 48.21, 16.37], ['Zürich', 47.38, 8.54], ['Lissabon', 38.72, -9.14],
   ['Nuuk', 64.18, -51.69], ['Ushuaia', -54.8, -68.3], ['Las Vegas', 36.17, -115.14], ['Jakutsk', 62.03, 129.73]
@@ -415,6 +500,13 @@ const TIERE = [
   'Löwe', 'Tiger', ['Afrikanischer_Elefant', 'Elefant'], ['Giraffen', 'Giraffe'], 'Eisbär', ['Großer_Panda', 'Panda'],
   ['Steppenzebra', 'Zebra'], 'Koala', ['Flusspferd', 'Nilpferd (Flusspferd)'], ['Hauskatze', 'Katze'], ['Hausschwein', 'Schwein'],
   ['Hauspferd', 'Pferd'], ['Hausschaf', 'Schaf'], ['Hausziege', 'Ziege'], ['Haushuhn', 'Huhn'], ['Hausrind', 'Kuh (Rind)'],
+  ['Haushund', 'Hund'], ['Hausmaus', 'Maus'], ['Wanderratte', 'Ratte'], ['Goldhamster', 'Hamster'], ['Hausmeerschweinchen', 'Meerschweinchen'],
+  ['Hausesel', 'Esel'], ['Trampeltier', 'Kamel (Trampeltier)'], ['Europäischer_Dachs', 'Dachs'], ['Europäischer_Maulwurf', 'Maulwurf'],
+  ['Weinbergschnecke', 'Schnecke (Weinbergschnecke)'], ['Gemeiner_Regenwurm', 'Regenwurm'], ['Europäischer_Hummer', 'Hummer'],
+  ['Taschenkrebs', 'Krebs (Taschenkrebs)'], ['Ohrenqualle', 'Qualle (Ohrenqualle)'], ['Seesterne', 'Seestern'],
+  ['Gewöhnliches_Stachelschwein', 'Stachelschwein'], ['Streifenskunk', 'Stinktier'], ['Großer_Emu', 'Emu'], ['Truthuhn', 'Truthahn (Pute)'],
+  ['Graugans', 'Gans (Graugans)'], ['Silbermöwe', 'Möwe (Silbermöwe)'], ['Kolibris', 'Kolibri'], ['Rosapelikan', 'Pelikan'], ['Stadttaube', 'Taube'],
+  ['Schleiereule', 'Eule (Schleiereule)'], ['Wanderfalke', 'Falke (Wanderfalke)'], ['Gänsegeier', 'Geier (Gänsegeier)'],
   'Wolf', 'Braunbär', ['Rotfuchs', 'Fuchs'], ['Feldhase', 'Hase'], ['Eurasisches_Eichhörnchen', 'Eichhörnchen'], ['Braunbrustigel', 'Igel'],
   ['Kaiserpinguin', 'Pinguin (Kaiserpinguin)'], ['Nilkrokodil', 'Krokodil'], ['Großer_Tümmler', 'Delfin'], ['Gemeiner_Schimpanse', 'Schimpanse'],
   ['Westlicher_Gorilla', 'Gorilla'], ['Östliches_Graues_Riesenkänguru', 'Känguru'], 'Erdmännchen', 'Waschbär', ['Lama_(Kamel)', 'Lama'], 'Alpaka', 'Dromedar',
@@ -422,6 +514,11 @@ const TIERE = [
   ['Afrikanischer_Strauß', 'Strauß'], ['Weißstorch', 'Storch'], ['Höckerschwan', 'Schwan'], ['Stockente', 'Ente (Stockente)'],
   ['Siebenpunkt-Marienkäfer', 'Marienkäfer'], ['Westliche_Honigbiene', 'Biene'], ['Gewöhnlicher_Krake', 'Krake (Oktopus)'], 'Weißer_Hai',
   ['Buckelwal', 'Wal (Buckelwal)'], ['Schwertwal', 'Orca (Schwertwal)'], 'Seehund', 'Walross', ['Breitmaulnashorn', 'Nashorn'], 'Gepard',
+  ['Gelbhaubenkakadu', 'Kakadu'], 'Wellensittich', 'Kanarienvogel', ['Libellen', 'Libelle'], ['Deutsche_Wespe', 'Wespe'], ['Hummeln', 'Hummel'],
+  'Hirschkäfer', ['Grünes_Heupferd', 'Heuschrecke (Grünes Heupferd)'], ['Skorpione', 'Skorpion'], ['Vogelspinnen', 'Vogelspinne'],
+  ['Falscher_Clownfisch', 'Clownfisch'], ['Kugelfische', 'Kugelfisch'], ['Roter_Piranha', 'Piranha'], ['Atlantischer_Lachs', 'Lachs'], 'Hecht',
+  'Karpfen', 'Walhai', 'Blauwal', ['Klapperschlangen', 'Klapperschlange'], 'Kreuzotter', ['Geckos', 'Gecko'], 'Feuersalamander',
+  ['Galápagos-Riesenschildkröte', 'Riesenschildkröte'],
   'Leopard', 'Jaguar', 'Puma', ['Eurasischer_Luchs', 'Luchs'], 'Schneeleopard', ['Orang-Utans', 'Orang-Utan'], ['Europäischer_Biber', 'Biber'],
   ['Eurasischer_Fischotter', 'Fischotter'], 'Seepferdchen', ['Grüne_Meeresschildkröte', 'Meeresschildkröte'], ['Pantherchamäleon', 'Chamäleon'],
   ['Grüner_Leguan', 'Leguan'], 'Komodowaran', 'Axolotl', ['Europäischer_Laubfrosch', 'Laubfrosch'], ['Tagpfauenauge', 'Tagpfauenauge (Schmetterling)'],
@@ -431,6 +528,9 @@ const TIERE = [
   'Moschusochse', 'Narwal', ['Weißwal', 'Beluga (Weißwal)'], 'Pottwal', ['Mantarochen', 'Mantarochen'], ['Hammerhaie', 'Hammerhai'],
   'Königskobra', ['Große_Anakonda', 'Anakonda'], 'Fennek', 'Polarfuchs', ['Tüpfelhyäne', 'Hyäne'], 'Warzenschwein', ['Streifengnu', 'Gnu'],
   'Springbock', 'Okapi', ['Flachlandtapir', 'Tapir'], ['Großer_Ameisenbär', 'Ameisenbär'], ['Braunkehl-Faultier', 'Faultier'],
+  ['Steinmarder', 'Marder (Steinmarder)'], 'Hermelin', 'Frettchen', ['Chinchillas', 'Chinchilla'], 'Kojote', ['Goldschakal', 'Schakal'], 'Dingo',
+  ['Mantelpavian', 'Pavian'], ['Schwarzfersenantilope', 'Impala (Antilope)'], ['Kaffernbüffel', 'Büffel (Kaffernbüffel)'], 'Vielfraß', 'Marabu',
+  ['Wildkaninchen', 'Kaninchen'], 'Kellerassel', ['Stubenfliege', 'Fliege (Stubenfliege)'], ['Zauneidechse', 'Eidechse (Zauneidechse)'],
   ['Neunbinden-Gürteltier', 'Gürteltier'], 'Schnabeltier', ['Beutelteufel', 'Tasmanischer Teufel'], ['Nacktnasenwombat', 'Wombat'],
   ['Katta', 'Katta (Lemur)'], ['Kleiner_Panda', 'Roter Panda'], 'Mandrill', 'Nasenaffe', ['Philippinen-Koboldmaki', 'Koboldmaki'],
   'Fingertier', ['Kurzschnabeligel', 'Ameisenigel'], 'Quokka', 'Fossa', ['Karibik-Manati', 'Seekuh (Manati)'], 'Dugong',
@@ -443,6 +543,14 @@ const ORTE = [
   ['Freiheitsstatue', 'Freiheitsstatue (New York)'], ['Big_Ben', 'Big Ben (London)'], ['Schloss_Neuschwanstein', 'Schloss Neuschwanstein'],
   ['Taj_Mahal', 'Taj Mahal (Indien)'], ['Chinesische_Mauer', 'Chinesische Mauer'], ['Kölner_Dom', 'Kölner Dom'],
   ['Sydney_Opera_House', 'Opernhaus Sydney'], ['Cristo_Redentor_(Rio_de_Janeiro)', 'Christusstatue (Rio de Janeiro)'], ['Schiefer_Turm_von_Pisa', 'Schiefer Turm von Pisa'],
+  ['Louvre', 'Louvre (Paris)'], ['Stephansdom', 'Stephansdom (Wien)'], ['Brooklyn_Bridge', 'Brooklyn Bridge (New York)'],
+  ['Times_Square', 'Times Square (New York)'], ['Olympiaturm', 'Olympiaturm (München)'], 'Frauenkirche_(München)',
+  ['Le_Mont-Saint-Michel', 'Mont-Saint-Michel'], ['Sacré-Cœur_de_Montmartre', 'Sacré-Cœur (Paris)'], ['Spanische_Treppe', 'Spanische Treppe (Rom)'],
+  ['Markusdom', 'Markusdom (Venedig)'], ['Engelsburg', 'Engelsburg (Rom)'], ['Forum_Romanum', 'Forum Romanum (Rom)'], ['Vesuv', 'Vesuv (Italien)'],
+  ['Ätna', 'Ätna (Sizilien)'], ['Camp_Nou', 'Camp Nou (Barcelona)'], ['Park_Güell', 'Park Güell (Barcelona)'],
+  ['Kleine_Meerjungfrau', 'Kleine Meerjungfrau (Kopenhagen)'], ['Preikestolen', 'Preikestolen (Norwegen)'], ['Strokkur', 'Strokkur, Geysir (Island)'],
+  ['Parlamentsgebäude_(Budapest)', 'Parlament (Budapest)'], ['Festung_Hohensalzburg', 'Festung Hohensalzburg (Salzburg)'],
+  ['Porta_Nigra', 'Porta Nigra (Trier)'],
   ['Pyramiden_von_Gizeh', 'Pyramiden von Gizeh'], ['Machu_Picchu', 'Machu Picchu (Peru)'], ['Akropolis', 'Akropolis (Athen)'],
   ['Sagrada_Família', 'Sagrada Família (Barcelona)'], ['Burj_Khalifa', 'Burj Khalifa (Dubai)'], ['Empire_State_Building', 'Empire State Building (New York)'],
   ['Golden_Gate_Bridge', 'Golden Gate Bridge (San Francisco)'], ['Tower_Bridge', 'Tower Bridge (London)'], ['Stonehenge', 'Stonehenge'],
@@ -453,6 +561,14 @@ const ORTE = [
   ['Manneken_Pis', 'Manneken Pis (Brüssel)'], ['Petra_(Jordanien)', 'Petra (Jordanien)'], ['Angkor_Wat', 'Angkor Wat (Kambodscha)'],
   ['Hagia_Sophia', 'Hagia Sophia (Istanbul)'], ['Sultan-Ahmed-Moschee', 'Blaue Moschee (Istanbul)'], ['Arc_de_Triomphe_de_l’Étoile', 'Arc de Triomphe (Paris)'],
   ['Notre-Dame_de_Paris', 'Notre-Dame (Paris)'], ['Schloss_Versailles', 'Schloss Versailles'],
+  'Burg_Eltz', 'Aachener_Dom', ['Semperoper', 'Semperoper (Dresden)'], ['Oberbaumbrücke', 'Oberbaumbrücke (Berlin)'],
+  ['Königssee', 'Königssee (Bayern)'], ['Basteibrücke', 'Basteibrücke (Sächsische Schweiz)'],
+  ['One_World_Trade_Center', 'One World Trade Center (New York)'], ['Monument_Valley', 'Monument Valley (USA)'],
+  ['Antelope_Canyon', 'Antelope Canyon (USA)'], ['Grand_Prismatic_Spring', 'Grand Prismatic Spring (Yellowstone)'],
+  ['Salto_Ángel', 'Salto Ángel (Venezuela)'], ['Zuckerhut_(Felsen)', 'Zuckerhut (Rio de Janeiro)'],
+  ['Salar_de_Uyuni', 'Salar de Uyuni, Salzwüste (Bolivien)'], ['Mausoleum_Qin_Shihuangdis', 'Terrakotta-Armee (China)'],
+  ['Borobudur', 'Borobudur (Indonesien)'], 'Tokyo_Tower', ['Fushimi_Inari-Taisha', 'Fushimi Inari-Taisha (Kyoto)'],
+  ['Sydney_Harbour_Bridge', 'Harbour Bridge (Sydney)'],
   ['Fontana_di_Trevi', 'Trevi-Brunnen (Rom)'], ['Rialtobrücke', 'Rialtobrücke (Venedig)'], ['Kapellbrücke', 'Kapellbrücke (Luzern)'],
   ['Schloss_Schönbrunn', 'Schloss Schönbrunn (Wien)'], ['Wiener_Riesenrad', 'Riesenrad im Prater (Wien)'], ['Karlsbrücke', 'Karlsbrücke (Prag)'],
   ['Burg_Hohenzollern', 'Burg Hohenzollern'], ['Wartburg', 'Wartburg (Eisenach)'], ['Heidelberger_Schloss', 'Heidelberger Schloss'],
@@ -467,6 +583,10 @@ const ORTE = [
   ['Weißes_Haus', 'Weißes Haus (Washington, D.C.)'], ['Lincoln_Memorial', 'Lincoln Memorial (Washington, D.C.)'], ['Flatiron_Building', 'Flatiron Building (New York)'],
   ['Gateway_Arch', 'Gateway Arch (St. Louis)'], ['Hoover_Dam', 'Hoover Dam'],
   ['Iguaçu-Wasserfälle', 'Iguazú-Wasserfälle'], ['Victoriafälle', 'Victoriafälle'], ['Kilimandscharo', 'Kilimandscharo'],
+  'Zwölf_Apostel_(Australien)', ['Great_Barrier_Reef', 'Great Barrier Reef (Australien)'], ['Galataturm', 'Galataturm (Istanbul)'],
+  ['Kaaba', 'Kaaba (Mekka)'], ['Schloss_Bran', 'Schloss Bran, „Draculaschloss“ (Rumänien)'], ['Wembley-Stadion_(2007)', 'Wembley-Stadion (London)'],
+  ['Loch_Ness', 'Loch Ness (Schottland)'], ['Cheops-Pyramide', 'Cheops-Pyramide (Gizeh)'], 'Wuppertaler_Schwebebahn',
+  ['Lange_Anna', 'Lange Anna (Helgoland)'], ['Leuchtturm_Westerheversand', 'Leuchtturm Westerheversand (Nordsee)'], 'Schweriner_Schloss', 'Eiger',
   ['Tafelberg_(Südafrika)', 'Tafelberg (Kapstadt)'], ['Abu_Simbel', 'Abu Simbel (Ägypten)'], ['Große_Sphinx_von_Gizeh', 'Sphinx von Gizeh'],
   ['Burj_al_Arab', 'Burj al Arab (Dubai)'], ['Scheich-Zayid-Moschee', 'Scheich-Zayid-Moschee (Abu Dhabi)'], ['Felsendom', 'Felsendom (Jerusalem)'],
   ['Klagemauer', 'Klagemauer (Jerusalem)'], ['Pantheon_(Rom)', 'Pantheon (Rom)'], ['Dogenpalast', 'Dogenpalast (Venedig)'],
@@ -494,6 +614,26 @@ const VIDEOSPIELE = [
   [292030, "The Witcher 3", ["f7f564ecedd09b3e503b071a637aeefdedbeedd8/ss_f7f564ecedd09b3e503b071a637aeefdedbeedd8", "0a38e4d0d57f15934772dbe09b322d08132d5518/ss_0a38e4d0d57f15934772dbe09b322d08132d5518", "19c03c2b997d3a393fc629fd42f55ddb4a3d8dd0/ss_19c03c2b997d3a393fc629fd42f55ddb4a3d8dd0", "3a3f430982cc3bccac1633d3ea60a30bf3d1ae9e/ss_3a3f430982cc3bccac1633d3ea60a30bf3d1ae9e", "78ecbfb8bc64b8e9d4a372f4a8ffa5069e9325d0/ss_78ecbfb8bc64b8e9d4a372f4a8ffa5069e9325d0", "203487f667e4ac00baf482b1c93c87a2b830a6fc/ss_203487f667e4ac00baf482b1c93c87a2b830a6fc"]],
   [413150, "Stardew Valley", ["ss_b887651a93b0525739049eb4194f633de2df75be", "ss_9ac899fe2cda15d48b0549bba77ef8c4a090a71c", "ss_4fa0866709ede3753fdf2745349b528d5e8c4054", "ss_d836f0a5b0447fb6a2bdb0a6ac5f954949d3c41e", "ss_5f3cb09dcb08938e014020a9ffe44ac4e15fbc62", "ss_6422d297347258086b389e3d5d9c0e0c698312e4"]],
   [105600, "Terraria", ["ss_8c03886f214d2108cafca13845533eaa3d87d83f", "ss_ae168a00ab08104ba266dc30232654d4b3c919e5", "ss_9edd98caaf9357c2f40758f354475a56e356e8b0", "ss_75ea9a7e39eb34b40efa1e6dfd2536098dc4734b", "ss_782374517c1792debd74d24856203b876eba3a5d", "ss_04dd9f0a5773b686a452ba480b951f83b3ed5061"]],
+  [252950, "Rocket League", ["4fa01c320d22f31d78fd9fcb27dbd3bd8871b903/ss_4fa01c320d22f31d78fd9fcb27dbd3bd8871b903", "23e7d4fcf10475923be9078e55b449b7fc9792d9/ss_23e7d4fcf10475923be9078e55b449b7fc9792d9", "41bd974bde088dc623fae68db333f5b8bb42700e/ss_41bd974bde088dc623fae68db333f5b8bb42700e", "c63c0fca3829cc9977efcc7d3402809592c27e16/ss_c63c0fca3829cc9977efcc7d3402809592c27e16", "94c1a6af68435a14550fa4e40e6f98c3e44d29a4/ss_94c1a6af68435a14550fa4e40e6f98c3e44d29a4", "e98f1fa5f2ac54b30c010c34b238e882847fa45b/ss_e98f1fa5f2ac54b30c010c34b238e882847fa45b", "a74d82e5f820e6656e27b907ec252aa3ddb9bbb4/ss_a74d82e5f820e6656e27b907ec252aa3ddb9bbb4"]],
+  [322170, "Geometry Dash", ["ss_05cb182b93131a5faf0516232a7ad27c83f2c0e8", "ss_5aa7c52b6f29b138712c0e89c7f9f2791ec289a9", "ss_267a8eff67ed643e4f1d49054da5102a07b7ffae", "ss_0e841fa6622be28851d8aa9624bb0d727c533029", "ss_1e5328e6955e4037c4e1dfbe761dbb34f3d293da", "ss_d542f0b64117d289239b068582b7f94f2764063c", "ss_f8428bf7ccc0e1412a8d9eee24d5c483df38ab54"]],
+  [1290000, "PowerWash Simulator", ["ss_8782c713c59761ebaacabb214672655a1599ce79", "ss_29593230c1bbcd6a6f3e371311d21b663679ccaf", "ss_fdb99469c33092c9eeb564f8c00e05f7dbc298c8", "ss_49aeb7a5528416c4e830740f0258206ec04510e2", "ss_4598c670e3a988145425d3097aa1ce0571b81229", "ss_16730364e49ea4e3eb4c5913aa64c1392443dffb", "ss_d2bb76f204d3bc7bc499c5816b942a333001b210"]],
+  [920210, "LEGO Star Wars: Die Skywalker Saga", ["ss_7b54bb64490ba1ad69881ae6779bf45cba01d31b", "ss_11724e6828790b387c50faca84ac7b1117a7077c", "ss_bfdacc6a1cd6092fa5510fd6120ccbdac5ecd461", "ss_2196c501be46e59a8f574e23c86c26c9787b47d8", "ss_240e97d85ac3391a4a332190f1af40b290b2d623", "ss_dae7d63d06bb47ab07c86d0f643d8195d5c4a6ac", "ss_2b99c2ac40f518cc03f765f6b8fb6cb5e0569262"]],
+  [203160, "Tomb Raider", ["ss_65861a8ea2efcb01fca8aa4b1233663bb053ab54", "ss_cd920308517efb19c11b44e251af89e40fb412d5", "ss_8f34a87469f3a0c73049cbd0469bdff6e3d22713", "ss_822faf14b04eac6140067109e75a5a859f4f42db", "ss_7d3c4be984498b4374210a3291e5cf266fa6dd32", "ss_c93f9a97f2fd890f21c829cf8781850484eec7f3", "ss_846fd1166a03b1d3147618aaba1ff7ef4477085d"]],
+  [1659420, "Uncharted", ["e59420593825cddd6c5718561b1ffa44d4086f4d/ss_e59420593825cddd6c5718561b1ffa44d4086f4d", "1bb804eb1e1ac1b23840c977586c8f9c2c0393a8/ss_1bb804eb1e1ac1b23840c977586c8f9c2c0393a8", "074469c3a7070c2a821ae984705276028ebf34c2/ss_074469c3a7070c2a821ae984705276028ebf34c2", "f2571b7c3de0eaffdee86191b70840c958cc1354/ss_f2571b7c3de0eaffdee86191b70840c958cc1354", "2bf8a52b2f2e9915e5042182f7c389d2d1ceff8e/ss_2bf8a52b2f2e9915e5042182f7c389d2d1ceff8e", "1edd0d038f7fc754dcd276b7435f2c1f97b3cba0/ss_1edd0d038f7fc754dcd276b7435f2c1f97b3cba0", "98081b56abb5e412b1e9abe067c5de6168f96a52/ss_98081b56abb5e412b1e9abe067c5de6168f96a52"]],
+  [2651280, "Marvel’s Spider-Man 2", ["ss_e4b67059ddedaeebd91fce113745f3eb99736f56", "ss_b4be948946130b7e140be82f24f1f9ccefae9117", "ss_f4140ba12158b812d9c1adc86c484d8e84b92e92", "ss_7ef8bc176702470fdc73f62f8e537c3912e70444", "ss_474a7ffe98998719c22025cc99da1f45dfca025e", "ss_aa8346cf207a1e114c5f9e7f6c3086c5dc9c3050", "ss_b34716a6d4505bfe32f83530e46aac5a5728f441"]],
+  [1774580, "Star Wars Jedi: Survivor", ["ss_e589d6bb347c13f7226f0b294fd12880ced8d171", "ss_6f2e72d773e4280f3a4860c7fb1d62e72932a9b0", "ss_f14055548a6c51171036ebb3d00ddf5c97e5bd05", "ss_bb84b8cbf9294c6166819c3d3328c4efbdb9d46c", "ss_3c8dd0328d9d5944083d1c1da10f316de090c67d", "ss_3ed1979b4d57f7819813e1c11462e1f631a83987", "ss_72e3265e1983d759d133338b613df2010cf5eb56"]],
+  [1237950, "Star Wars Battlefront II", ["ss_4d4265ec83814642cc303d5fe312da8cf6d6a80f", "ss_625abcf051f814c2f009ac9322d4c470271fa0e2", "ss_6a84c15d3d4ecacdb36545be857d208d6c7d3e92", "ss_5b05cfc5e4e6a3f4bde51f2b20370e5f367bddf4", "ss_a0bb86ca908239a33c1bba05bd5e3743d11f9d4c", "ss_741f131aba46c488d750062c1b5715c286681e9d", "ss_62929b25465c56870bb13d8559b03dd69eca744b"]],
+  [2488620, "F1 24", ["fdd8ef6ba735ff768f1c022950773b287794a601/ss_fdd8ef6ba735ff768f1c022950773b287794a601", "ef2ffcbbe719f986d6f00512c49ebee93588639c/ss_ef2ffcbbe719f986d6f00512c49ebee93588639c", "26aac4ac6a0da02a01c3ad9cc020666238998ca8/ss_26aac4ac6a0da02a01c3ad9cc020666238998ca8", "692878ffcbe2246b28dba5ba4a927ec314e17709/ss_692878ffcbe2246b28dba5ba4a927ec314e17709", "95a64ae6cdb1fe24870370674fb1b462fe3cc87e/ss_95a64ae6cdb1fe24870370674fb1b462fe3cc87e", "c39194023e6f15f8ba7239600041b3ad64381964/ss_c39194023e6f15f8ba7239600041b3ad64381964", "ab576d9d59d553e3f7057c7ad42006ef6ea588c4/ss_ab576d9d59d553e3f7057c7ad42006ef6ea588c4"]],
+  [244210, "Assetto Corsa", ["ss_cc532907a14b12117825c609b9c941768ce87e51", "ss_b97afb7a10ad6455c01d0e2a191e105007cf7504", "ss_131963607a54afaf64688397d9742af37149148d", "ss_276544bf9b71fe701254f1d065e97c0be74f65e2", "ss_6c771fd2bff6a09d39541d0aee04a7f663927e0f", "ss_a098061e7aaf52410030a012d07582b11ff4cb72", "ss_61a962d326288c0dcd88edcd062a62b89e41d77d"]],
+  [2878980, "NBA 2K25", ["ss_8e3db832678488ed1003fa41cc0ef9bd74d332e5", "ss_40b45c20c14c8996000e81f697bd1d09f26ea5fd", "ss_0d4dd0f0fdfe67d8b3c641816b53b01a6ba062a0", "ss_3a08987033974b0e58d9d9f21794da91aae82811", "ss_53d356c675679bf18c50aa65ebcbc7c3857669d1", "ss_0cb3e2c1d49ebade8a1470889a51ba1e53f1dca4", "ss_50899970d4cc8b1200348501fa0e0811b9cedfa5"]],
+  [397540, "Borderlands 3", ["ss_9868ee40f39749a4c8222502cf86525ee32c1bef", "ss_f2053d688ec55f2269c47b24313539938bef9064", "ss_624638e46ed590d4bb1835558a5ab0981f7baadd", "ss_3531d9f91265d94fc06f6587eba1ca49f2c423d1", "ss_6f1836277ffe8733503a9446d51b8c7eb3d20d5f", "ss_bd8b719de92cfc9e65cd96d5da74426918964291", "ss_f983c0c1cc566b8ca21a6c45e6f044b57aff0f0f"]],
+  [1238810, "Battlefield V", ["ss_73a21e43ec44cac9aab41d122a284582d194d352", "ss_0c20c45d2e00feae5b9edfb6526662cc3c669164", "ss_d1952d018415b94bed85a503713a05ab12a407d6", "ss_0569f81cafd8b18870d6d5bc296ad557f5576067", "ss_818562302f3d6fdcab1689e5618a52e4b53a71f6", "ss_1d38895ccc9beb342a0759fdaa7bd98a0c57d024", "ss_a933e1c44fa328825219907f1dd84718da671f28"]],
+  [534380, "Dying Light 2", ["ss_df6aeb006060f7b26439f4bc7bee8b9e96c80e02", "ss_9ba79964c3878648a1469d263df7fb17fc3d521c", "ss_d7906b3946d4857d28c159e7a1555a003a4426f8", "ss_6b8d4cc1f7d657745cfd7aab941d3be0067dec00", "ss_fe9a52a60f4739a44cbd8b0c0856033ea6996624", "ss_84ca00f3d3b48e0a1fa6b96b17f02a65f1447950", "ss_28860dda506d28aea744a08744bad8afb1b506c5"]],
+  [412020, "Metro Exodus", ["ss_f0297eacbfb4266f311a8cb4137e4ef8b7cdd00b", "ss_bd875dbf865e70cda73a7cd6b132cadacfdb768b", "ss_7ef17676a804b0d646c38583ba0f68f33b3f3d9e", "ss_23815433fdd4a63064da79222fdefb569eeafaba", "ss_4613c0b4d861ac5dbbac9a1e06a8abecfa3b34d5", "ss_a142b2ad182bce7032a9a3d46216080feb76a3f6", "ss_76733d65d429aed586ef02772297efbf8bf45a22"]],
+  [703080, "Planet Zoo", ["ss_fac76f23b1b655dd0459db1a443bc8adb02e4279", "ss_275f9a046ba89aa45944a940b4a5c1baaf50c81e", "ss_6a247086e998d16983a109f2ab9567b16ddd6ec1", "ss_37ad5481dcb9ba88f42ef718d0a98450a878ec34", "ss_c57319ad1fcc446a6a241b279a8477f7b741cd76", "ss_80cb8f59aed7f52334556b26632dad78b3f3cdba", "ss_41bb0f354ae0223c82d0c35116c1f4dbb0236333"]],
+  [1244460, "Jurassic World Evolution 2", ["ss_e2043f89661bf4da80628e6ab1e97b0a67f1c7ed", "ss_96527037800b404246c4e508062c925eabae20a6", "ss_f22feb0cee0172cd3b9d1b6c845b90d911ee8858", "ss_efde72180f48c4b722b04ac7c0b13ee46b45bdf0", "ss_c78eddae3abebf2fadcf02dd72219e1bb9041406", "ss_30300bd64f04746dbfdd9de44ae3e209aaae0510", "ss_07e3315833ed65b2c968214c617e6bbbea514654"]],
+  [268500, "XCOM 2", ["ss_a95cdbe487dbabf6621962fc92f438e26c5fdfd3", "ss_ca76303e136d2ea500b8e6546d4319502ae8862a", "ss_200cb06b3ff1b9af8d445d349391554ac48635b4", "ss_b2694a32e6211c47b886ee76eabdbcc41cf4b408", "ss_50b987ea0074e44de58a9b4df87efb529cc8f625", "ss_0c78d6e8493172f6d6276eb82dc76399159f2f11", "ss_375a36bca7fb6374e94078f17fc7c8104a4896eb"]],
+  [1462040, "Final Fantasy VII Remake", ["ss_20a352a2c20dd4bfb08fa131dc4c2e763510f584", "ss_55903e74751601e42fb7f858d5c07ec048386ce2", "ss_ac55306d00923f2902de20bb5ade7f9cc190e8cf", "ss_6e30290a5de36f3274a11bd6c78f077c9e489115", "ss_170c616f08812827d70ac2d9099447a52e114546"]],
   [1245620, "Elden Ring", ["ss_943bf6fe62352757d9070c1d33e50b92fe8539f1", "ss_dcdac9e4b26ac0ee5248bfd2967d764fd00cdb42", "ss_3c41384a24d86dddd58a8f61db77f9dc0bfda8b5", "ss_e0316c76f8197405c1312d072b84331dd735d60b", "ss_ef61b771ee6b269b1f0cb484233e07a0bfb5f81b", "ss_b1b91299d7e4b94201ac840aa64de54d9f5cb7f3"]],
   [1091500, "Cyberpunk 2077", ["ss_2f649b68d579bf87011487d29bc4ccbfdd97d34f", "900f9bda156599fcd235f08ffb64667f9baa1afe/ss_900f9bda156599fcd235f08ffb64667f9baa1afe", "f678ed77c2fe7060ac9c64e32e1472e3ec3ab7dc/ss_f678ed77c2fe7060ac9c64e32e1472e3ec3ab7dc", "0ed9487e305983d60646ba163a3d8970efb6b347/ss_0ed9487e305983d60646ba163a3d8970efb6b347", "ss_0e64170751e1ae20ff8fdb7001a8892fd48260e7", "f39ac45fd0d29c687b0c822b704f93a0764ce3e0/ss_f39ac45fd0d29c687b0c822b704f93a0764ce3e0"]],
   [620, "Portal 2", ["ss_f3f6787d74739d3b2ec8a484b5c994b3d31ef325", "ss_6a4f5afdaa98402de9cf0b59fed27bab3256a6f4", "ss_0cdd90fafc160b52d08b303d205f9fd4e83cf164", "ss_ec35a739b4b33270eb170d9e561c5b016cba50a6", "ss_3d13161104a04603a0524536770c5f74626db4c0", "ss_8a772608d29ffd56ac013d2ac7c4388b96e87a21"]],
@@ -523,6 +663,22 @@ const VIDEOSPIELE = [
   [1551360, "Forza Horizon 5", ["ss_cf56e25a0290556ba83229eb0ab370d10be0407c", "ss_00f0090174380eeaf8753bd3d1028b6772c3aebf", "ss_b65236b365315ebb6da6114ce42cd74b59cab3c8", "ss_0a13a7ccd38e7c3e6a5f1720050732833b53b6a8", "ss_3654a5988db68f9b47740f9f6a9299682c365599", "ss_0bc32360d32b21abdf889422385cd753862dd73e"]],
   [1222680, "Need for Speed Heat", ["ss_4127c58a6a10124b4ba28375ec937a977aba37fc", "ss_6994870577a41882c458cd00d852d8092116c81c", "ss_1f752c037d7cbab2e1658f36d5c76d11e91e4fec", "ss_720840b2cb26c38d0e4ad32085afb5f46b2bb6c6", "ss_4e3387eb370a80ca7c1e80309baa9d812a6caa8a"]],
   [2537590, "Microsoft Flight Simulator 2024", ["ss_62dee3ea5e0ef5989a33b93eecab18c41d865b72", "ss_2c5ad31f74f8787cd1f2180ec3001d6b6d46b8f9", "ss_632088560168c4be6e1b8c6b85fbf6901220ca71", "ss_b4cdc13836299a875d57b3a5b17f845eef131930", "ss_b031d4853f9ec7bb4b353410a75cabc5d770b9a0", "ss_9bccd11f151b75c3b54dbaa0a972715606102925"]],
+  [1687950, "Persona 5 Royal", ["ss_663171dc3afce8fe987e57e8659f91b69faa39bc", "ss_a3258aba84ae2f2ff13a02a160f7495bfc152adb", "ss_ddcc016b8e5c434ccbd1a89c0157ce73acf905ae", "ss_c665872b4c5cb3a4e4fd3a4abde97ee60fe51e33", "ss_63d2164bf39a43905e9602381f43a9ad4ab46dea", "ss_38d09e40dd56df43a1bb083dc94e27cb1360b526", "ss_56f354736174fdb01b7b295b587ca72ca9254df7"]],
+  [678950, "Dragon Ball FighterZ", ["ss_3d48baf2e7aaf087afbab1c4268637df528eb2c8", "ss_1702e9bc7ba4ce2dce2555c8d63612aafb5c757a", "ss_3f18dbe6561ea68c5acb055e3eaa97f480022c24", "ss_bcced8fb8be5b0ba2ec2495ae73c6827ccd611e8", "ss_23da24c6bfb4ef8af767aee077d0cc146892153a", "ss_239163189583f7f94812f8bef9298e1b2e668160", "ss_ce878729bacf2a48a180d294ee17686633d7e017"]],
+  [349040, "Naruto Shippuden: Ultimate Ninja Storm 4", ["ss_61a26c1cd4f6ec0fe8635156d8239b9903f7da4f", "ss_053f86d775e5b4ebfc0eb1d8ae42754c66d25130", "ss_4f91876c2dbcc95cd32fdf3d9cf68895737b33ef", "ss_1167f11ce3f8a6a6a333856052d109d1ae3deb26", "ss_192d0984ea11ebcb191659b699a041cbf07b0fba", "ss_5704ce4ef591ee128fc246960a3e11f79977118c", "ss_b1d66236ad6ab2d95f7c5e0bf6f519c4b91a107d"]],
+  [578330, "LEGO City Undercover", ["ss_465da99717ba44edb88c5f8023da8d4c3b04e6be", "ss_c0ae7d9dd26c3b4855a1df5a507b1eebbfca8e33", "ss_8d34d792c7af51a299f0479b1eaf192594203e14", "ss_ecdd6305787505f177ddaad39139c8a05811ad15", "ss_b77f4af782c6bc8d874941831b62b5a2e31fcc71"]],
+  [646570, "Slay the Spire", ["ss_c171816f7ecd35b5b46d2fa27532f4c5b8ca3cc5", "ss_01aa3e7759e457bfbf2422f31c325d7b3ba8a6eb", "ss_b757436d08ba08292796bfed9c60e7cc99d5f2c3", "ss_1299d7fe55771cf564848c5046fbef7936178440", "ss_8af73365121b1b1e2d8004fca2cbffb9b9f6d7a5", "ss_5b2b32f09da5a5bed99d5c5168b50fd681a4690c"]],
+  [728880, "Overcooked! 2", ["ss_2f84a12e1fe82cca37848bf29d4b8b16e83db03b", "ss_7f290dccbdc3c0eb9ded951717bceba5d7455764", "ss_652d62549a8a5fdf4f0061e20b16a3cd9a19dc45", "ss_773917e64738bc879685cff49b8ac6eb4f15ab93", "ss_3728a182f291231c4713860611dd9292b8b4fd05", "ss_1ed2b6e65220555ab81f376b7a65424083c4cbb0", "ss_34974a4c2047b287a1f55802fde061fd7ee1a026"]],
+  [285900, "Gang Beasts", ["ss_0476d6b0403313cb4fa727fd99146762eb80f611", "ss_0e7190e5cee562fa851f23bfeb65b336550a6d18", "ss_1778496dc8675159f7cb7ded7f6806ad4c1e2ccf", "ss_d10fe0c8d1bcf4f69317121e2ba3dc23f052e352", "ss_0717d70ae0ad852c0a17bd8eabb00c9d0159c6bc", "ss_c43fe05124ca430efa50929b242cd72add692106", "ss_04a8554f363fa2187a4f4f19c54482d7c47c954b"]],
+  [327030, "Worms W.M.D", ["ss_5021cda9e53161b5144edefd9242e4c84fc46800", "ss_1730312f4dc95e0ef7223f61c3caebeca4010fc9", "ss_3c49d2df239cef058ede59d9889342c90a065d96", "ss_6bd2321df7ca8c57613bc54d41045879fb3a0171", "ss_2d215a9692c9bc25db621e124ca0491c4c1c6183", "ss_fac3d7c247f1d1bbd80fb4d67657c4c325e31354", "ss_a9181dbf7fc2a79394df08c2f3fbcb110ba8f0b6"]],
+  [1782210, "Crab Game", ["ss_335391df766a29348223d1093551a52c0695b06c", "ss_fef8f54f0447e49d62564ca8f1cbfdb73801d2f2", "ss_68030009c572cb7a4f6824e18fcc56d9becb5b28", "ss_6fd12552e2216d1d02f9f82b97fb3c3f65106e81", "ss_fe41849b5606af46fb2748780860588af800955f", "ss_eeccaa822648c450ad432637c2ec1b4ae4052e67", "ss_3ca80115fe7e8d3ac3e98fef76917f822d05001d"]],
+  [3164500, "Schedule I", ["ss_74961b6f52d7694b12c272c37d69551fc08a1ccb", "cf6f4630aec1f9065da3352532e5094613b35975/ss_cf6f4630aec1f9065da3352532e5094613b35975", "b63fe62bed217f2852a2e712b4c57faef67f6b19/ss_b63fe62bed217f2852a2e712b4c57faef67f6b19", "c5d4057a82c0a72092494e0e7ba3188e22dfe477/ss_c5d4057a82c0a72092494e0e7ba3188e22dfe477", "ss_a9b00612e3e3bbc111a6dc53a5a861d38b77c9df", "c792894199193adc8b04cf16b2fec45c5701b0f2/ss_c792894199193adc8b04cf16b2fec45c5701b0f2", "550e3601d7d6515670e82e474bb2a8375a54b361/ss_550e3601d7d6515670e82e474bb2a8375a54b361"]],
+  [3241660, "R.E.P.O.", ["ss_e6babaab52581f81df91e50768cee6a9334ef6ec", "ss_af7d8d6302d543d89019bad49ea853a970bb82de", "ss_a66715d57329c456d91aeb11fbd406e7d8c5dbc7", "ss_cd332c2299810a65c6aee61c04750197a919692a", "ss_e4dc1bc0ada8fb7cb164b3ac37be82f51aae5627"]],
+  [3527290, "PEAK", ["aa39b41b105aac51f2312a92979a3b9cb9909a46/ss_aa39b41b105aac51f2312a92979a3b9cb9909a46", "9c500124c060f162f111afa679bf5d3a32b3fb40/ss_9c500124c060f162f111afa679bf5d3a32b3fb40", "bac7b90dffb456afecc4517a3e1d69362b95d15b/ss_bac7b90dffb456afecc4517a3e1d69362b95d15b", "e5ba2eae76c253832acfcf4b73bc966a7e8b8984/ss_e5ba2eae76c253832acfcf4b73bc966a7e8b8984", "55365bfa09745df86bed72720a842f64d8724b9d/ss_55365bfa09745df86bed72720a842f64d8724b9d", "c673fede352b201b3f897521e4e6eb6814a38c50/ss_c673fede352b201b3f897521e4e6eb6814a38c50", "84436aac3675c39a9e21a14a4a9a3a8a7d9dea26/ss_84436aac3675c39a9e21a14a4a9a3a8a7d9dea26"]],
+  [2001120, "Split Fiction", ["5e3f5393e455fad3b5fa3f2fe469d9ad6b519069/ss_5e3f5393e455fad3b5fa3f2fe469d9ad6b519069", "c631eecc779a528b0f5d5eb6c0400f700cc12a79/ss_c631eecc779a528b0f5d5eb6c0400f700cc12a79", "be41de926028f953325b2374fad06b9c8c7abb43/ss_be41de926028f953325b2374fad06b9c8c7abb43", "77070a9b5767e83d8482ab88b6ee7b881734ea8e/ss_77070a9b5767e83d8482ab88b6ee7b881734ea8e", "361876a377c0d42cad396ee08b84d753f28a217c/ss_361876a377c0d42cad396ee08b84d753f28a217c", "eeb30b45cb5f65286d3307b672313781294baed3/ss_eeb30b45cb5f65286d3307b672313781294baed3", "68558ed4d5bcc06d2e46f8fae7e9a3dde23b8170/ss_68558ed4d5bcc06d2e46f8fae7e9a3dde23b8170"]],
+  [1903340, "Clair Obscur: Expedition 33", ["ss_483a27df5072beb3a4650634a764bda750fbcb82", "ss_e49800e906e8a0f00707458c836567c933603bac", "ss_b8089016095e6a16e324a59c45b2f24a439bd0b3", "ss_8439c07d7b1f2fcfc6449db5f051f8d0867f4785", "ss_9e050e6a61a4d9f4fe54bc62c8c73da38e9a63b0", "ss_d3a10809f5cc2a8df7773f41acd1493f4fb900ec", "ss_ec16f873c7d14fc4a4f17966b25f9712dc486b4a"]],
+  [1771300, "Kingdom Come: Deliverance II", ["ss_935ddb59f90bc2c21c706132cb9b446fe7851c19", "ss_709f3329562cd2cfe6db70bac908b3e72eaef83b", "ss_27e006df1aef43380ae7db0d0b08538b26b49daa", "ss_5580d672302cdc5f8b7161dc94f266341e61a182", "b9bcd4b25618aca994d7b9a4707e33cd2822bf03/ss_b9bcd4b25618aca994d7b9a4707e33cd2822bf03", "ss_e9a693d1027ec19c4fdbe5156abc80adac7039f8", "ss_bd668f4d12300c019fa3fa73108aa62929fbf862"]],
+  [2767030, "Marvel Rivals", ["2e330e5bf94dc550c6d9af845a52ab5ddd86609d/ss_2e330e5bf94dc550c6d9af845a52ab5ddd86609d", "c62930c07ace6ae0951756c0b5ebbd1f57cec16f/ss_c62930c07ace6ae0951756c0b5ebbd1f57cec16f", "ee1c702df9e455152172d1db35947628c4f41dcf/ss_ee1c702df9e455152172d1db35947628c4f41dcf", "5536c2488eac9c2e478e12ba98cdc252ff328b6e/ss_5536c2488eac9c2e478e12ba98cdc252ff328b6e", "9b190e394d86e797c183c0e3972717f1c7e6e1ad/ss_9b190e394d86e797c183c0e3972717f1c7e6e1ad", "4174c78ff09f2bab0582ede54bf8a5a83cc92097/ss_4174c78ff09f2bab0582ede54bf8a5a83cc92097", "6c0420edcebe1ebfcf4a66bd4611e8a9100ae7f7/ss_6c0420edcebe1ebfcf4a66bd4611e8a9100ae7f7"]],
   [2208920, "Assassin's Creed Valhalla", ["ss_103481084a59b34837113daf27c04679caf743f3", "ss_e7310b36689ec722d2ea4643efc15bd8fa720c67", "ss_c3bff917ead50268eb7708ef3bf30e07b58929e9", "ss_5e527e1e063ef041ca6680f503081274dcc5513a", "ss_83a5e49815eed62911f27240390c6735b898c13e"]],
   [552520, "Far Cry 5", ["8c2c63dfb8711e3bdaaeb2400668f690f24ab5b3/ss_8c2c63dfb8711e3bdaaeb2400668f690f24ab5b3", "93e1fad73390e7d7a73ab886300e7c26717a5c00/ss_93e1fad73390e7d7a73ab886300e7c26717a5c00", "7a3b7b4d6e56aa71b59367e4467cfc49715b6914/ss_7a3b7b4d6e56aa71b59367e4467cfc49715b6914", "c4a1822091beb6c0e8e18687e9d4f676878c1ffe/ss_c4a1822091beb6c0e8e18687e9d4f676878c1ffe", "af9896dcb2d21cc5fde7b708e29aa67a454ce260/ss_af9896dcb2d21cc5fde7b708e29aa67a454ce260", "651703215a2116d2cc7e5ef9491670cbde0cf7d4/ss_651703215a2116d2cc7e5ef9491670cbde0cf7d4"]],
   [750920, "Shadow of the Tomb Raider", ["ss_04b30aaa0ce083b1bcff63d06432707ab9c35c74", "ss_3f370f69eef0caeceb533d06925cc48f0f26c83c", "ss_3fcd62a2831bcc1e557a0fe2a061b6369ba030d1", "ss_06a2446b7ccef5eaac1ef4200acdb3f02dac9ae0", "ss_794a3ecd4ae51313f8cfffbc6b3d8b91c665b12b", "ss_8907e0a624a1113be01fa1b426d0e3ab0971e7d2"]],
@@ -564,6 +720,18 @@ const VIDEOSPIELE = [
   [1328670, "Mass Effect Legendary Edition", ["ss_3cfdbd8a5d94f9005d33ba17bb6b163dc458ddf7", "ss_4e226eb092381ba6c4ea9c164a1d18574c993a8a", "ss_8994024759b1e6afb09a99381637c8b6fb4e4075", "ss_4b2b412307b72a21f68148c32fab7a278875d139", "ss_9ecf8386f29c5e3ef066d7591816add13a98d2b0", "ss_9e91250917cdf701007d623387a65c1119b038fe"]],
   [814380, "Sekiro: Shadows Die Twice", ["ss_0f7b0f8ed9ffc49aba26f9328caa9a1d59ad60f0", "ss_2685dd844a2a523b6c7ec207d46a538db6a908cd", "ss_15f0e9982621aed44900215ad283811af0779b1d", "ss_1e6f5540866a5564d65df915c22fe1e57e336a6f", "ss_3d6b38c382c0eafb02dc90d22f33fd292e4e5cf3"]],
   [374320, "Dark Souls III", ["ss_5efd318b85a3917d1c6e717f4cb813b47547cd6f", "ss_1c0fa39091901496d77cf4cecfea4ffb056d6452", "ss_1318a04ef11d87f38aebe6d47a96124f8f888ca8", "ss_61524dee9ebf72d462638f21adbbbea4c93d791d", "ss_fe1dc6761a9004aa39c2e6e62181593b7263edf9", "ss_27397db724cfd5648655c1056ff5d184147a4c50"]],
+  [218620, "PAYDAY 2", ["ss_67979091e0441e3df7aa885eaa107e2032973869", "ss_b26f1852b68ab0af7fdd4932b1c9f78dc87a0325", "ss_2799a1fde932e739138de91f0910ada013ddfca3", "ss_34fae5a836f589c13d08262657b292f028cd87b1", "ss_01fdd60d88bc24f48f688b6624dc42ce493bd76a", "ss_368c3d770ff6949226420cbcb47a599979302bfc", "ss_a907ef769cf2b1c02075401e215b635f2cf247c2"]],
+  [400, "Portal", ["0000002582", "0000002583", "0000002584", "0000002585", "0000002586", "0000002587", "0000002588"]],
+  [620980, "Beat Saber", ["e5e2344643343855c85cf74bb9641a21eb4f20de/ss_e5e2344643343855c85cf74bb9641a21eb4f20de", "6204b8e313db035cbcaf30ad02ed8ee7cbdcfb18/ss_6204b8e313db035cbcaf30ad02ed8ee7cbdcfb18", "ss_7df971fd7781d69dc455b15a400a6973ed7d3f36", "ss_e1b161014deff483fa6bd8147a102b83b053e201", "ss_b39d40cd4c53c9fd737ffde535cfdffc17662862", "ss_1881ae4f153faf0d1ccecca60fbdac5b43ad57eb", "ss_114dc9a9f27666b2d56801ba49a1db8fa202b6ee"]],
+  [448280, "Job Simulator", ["ss_ff7151cab14752f2b6501c31c3c79235b79cc45a", "ss_a1cd6f60b87da82ac6e92dee02dcb0b3aa8f5919", "ss_9e1beefe47e4950f97a8f917ae856f983795102b", "ss_711e504b52d3cb37db9fdb7d572f3994424963c7", "ss_2598b244c665edaee010ec853ba88e806e8d2017", "ss_8f66ed76e8841d1dcdff6efdbae1e0ccc0c47954", "ss_4194c9a11c4a5923727155bd33932982b6a9e6cf"]],
+  [1817190, "Marvel’s Spider-Man: Miles Morales", ["ss_a240e0c6f37569493ed749d9317718d8ce9f5d18", "ss_02bb2ac97c3ce854344a537d9ed89c70ba45c3d3", "ss_616a0e2ab905281a483d99d0e1f07fc0749770d2", "ss_1950c472438a5ccde0f9e7c112dceaddd7cd52f1", "ss_4198c024c13b1477240cf043cd4f7867913f77e1", "ss_971beba92204ad268878b23aa5288cc4f2118788", "ss_beff0e42c05657a30af3adfdc61499e836b8830e"]],
+  [1145350, "Hades II", ["ss_ef0f63061d0a0a9a7e46f3b84f125d25330e8f19", "ss_85658df77edd57c4d3fa41de6daa6399c922da0a", "ss_b88cb7b48a86f07a7288bf37141f6558279f9bfc", "ss_c8d2b18451a2cc4d5b4fdd78ed84a5e64e051eac", "ss_f366f20f4fb699f6735581e04c7c45a1ef7bd1b8", "ss_47e14ed55ac7f1bf9266b2cd5b3e4d9eae0ca54c", "ss_3808109c252bcb566e0a0700bb1901e5375f44df"]],
+  [2246340, "Monster Hunter Wilds", ["ss_31b5597fecf2d9a2904bc9bbf8011aacb18143db", "ss_9245c1ede8c3fc2cd65e4890a74a01ef50b726da", "ss_c722e74607ffda9a1472093ccc934f1bdde10ab8", "ss_d439e321350c004c4d866c248019aefdc6a50600", "ss_fa2361b39da8e8bde3cbc282879de97f2f3e57af", "ss_c1dd8c8af4e0fd3bb233888b4155d94f7988debd", "ss_c1c31d5252307bd9e331f21509c8fd8dc39c2d61"]],
+  [304390, "For Honor", ["b44e9cec8aad36fbda39c5fc8ff31dd265aac213/ss_b44e9cec8aad36fbda39c5fc8ff31dd265aac213", "37c713982e81b3a94152f75ac4a645749e56787a/ss_37c713982e81b3a94152f75ac4a645749e56787a", "83da0e7bb47a3330b9802f043793ad50bde51f94/ss_83da0e7bb47a3330b9802f043793ad50bde51f94", "ss_4d71d0150ad7e55b8d3883dba083dc187a7ebfae", "ss_f999b373cb537dce1313fc5cb35f53ca1bcf6820", "15af9bb15d5e353136c58dbc654977ed9fb9aeef/ss_15af9bb15d5e353136c58dbc654977ed9fb9aeef", "ss_d35e5f034b82e70bdf8c30956530bd033ce428d6"]],
+  [48700, "Mount & Blade: Warband", ["ss_de13e2b4dd97032ab54e0c1c687c80f2e5145a59", "ss_90c40b92912c02e8189d7eec53e4152dac97262b", "ss_1cacf74a86f893b485b276d3ae1ead43a777b17d", "ss_6e7c486fab917852cd314db8f93e6ffb71e40631", "ss_ffe04ce60a5fc514af0d3da008c0ca6248f7c449", "ss_e8086d9514f786cf38ed50a6d61298857e49848c", "ss_c9f7534e557049bfc21b82c6fea0e578b462250c"]],
+  [1449850, "Yu-Gi-Oh! Master Duel", ["ss_f4e2257edc1cb8093f1f0b40d7daf96211405f90", "ss_6501d1b0e2dc14a5e1031d5e02456d9b72912a0b", "ss_e568cc7bd1896039e2383f48488a262d873fbf20", "ss_7de501a6f2c485aef22eed9c3b79e761c26c4d1a", "ss_4974fad247b8d5e1b3fa2320ccd8c04cdd7fcacc", "ss_175c4b63e376b95d5028833ef1a98facb1ebdeec", "ss_99bc3cba3ae6c64d125700017aa4e890cff3a4f8"]],
+  [870780, "Control", ["ss_8376498631b089e52fb5c75ffe119e0de5e6aed1", "ss_5a16ce565951479e142c56a23f19d88333d84945", "ss_c038bb7b20d72ba5d33cc95f7235aefa0b84a706", "ss_949cf39deee737fec3aadff903ec5311dd22bdab", "ss_455ab81ea90f5668ff384d60d68baef1e2e74e55", "ss_165fb4ca28f4db79b878e8c56ba6502e782c0bb2", "ss_06b7e4baac0ac7f2ecfcc8d3198f707339c6296f"]],
+  [1158310, "Crusader Kings III", ["5a5cc7c6cb732c954fb004bc13f5f82d99653825/ss_5a5cc7c6cb732c954fb004bc13f5f82d99653825", "dfd4b10facb1199ce544cfddb2f0465d588d38b6/ss_dfd4b10facb1199ce544cfddb2f0465d588d38b6", "2876207d25b4061a0ffd31deae7e80b6b8dc511f/ss_2876207d25b4061a0ffd31deae7e80b6b8dc511f", "a561e2e3d5f9a861f50fd27ada7840892a3c09a0/ss_a561e2e3d5f9a861f50fd27ada7840892a3c09a0", "48698af2050fdfd8a1fde045e55a009e72af244d/ss_48698af2050fdfd8a1fde045e55a009e72af244d", "6ebda65d44c09d5f2c5db0e0a86663fc669713e5/ss_6ebda65d44c09d5f2c5db0e0a86663fc669713e5", "ba7f77f7eb96d48f267e970583ddaa32b3b5eb98/ss_ba7f77f7eb96d48f267e970583ddaa32b3b5eb98"]],
   [582010, "Monster Hunter: World", ["ss_a262c53b8629de7c6547933dc0b49d31f4e1b1f1", "ss_6b4986a37c7b5c185a796085c002febcdd5357b5", "ss_0dfb20f6f09c196bfc317bd517dc430ed6e6a2a4", "ss_25902a9ae6977d6d10ebff20b87e8739e51c5b8b", "ss_681cc5358ec55a997aee9f757ffe8b418dc79a32", "ss_ce69dc57e6e442c73d874f1b701f2e4af405fb19"]],
   [1364780, "Street Fighter 6", ["ss_387137f8cccb048c35a8685634372e97785d40aa", "ss_a381f1b3b450c18900d47b991ce8e7456e9cdba5", "ss_f62ce93269a6d8e0027853358af4d6368e2c4b93", "ss_d186566a92ada8cdb08b04769a8c95cd1e380006", "ss_ed46aaa9ed94dd6f35a703070f8df16cee5aef61", "ss_10191fb5ab48cee99d7a43e636db9202938f143e"]],
   [1778820, "Tekken 8", ["ss_62e6ec252bc1a641e8e42dba07f23631d5da85e6", "ss_99dabe34abc0f92adc39d7099908c9540be7eb3f", "ss_bbd38a5fe748ec966cbc85ffcd4931f0f2da8ffd", "ss_7c55021d3ba8e4f14c6d9dbea9f19d9b7665d5f0", "ss_3128df5768cf9fe7ea7b21096cddaf07279ba0bd", "ss_5115ee8e47dda957a648a1fedb5325c7b49ec898"]],
@@ -605,6 +773,30 @@ const WOFUER = [
   ["Nudelholz", "Teig ausrollen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d5/Nudelholz_Porzellan.jpg/960px-Nudelholz_Porzellan.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Trichter", "Flüssigkeit in enge Öffnungen füllen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Kitchen_Funnel.jpg/960px-Kitchen_Funnel.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Zitronenpresse", "Saft aus Zitronen pressen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/LemonSqueezer.jpg/960px-LemonSqueezer.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Schuhlöffel", "In enge Schuhe schlüpfen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/Schuhl%C3%B6ffel.jpg/960px-Schuhl%C3%B6ffel.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Gießkanne", "Pflanzen gießen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/Gie%C3%9Fkanne.jpg/960px-Gie%C3%9Fkanne.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Pizzaschneider", "Pizza schneiden", "https://upload.wikimedia.org/wikipedia/commons/1/19/Pizzamesser.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"],
+  ["Küchenreibe", "Käse oder Gemüse reiben", "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/K%C3%BCchenreibe_2.jpg/960px-K%C3%BCchenreibe_2.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Wäscheklammer", "Wäsche an der Leine festmachen", "https://upload.wikimedia.org/wikipedia/commons/f/fc/Klammern_%2838205708%29.jpeg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"],
+  ["Bügeleisen", "Kleidung glätten", "https://upload.wikimedia.org/wikipedia/commons/f/f0/Electric_iron_stand.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"],
+  ["Schubkarre", "Erde, Sand oder Steine transportieren", "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/Moderne_Schubkarre.jpg/960px-Moderne_Schubkarre.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Stabmixer", "Suppen und Soßen pürieren", "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/P%C3%BCrierstab-1.jpg/960px-P%C3%BCrierstab-1.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Schöpflöffel", "Suppe schöpfen", "https://upload.wikimedia.org/wikipedia/commons/5/56/Schoepfkelle.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"],
+  ["Pfannenwender", "Pfannkuchen oder Fleisch in der Pfanne wenden", "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/Pfannenwender-1.jpg/960px-Pfannenwender-1.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Eieruhr", "Beim Kochen die Zeit stoppen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/%C3%84ggklocka_Nilsjohan.jpg/960px-%C3%84ggklocka_Nilsjohan.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Messbecher", "Zutaten abmessen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6c/Messbecher_%28fcm%29.jpg/960px-Messbecher_%28fcm%29.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Akkuschrauber", "Schrauben eindrehen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/US_Navy_061125-N-6889J-033_Builder_3rd_Class_Mathew_Speece_of_Naval_Mobile_Construction_Battalion_Seven_Four_%28NMCB-74%29_secures_the_frame_of_a_wall_at_Camp_Ramadi.jpg/960px-thumbnail.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Gliedermaßstab", "Längen messen (Zollstock)", "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/Gliederma%C3%9Fst%C3%A4be.jpg/960px-Gliederma%C3%9Fst%C3%A4be.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Maßband", "Umfang und Längen messen", "https://upload.wikimedia.org/wikipedia/commons/f/f7/Massband.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"],
+  ["Spaten", "Den Boden umgraben", "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Grabe-_und_Bauspaten.JPG/960px-Grabe-_und_Bauspaten.JPG?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Heckenschere", "Hecken schneiden", "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Heckenschere%2C_Geschmiedet%2C_um_1900.jpg/960px-Heckenschere%2C_Geschmiedet%2C_um_1900.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Rasenmäher", "Gras kürzen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/Rasenmaeher.jpg/960px-Rasenmaeher.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Laubbläser", "Laub wegpusten", "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/Leaf_blower%2C_Homewood_Cemetery.jpg/960px-Leaf_blower%2C_Homewood_Cemetery.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Sense", "Gras und Getreide mähen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/Sense_%28Werkzeug%29.jpg/960px-Sense_%28Werkzeug%29.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Feuerlöscher", "Brände löschen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/ISO_7010_F001.svg/960px-ISO_7010_F001.svg.png?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Rettungsring", "Menschen vor dem Ertrinken retten", "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Rettungsring_11.jpg/960px-Rettungsring_11.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Fieberthermometer", "Die Körpertemperatur messen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Fieberthermometer_infrarotmessung_am_tommelfell.jpg/960px-Fieberthermometer_infrarotmessung_am_tommelfell.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Defibrillator", "Das Herz mit Strom wieder in den Takt bringen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/Defibrillator_Monitor.jpg/960px-Defibrillator_Monitor.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Salatschleuder", "Gewaschenen Salat trocken schleudern", "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/Salatschleuder_geschlossen.jpg/960px-Salatschleuder_geschlossen.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Saugglocke", "Verstopften Abfluss frei pumpen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Plopper.jpg/960px-Plopper.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Wasserwaage", "Prüfen, ob etwas gerade (waagerecht) ist", "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/DetalleNivelDeBurbuja.jpg/960px-DetalleNivelDeBurbuja.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
@@ -625,6 +817,27 @@ const WOFUER = [
   ["Locher", "Löcher ins Papier stanzen", "https://upload.wikimedia.org/wikipedia/commons/0/07/Locher-w050-h050.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"],
   ["Enthefter", "Heftklammern entfernen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/66/Staple_remover.jpg/960px-Staple_remover.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Geodreieck", "Winkel messen und Linien zeichnen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/Set_square_Geodreieck.svg/960px-Set_square_Geodreieck.svg.png?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Nagelknipser", "Fingernägel kürzen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/Nail-clippers-variety.jpg/960px-Nail-clippers-variety.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Epiliergerät", "Haare samt Wurzel ausreißen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Epileertoestel_dichtbij.JPG/960px-Epileertoestel_dichtbij.JPG?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Schnorchel", "Unter Wasser atmen", "https://upload.wikimedia.org/wikipedia/commons/4/49/Snorkel.JPG?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"],
+  ["Steigeisen", "Auf Eis und Gletschern klettern", "https://upload.wikimedia.org/wikipedia/commons/2/28/Ski_boot_crampons.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"],
+  ["Schneeschuh", "Über Tiefschnee laufen, ohne einzusinken", "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/Schneeschuhe_auf_dem_Simplonpass.jpg/960px-Schneeschuhe_auf_dem_Simplonpass.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Kescher", "Fische aus dem Wasser holen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/27/FraserRiverSalmonFishing.jpg/960px-FraserRiverSalmonFishing.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Amboss", "Heißes Metall darauf schmieden", "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/12_%D0%BC%D0%B5%D0%B6%D0%B4%D1%83%D0%BD%D0%B0%D1%80%D0%BE%D0%B4%D0%BD%D1%8B%D0%B9_%D0%BA%D1%83%D0%B7%D0%BD%D0%B5%D1%87%D0%BD%D1%8B%D0%B9_%D1%84%D0%B5%D1%81%D1%82%D0%B8%D0%B2%D0%B0%D0%BB%D1%8C_%D0%B2_%D0%94%D0%BE%D0%BD%D0%B5%D1%86%D0%BA%D0%B5_064.jpg/960px-12_%D0%BC%D0%B5%D0%B6%D0%B4%D1%83%D0%BD%D0%B0%D1%80%D0%BE%D0%B4%D0%BD%D1%8B%D0%B9_%D0%BA%D1%83%D0%B7%D0%BD%D0%B5%D1%87%D0%BD%D1%8B%D0%B9_%D1%84%D0%B5%D1%81%D1%82%D0%B8%D0%B2%D0%B0%D0%BB%D1%8C_%D0%B2_%D0%94%D0%BE%D0%BD%D0%B5%D1%86%D0%BA%D0%B5_064.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Messschieber", "Kleine Maße auf Zehntelmillimeter genau messen", "https://upload.wikimedia.org/wikipedia/commons/f/f6/Using_the_caliper_new.gif?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"],
+  ["Bleistiftspitzer", "Stifte spitzen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8f/Sharpener_with_Pencil.jpg/960px-Sharpener_with_Pencil.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Zirkel", "Kreise zeichnen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/01_Kollabierender_Zirkel-2.svg/960px-01_Kollabierender_Zirkel-2.svg.png?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Sicherheitsnadel", "Stoff zusammenhalten", "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cf/Safety_pin3.jpg/960px-Safety_pin3.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Webstuhl", "Stoffe weben", "https://upload.wikimedia.org/wikipedia/commons/1/1b/BN-weaver.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"],
+  ["Töpferscheibe", "Gefäße aus Ton formen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/58/Pottery_museum_B%C3%BCrgel_1.JPG/960px-Pottery_museum_B%C3%BCrgel_1.JPG?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Geigerzähler", "Radioaktivität messen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/Geiger_counter.jpg/960px-Geiger_counter.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Hygrometer", "Die Luftfeuchtigkeit messen", "https://upload.wikimedia.org/wikipedia/commons/e/e9/Haar-Hygrometer.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"],
+  ["Mikroskop", "Winziges groß sehen", "https://upload.wikimedia.org/wikipedia/commons/c/c5/Electron_Microscope.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"],
+  ["Teleskop", "Sterne und Planeten beobachten", "https://upload.wikimedia.org/wikipedia/commons/e/eb/Warszawskie_Obserwatorium_Po%C5%82udniowe_Teleskop.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"],
+  ["Sonnenuhr", "Die Uhrzeit am Schatten ablesen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/63/BadLiebenzellSonnenuhr_P1120632.jpg/960px-BadLiebenzellSonnenuhr_P1120632.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Flaschenzug", "Schwere Lasten mit wenig Kraft heben", "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Palans.jpg/960px-Palans.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Parkkralle", "Falschparker am Wegfahren hindern", "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Anti-theft_Device.jpg/960px-Anti-theft_Device.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Theodolit", "Winkel im Gelände messen (Vermessung)", "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Theodolit_Hassler.jpg/960px-Theodolit_Hassler.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Lupe", "Dinge vergrößert ansehen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/50/Magnifying_glass2.jpg/960px-Magnifying_glass2.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Metronom", "Den Takt beim Musizieren vorgeben", "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/Taktell_Piccolo_Metronoom.jpg/960px-Taktell_Piccolo_Metronoom.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Stimmgabel", "Einen Ton zum Stimmen angeben", "https://upload.wikimedia.org/wikipedia/commons/b/b2/TuningFork659Hz.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"],
@@ -653,6 +866,21 @@ const WOFUER = [
   ["Mörser", "Gewürze zerstoßen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/af/White-Mortar-and-Pestle.jpg/960px-White-Mortar-and-Pestle.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Stopfpilz", "Socken stopfen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Stopfpilz.jpg/960px-Stopfpilz.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Bettpfanne", "Im Bett auf Toilette gehen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/Different_Types_of_Bedpans.png/960px-Different_Types_of_Bedpans.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Seismograph", "Erdbeben aufzeichnen", "https://upload.wikimedia.org/wikipedia/commons/b/b7/Seismograph_Pinatubo.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"],
+  ["Skalpell", "Bei Operationen schneiden", "https://upload.wikimedia.org/wikipedia/commons/9/92/Various_scalpels.png?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"],
+  ["Pressstempelkanne", "Kaffee kochen (French Press)", "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/French_press_2020.jpg/960px-French_press_2020.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Tätowiermaschine", "Tattoos stechen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7f/Tattoo_MKG_Hamburg_2015.jpg/960px-Tattoo_MKG_Hamburg_2015.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Kuhglocke", "Tiere auf der Weide wiederfinden", "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0f/F%C3%AAte_f%C3%A9d%C3%A9rale_des_sonneurs_de_cloches_-_Scheller_und_Trychler_-_3_septembre_2011_%C3%A0_Bulle_%286109259299%29.jpg/960px-F%C3%AAte_f%C3%A9d%C3%A9rale_des_sonneurs_de_cloches_-_Scheller_und_Trychler_-_3_septembre_2011_%C3%A0_Bulle_%286109259299%29.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Hundepfeife", "Hunde mit sehr hohen Tönen rufen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/Hundepfeife01.JPG/960px-Hundepfeife01.JPG?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Dreschmaschine", "Körner aus dem Getreide holen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/Dreschmaschine-2.jpg/960px-Dreschmaschine-2.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Melkschemel", "Beim Kühemelken sitzen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Melkschemel_19.Jahrhundert_Rum%C3%A4nien.jpeg/960px-Melkschemel_19.Jahrhundert_Rum%C3%A4nien.jpeg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Zigarrenschneider", "Zigarren anschneiden", "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Cigar_tube_and_cutter.jpg/960px-Cigar_tube_and_cutter.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Brieföffner", "Briefe aufschlitzen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Briefoeffner_mit_kuvert_und_hand_%28fcm%29.jpg/960px-Briefoeffner_mit_kuvert_und_hand_%28fcm%29.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Sackkarre", "Schwere Kisten rollen", "https://upload.wikimedia.org/wikipedia/commons/7/79/Stairclimber.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"],
+  ["Dampfkochtopf", "Essen unter Druck schneller garen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/Olla_a_presion.jpg/960px-Olla_a_presion.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Wok", "Asiatisch bei großer Hitze braten", "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Wok_cooking.jpg/960px-Wok_cooking.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Römertopf", "Fleisch und Gemüse im Ofen im eigenen Saft garen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Roemertopf-r-.jpg/960px-Roemertopf-r-.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Gemüsehobel", "Gemüse in dünne Scheiben hobeln", "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Cooking_Mandolin_with_Carrot.jpg/960px-Cooking_Mandolin_with_Carrot.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Schuhspanner", "Schuhe in Form halten", "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Verschiedene_Strecker.jpg/960px-Verschiedene_Strecker.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Pfeifenstopfer", "Tabak in der Pfeife andrücken", "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Tasses_braises.jpg/960px-Tasses_braises.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Otoskop", "Ins Ohr schauen", "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/34/Ototskop_mit_Ohrtrichtern.jpg/960px-Ototskop_mit_Ohrtrichtern.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
@@ -680,6 +908,27 @@ const PREISE = [
   ["Ein Döner", 7.5, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e2/D%C3%B6ner_Kebab_in_Istanbul.jpg/960px-D%C3%B6ner_Kebab_in_Istanbul.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Ein Glas Nutella (450 g)", 4, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Nutella_for_breakfast_-_Flickr_-_love.jsc.jpg/960px-Nutella_for_breakfast_-_Flickr_-_love.jsc.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Eine Brezel vom Bäcker", 1, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/Kampsbrezel.jpg/960px-Kampsbrezel.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Ein Überraschungsei", 1, "Euro"],
+  ["Eine Tafel Milka (100 g)", 2, "Euro"],
+  ["Ein Liter Milch (Eigenmarke im Supermarkt)", 1, "Euro", "https://upload.wikimedia.org/wikipedia/commons/0/0e/Milk_glass.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"],
+  ["Zehn Eier aus Bodenhaltung", 2, "Euro", "https://upload.wikimedia.org/wikipedia/commons/1/1b/White_chicken_egg_square.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"],
+  ["Eine Tiefkühlpizza (Marke)", 3.5, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/Eq_it-na_pizza-margherita_sep2005_sml.jpg/960px-Eq_it-na_pizza-margherita_sep2005_sml.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Eine Currywurst mit Pommes", 8, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c2/2023-01-23_Currywurst_in_Berlin.jpg/960px-2023-01-23_Currywurst_in_Berlin.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Eine Schachtel Zigaretten (20 Stück)", 9, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/Chesterfield_cigarettes.JPG/960px-Chesterfield_cigarettes.JPG?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Ein Kasten Bier (20 × 0,5 l, Marke)", 18, "Euro"],
+  ["Der Rundfunkbeitrag pro Monat", 18.36, "Euro"],
+  ["Netflix Premium pro Monat", 20, "Euro"],
+  ["Spotify Premium für eine Person pro Monat", 13, "Euro"],
+  ["Amazon Prime pro Jahr", 90, "Euro"],
+  ["Das Deutschlandticket pro Monat (2026)", 63, "Euro"],
+  ["Ein deutscher Reisepass (ab 24 Jahren)", 70, "Euro"],
+  ["Ein Paar Crocs (Classic Clog)", 50, "Euro"],
+  ["Ein Paar Adidas Samba", 120, "Euro"],
+  ["Eine Levi’s 501", 110, "Euro"],
+  ["Ein Kånken-Rucksack von Fjällräven", 105, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/Kanken_Ukraine.png/960px-Kanken_Ukraine.png?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Eine Ray-Ban Wayfarer", 165, "Euro"],
+  ["Apple AirPods Pro (Neupreis)", 249, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/AirPods.jpg/960px-AirPods.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Ein Trikot der deutschen Nationalmannschaft (Fan-Version)", 100, "Euro"],
   ["Eine Kugel Eis in der Eisdiele", 2, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/Ice_Cream_dessert_02.jpg/960px-Ice_Cream_dessert_02.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Ein Kilo Bananen im Supermarkt", 1.6, "Euro", "https://upload.wikimedia.org/wikipedia/commons/d/de/Bananavarieties.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"],
   ["Briefmarke für einen Standardbrief", 0.95, "Euro", "https://upload.wikimedia.org/wikipedia/commons/b/b6/Nicaragua1_1913.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"],
@@ -688,6 +937,24 @@ const PREISE = [
   ["Ein original Rubik’s Cube", 12, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/29/Rubik%27s_cube_resolved%2C_solo.svg/960px-Rubik%27s_cube_resolved%2C_solo.svg.png?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Eine Barbie-Puppe", 15, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/Barbie_Logo.svg/960px-Barbie_Logo.svg.png?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Der Rechtschreib-Duden", 30, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/99/Duden_woerterbuch_iii.jpg/960px-Duden_woerterbuch_iii.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Xbox Series X (Neupreis)", 600, "Euro"],
+  ["Steam Deck OLED (512 GB)", 569, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/Steam_Deck_%28front%29.png/960px-Steam_Deck_%28front%29.png?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Ein Lego Millennium Falcon (das größte Set)", 850, "Euro"],
+  ["Ein KitchenAid-Mixer „Artisan“", 550, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6f/Kitchen-Aid.jpg/960px-Kitchen-Aid.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Dyson Airwrap (Neupreis)", 500, "Euro"],
+  ["Ein Autoführerschein (Klasse B, Durchschnitt)", 3400, "Euro", "https://upload.wikimedia.org/wikipedia/commons/3/3f/A_Licence_2013_Front.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"],
+  ["Eine Canada-Goose-Winterjacke (Expedition Parka)", 1400, "Euro"],
+  ["Eine Louis-Vuitton-Tasche „Neverfull“", 1600, "Euro"],
+  ["Eine Birkin Bag von Hermès (neu in der Boutique)", 10000, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/Pink_Birkin_bag.jpg/960px-Pink_Birkin_bag.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Dacia Sandero (Grundausstattung)", 12500, "Euro"],
+  ["Tesla Model Y (Grundausstattung)", 45000, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/Tesla_Model_Y_1X7A6211.jpg/960px-Tesla_Model_Y_1X7A6211.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Eine neue Mercedes S-Klasse", 120000, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/Mercedes-Benz_W223_IMG_6663.jpg/960px-Mercedes-Benz_W223_IMG_6663.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Ein Ferrari Purosangue", 390000, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/Ferrari_Purosangue_DSC_7007.jpg/960px-Ferrari_Purosangue_DSC_7007.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Ein Rolls-Royce Phantom", 550000, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Rolls-Royce_Phantom_VIII_Genf_2018.jpg/960px-Rolls-Royce_Phantom_VIII_Genf_2018.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["30 Sekunden Werbung beim Super Bowl 2025", 8000000, "US-Dollar", "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/DHS_Agencies_Support_Super_Bowl_LIX_Security_February_2025_-_108.jpg/960px-DHS_Agencies_Support_Super_Bowl_LIX_Security_February_2025_-_108.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Produktionskosten des Films „Titanic“ (1997)", 200000000, "US-Dollar"],
+  ["Ablöse für Cristiano Ronaldo zu Real Madrid (2009)", 94000000, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/Cristiano_Ronaldo_Croatia_v_Portugal_2_July_2026-075_%28cropped%29.jpg/960px-Cristiano_Ronaldo_Croatia_v_Portugal_2_July_2026-075_%28cropped%29.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Ablöse für Neymar zu Paris Saint-Germain (2017)", 222000000, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Neymar_Junior_Brazil_V_Morocco_13_June_2026-40.jpg/960px-Neymar_Junior_Brazil_V_Morocco_13_June_2026-40.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Ein Paar Nike Air Force 1", 120, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/Nike_air_Force_1_white_on_white.jpg/960px-Nike_air_Force_1_white_on_white.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Ein Paar Converse Chucks", 80, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Black_Converse_sneakers.JPG/960px-Black_Converse_sneakers.JPG?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Birkenstock-Sandalen „Arizona“", 105, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/Birkenstock_Arizona_ESD.jpg/960px-Birkenstock_Arizona_ESD.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
@@ -699,6 +966,19 @@ const PREISE = [
   ["Eine neue Vespa Primavera 125", 5000, "Euro", "https://upload.wikimedia.org/wikipedia/commons/e/ec/Vespaprimavera.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"],
   ["Neuer VW Golf (Grundausstattung)", 28000, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cf/Volkswagen_Golf_VIII_IMG_9737.jpg/960px-Volkswagen_Golf_VIII_IMG_9737.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Ein neuer Tesla Model 3", 40000, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Tesla_Model_3_%282023%29_Autofr%C3%BChling_Ulm_IMG_9282.jpg/960px-Tesla_Model_3_%282023%29_Autofr%C3%BChling_Ulm_IMG_9282.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Ablöse für Harry Kane zum FC Bayern (2023, ohne Boni)", 95000000, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/Harry_Kane_England_v_Ghana_23_June_2026-219_%28cropped%29.jpg/960px-Harry_Kane_England_v_Ghana_23_June_2026-219_%28cropped%29.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["„Salvator mundi“, das teuerste Gemälde der Welt (2017 versteigert)", 450000000, "US-Dollar", "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Leonardo_da_Vinci_or_Boltraffio_%28attrib%29_Salvator_Mundi_circa_1500.jpg/960px-Leonardo_da_Vinci_or_Boltraffio_%28attrib%29_Salvator_Mundi_circa_1500.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Bau der Allianz Arena in München", 340000000, "Euro"],
+  ["Bau der Elbphilharmonie in Hamburg", 866000000, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Elbphilharmonie%2C_Hamburg.jpg/960px-Elbphilharmonie%2C_Hamburg.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Bau des Burj Khalifa in Dubai", 1500000000, "US-Dollar", "https://thumb.wikimedia.org/wikipedia/de/thumb/9/93/Burj_Khalifa.jpg/960px-Burj_Khalifa.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Instagram, als Facebook es 2012 kaufte", 1000000000, "US-Dollar", "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/Instagram_logo_2022.svg/960px-Instagram_logo_2022.svg.png?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["WhatsApp, als Facebook es 2014 kaufte", 19000000000, "US-Dollar", "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/WhatsApp_Logo_green.svg/960px-WhatsApp_Logo_green.svg.png?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Twitter, als Elon Musk es 2022 kaufte", 44000000000, "US-Dollar"],
+  ["Das James-Webb-Weltraumteleskop", 10000000000, "US-Dollar", "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/James_Webb_Space_Telescope_2009_top.jpg/960px-James_Webb_Space_Telescope_2009_top.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Der Flugzeugträger USS Gerald R. Ford", 13000000000, "US-Dollar", "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/52/USS_Gerald_R._Ford_%28CVN-78%29_underway_in_the_Atlantic_Ocean_on_9_October_2022_%28221009-N-TL968-1248%29.JPG/960px-USS_Gerald_R._Ford_%28CVN-78%29_underway_in_the_Atlantic_Ocean_on_9_October_2022_%28221009-N-TL968-1248%29.JPG?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Die Stradivari „Lady Blunt“ (2011 versteigert)", 15900000, "US-Dollar", "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Lady_Blunt_top.jpg/960px-Lady_Blunt_top.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
+  ["Der geschredderte Banksy „Love is in the Bin“ (2021 versteigert)", 18600000, "Pfund"],
+  ["Ein Sitzplatz im SpaceX-Dragon zur ISS (laut NASA)", 55000000, "US-Dollar", "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7d/Crew_Dragon_at_the_ISS_for_Demo_Mission_1_%28cropped%29.jpg/960px-Crew_Dragon_at_the_ISS_for_Demo_Mission_1_%28cropped%29.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Neuer Porsche 911 Carrera", 125000, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/Porsche_911_2.0_Coupe_IMG_0819.jpg/960px-Porsche_911_2.0_Coupe_IMG_0819.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Eine neue Mercedes G-Klasse (G 500)", 150000, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Mercedes-Benz_W460_Classic-Gala_2021_1X7A0301.jpg/960px-Mercedes-Benz_W460_Classic-Gala_2021_1X7A0301.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Rolex Submariner (neu beim Händler)", 10500, "Euro", "https://upload.wikimedia.org/wikipedia/commons/c/cd/Rolex-Submariner.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"],
@@ -727,6 +1007,13 @@ const PHOBIEN = [
   'Triskaidekaphobie|der Zahl 13',
   'Nomophobie|dem Leben ohne Handy',
   'Technophobie|Technik',
+  'Zoophobie|Tieren',
+  'Xenophobie|Fremden und Fremdem',
+  'Neophobie|Neuem',
+  'Phonophobie|lauten Geräuschen',
+  'Photophobie|Licht',
+  'Dendrophobie|Bäumen',
+  'Anthropophobie|Menschen',
   'Thalassophobie|dem tiefen, offenen Meer',
   'Agoraphobie|weiten Plätzen und Menschenmengen',
   'Ophidiophobie|Schlangen',
@@ -786,6 +1073,8 @@ const PHOBIEN = [
   'Xanthophobie|der Farbe Gelb',
   'Chrometophobie|Geld',
   'Ablutophobie|dem Waschen und Baden',
+  'Chronophobie|der Zeit',
+  'Kleptophobie|Diebstahl',
   'Atychiphobie|dem Versagen',
   'Deipnophobie|Tischgesprächen beim Essen',
   'Phobophobie|der Angst selbst',
@@ -937,6 +1226,12 @@ const ABKUERZUNGEN = [
   ['ICE', 'Intercity-Express'], ['ZDF', 'Zweites Deutsches Fernsehen'], ['DFB', 'Deutscher Fußball-Bund'], ['WLAN', 'Wireless Local Area Network'],
   ['SMS', 'Short Message Service'], ['GPS', 'Global Positioning System'], ['UFO', 'Unidentified Flying Object (unbekanntes Flugobjekt)'],
   ['KI', 'Künstliche Intelligenz'], ['DNA', 'Desoxyribonukleinsäure (englisch: deoxyribonucleic acid)'], ['PIN', 'Persönliche Identifikationsnummer'],
+  ['WC', 'Water Closet'], ['PC', 'Personal Computer'], ['DJ', 'Disc Jockey'], ['WM', 'Weltmeisterschaft'], ['EM', 'Europameisterschaft'],
+  ['WG', 'Wohngemeinschaft'], ['BH', 'Büstenhalter'], ['FKK', 'Freikörperkultur'], ['NRW', 'Nordrhein-Westfalen'],
+  ['GZSZ', 'Gute Zeiten, schlechte Zeiten'], ['DSDS', 'Deutschland sucht den Superstar'], ['GNTM', 'Germany’s Next Topmodel'],
+  ['ESC', 'Eurovision Song Contest'], ['IQ', 'Intelligenzquotient'], ['AGB', 'Allgemeine Geschäftsbedingungen'], ['AB', 'Anrufbeantworter'],
+  ['LG', 'Liebe Grüße'], ['YOLO', 'You Only Live Once'], ['GOAT', 'Greatest Of All Time'], ['AfD', 'Alternative für Deutschland'],
+  ['FSK', 'Freiwillige Selbstkontrolle (der Filmwirtschaft)'], ['RIP', 'Rest In Peace (Ruhe in Frieden)'],
   ['VIP', 'Very Important Person'], ['DIY', 'Do It Yourself'], ['LOL', 'Laughing Out Loud'], ['OMG', 'Oh My God'], ['BTW', 'By The Way'],
   ['MfG', 'Mit freundlichen Grüßen'], ['HDL', 'Hab dich lieb'], ['GmbH', 'Gesellschaft mit beschränkter Haftung'], ['AG', 'Aktiengesellschaft'],
   ['WWW', 'World Wide Web'], ['PDF', 'Portable Document Format'], ['USB', 'Universal Serial Bus'], ['CD', 'Compact Disc'], ['DVD', 'Digital Versatile Disc'],
@@ -949,6 +1244,12 @@ const ABKUERZUNGEN = [
   ['AFK', 'Away From Keyboard'], ['IRL', 'In Real Life'], ['NPC', 'Non-Player Character'], ['GG', 'Good Game'], ['MVP', 'Most Valuable Player'],
   ['DLC', 'Downloadable Content'], ['RPG', 'Role-Playing Game'], ['FBI', 'Federal Bureau of Investigation'], ['CIA', 'Central Intelligence Agency'],
   ['NATO', 'North Atlantic Treaty Organization'], ['WHO', 'World Health Organization (Weltgesundheitsorganisation)'], ['BBC', 'British Broadcasting Corporation'],
+  ['POV', 'Point of View'], ['FYI', 'For Your Information'], ['BFF', 'Best Friends Forever'], ['FOMO', 'Fear Of Missing Out'], ['WTF', 'What The Fuck'],
+  ['GEZ', 'Gebühreneinzugszentrale'], ['SEK', 'Spezialeinsatzkommando'], ['StGB', 'Strafgesetzbuch'],
+  ['VAR', 'Video Assistant Referee (Videoschiedsrichter)'], ['ISS', 'International Space Station'], ['MwSt.', 'Mehrwertsteuer'],
+  ['U-Bahn', 'Untergrundbahn'], ['S-Bahn', 'Stadtschnellbahn'], ['TAN', 'Transaktionsnummer'], ['CSD', 'Christopher Street Day'],
+  ['Stasi', 'Staatssicherheit (Ministerium für Staatssicherheit)'], ['bzw.', 'beziehungsweise'], ['ggf.', 'gegebenenfalls'],
+  ['km/h', 'Kilometer pro Stunde (h: lateinisch hora, Stunde)'], ['LGBTQ', 'Lesbian, Gay, Bisexual, Transgender, Queer'], ['Milka', 'Milch und Kakao'],
   ['CNN', 'Cable News Network'], ['MTV', 'Music Television'], ['NBA', 'National Basketball Association'], ['NFL', 'National Football League'],
   ['UEFA', 'Union of European Football Associations'], ['BVB', 'Ballspielverein Borussia (Dortmund)'], ['HSV', 'Hamburger Sport-Verein'],
   ['VfB', 'Verein für Bewegungsspiele'], ['ARD', 'Arbeitsgemeinschaft der öffentlich-rechtlichen Rundfunkanstalten der Bundesrepublik Deutschland'],
@@ -966,6 +1267,12 @@ const ABKUERZUNGEN = [
   ['VPN', 'Virtual Private Network'], ['HDMI', 'High-Definition Multimedia Interface'], ['RAM', 'Random Access Memory'], ['CPU', 'Central Processing Unit'],
   ['SIM', 'Subscriber Identity Module'], ['NFC', 'Near Field Communication'], ['QR', 'Quick Response'], ['LTE', 'Long Term Evolution'],
   ['GIF', 'Graphics Interchange Format'], ['JPEG', 'Joint Photographic Experts Group'], ['MP3', 'MPEG-1 Audio Layer III'], ['RGB', 'Rot, Grün, Blau'],
+  ['TBA', 'To Be Announced'], ['AKA', 'Also Known As'], ['IHK', 'Industrie- und Handelskammer'],
+  ['NGO', 'Non-Governmental Organization (Nichtregierungsorganisation)'], ['DSGVO', 'Datenschutz-Grundverordnung'],
+  ['EDV', 'Elektronische Datenverarbeitung'], ['PCR', 'Polymerase Chain Reaction (Polymerase-Kettenreaktion)'], ['dpa', 'Deutsche Presse-Agentur'],
+  ['GSG 9', 'Grenzschutzgruppe 9'], ['Schufa', 'Schutzgemeinschaft für allgemeine Kreditsicherung'], ['Persil', 'Perborat und Silikat'],
+  ['Fiat', 'Fabbrica Italiana Automobili Torino'], ['Seat', 'Sociedad Española de Automóviles de Turismo'],
+  ['Rewe', 'Revisionsverband der Westkauf-Genossenschaften'], ['ASMR', 'Autonomous Sensory Meridian Response'],
   ['CEO', 'Chief Executive Officer'], ['HR', 'Human Resources'], ['UNESCO', 'United Nations Educational, Scientific and Cultural Organization'],
   ['UNICEF', 'United Nations International Children’s Emergency Fund'], ['IOC', 'International Olympic Committee'], ['ESA', 'European Space Agency'],
   ['CERN', 'Conseil Européen pour la Recherche Nucléaire'], ['OPEC', 'Organization of the Petroleum Exporting Countries'], ['IWF', 'Internationaler Währungsfonds'],
@@ -985,6 +1292,14 @@ const SPRICHWOERTER = [
   'Aller Anfang|ist schwer', 'Ohne Fleiß|kein Preis', 'Wer zuletzt lacht|lacht am besten', 'Reden ist Silber|Schweigen ist Gold',
   'Viele Köche|verderben den Brei', 'Der Apfel fällt nicht|weit vom Stamm', 'Was Hänschen nicht lernt|lernt Hans nimmermehr',
   'Hunde, die bellen|beißen nicht', 'Wo ein Wille ist|ist auch ein Weg', 'Ende gut|alles gut', 'Kommt Zeit|kommt Rat', 'Besser spät|als nie',
+  'Wie der Vater|so der Sohn', 'Alte Liebe|rostet nicht', 'Aller guten Dinge|sind drei', 'Der Zweck|heiligt die Mittel', 'Die Hoffnung|stirbt zuletzt',
+  'Harte Schale|weicher Kern', 'Wie du mir|so ich dir', 'Unkraut|vergeht nicht', 'Vertrauen ist gut|Kontrolle ist besser', 'Das Leben ist|kein Ponyhof',
+  'Geld allein|macht nicht glücklich', 'Andere Mütter haben|auch schöne Söhne', 'Irren|ist menschlich', 'Liebe|macht blind', 'Abwarten und|Tee trinken',
+  'Angriff ist|die beste Verteidigung', 'Wissen ist|Macht', 'Der Kunde|ist König', 'Lachen ist|die beste Medizin',
+  'Je später der Abend|desto schöner die Gäste', 'Im Krieg und in der Liebe|ist alles erlaubt', 'Man soll aufhören|wenn es am schönsten ist',
+  'Man muss die Feste feiern|wie sie fallen', 'Mitgefangen|mitgehangen', 'Was der Bauer nicht kennt|das frisst er nicht', 'Viel hilft|viel',
+  'Von nichts|kommt nichts', 'Eigenlob|stinkt', 'Die Zeit heilt|alle Wunden', 'Der Appetit|kommt beim Essen', 'Auf Regen|folgt Sonnenschein',
+  'Jeder Topf|findet seinen Deckel',
   'Wer A sagt|muss auch B sagen', 'Andere Länder|andere Sitten', 'Lieber den Spatz in der Hand|als die Taube auf dem Dach', 'Eile mit|Weile',
   'In der Kürze|liegt die Würze', 'Wer nicht wagt|der nicht gewinnt', 'Steter Tropfen|höhlt den Stein', 'Ein Unglück kommt|selten allein',
   'Kleider machen|Leute', 'Liebe geht|durch den Magen', 'Wer im Glashaus sitzt|sollte nicht mit Steinen werfen', 'Den Letzten|beißen die Hunde',
@@ -993,6 +1308,15 @@ const SPRICHWOERTER = [
   'Einem geschenkten Gaul|schaut man nicht ins Maul', 'Wenn zwei sich streiten|freut sich der Dritte', 'Die dümmsten Bauern|haben die dicksten Kartoffeln',
   'Ist die Katze aus dem Haus|tanzen die Mäuse auf dem Tisch', 'Man soll den Tag nicht|vor dem Abend loben', 'Unverhofft|kommt oft', 'Not macht|erfinderisch',
   'Gelegenheit macht|Diebe', 'Wer suchet|der findet', 'Eine Hand|wäscht die andere', 'Neue Besen|kehren gut', 'Stille Wasser|sind tief',
+  'Bei Nacht sind|alle Katzen grau', 'Wer einmal lügt, dem glaubt man nicht|und wenn er auch die Wahrheit spricht',
+  'Gegen Dummheit|ist kein Kraut gewachsen', 'Nach dem Essen sollst du ruhn|oder tausend Schritte tun', 'Hunger ist|der beste Koch',
+  'Kein Rauch|ohne Feuer', 'Keine Rose|ohne Dornen', 'Wo Licht ist|ist auch Schatten', 'Papier|ist geduldig', 'Frisch gewagt|ist halb gewonnen',
+  'Guter Rat|ist teuer', 'Blut ist|dicker als Wasser', 'Strafe|muss sein', 'Ehrlich|währt am längsten', 'Früh übt sich|wer ein Meister werden will',
+  'Es wird nichts so heiß gegessen|wie es gekocht wird', 'Kinder und Betrunkene|sagen immer die Wahrheit', 'Trautes Heim|Glück allein',
+  'Eine Schwalbe|macht noch keinen Sommer', 'Reisende|soll man nicht aufhalten', 'Was du nicht willst, das man dir tu|das füg auch keinem andern zu',
+  'Der Fisch stinkt|vom Kopf her', 'Lieber ein Ende mit Schrecken|als ein Schrecken ohne Ende', 'Im Wein|liegt die Wahrheit',
+  'Gebranntes Kind|scheut das Feuer', 'Schlafende Hunde|soll man nicht wecken', 'Wer austeilt|muss auch einstecken können',
+  'Geteilte Freude|ist doppelte Freude',
   'Wer schön sein will|muss leiden', 'Wer nicht hören will|muss fühlen', 'Rom wurde auch nicht|an einem Tag erbaut', 'Alle Wege|führen nach Rom',
   'Der Ton|macht die Musik', 'Es ist noch kein Meister|vom Himmel gefallen', 'Morgen, morgen, nur nicht heute|sagen alle faulen Leute',
   'Was ich nicht weiß|macht mich nicht heiß', 'Pech im Spiel|Glück in der Liebe', 'Scherben|bringen Glück', 'Ein blindes Huhn|findet auch mal ein Korn',
@@ -1005,6 +1329,12 @@ const SPRICHWOERTER = [
   'Totgesagte|leben länger', 'Der Teufel|steckt im Detail', 'Schadenfreude|ist die schönste Freude', 'Hinterher ist man|immer klüger',
   'Kindermund|tut Wahrheit kund', 'Selbst ist|der Mann', 'Kleine Geschenke|erhalten die Freundschaft', 'Dummheit und Stolz|wachsen auf einem Holz',
   'Wer Wind sät|wird Sturm ernten', 'Der Krug geht so lange zum Brunnen|bis er bricht', 'Spare in der Zeit|so hast du in der Not',
+  'Müßiggang ist|aller Laster Anfang', 'Geben ist seliger|denn Nehmen', 'Jeder kehre|vor seiner eigenen Tür', 'Das Hemd ist mir näher|als der Rock',
+  'Der Prophet gilt nichts|im eigenen Land', 'Wes das Herz voll ist|des geht der Mund über', 'Mit den Wölfen|muss man heulen',
+  'Den Seinen|gibt’s der Herr im Schlaf', 'Wo man singt, da lass dich ruhig nieder|böse Menschen haben keine Lieder',
+  'Quäle nie ein Tier zum Scherz|denn es fühlt wie du den Schmerz', 'Eigener Herd|ist Goldes wert', 'Nobel|geht die Welt zugrunde',
+  'Kräht der Hahn auf dem Mist, ändert sich das Wetter|oder es bleibt, wie es ist', 'Gottes Mühlen|mahlen langsam',
+  'Was dem einen sin Uhl|is dem andern sin Nachtigall',
   'Lehrjahre|sind keine Herrenjahre', 'Viele Hunde|sind des Hasen Tod', 'Getroffene Hunde|bellen', 'Wer den Pfennig nicht ehrt|ist des Talers nicht wert',
   'Handwerk hat|goldenen Boden', 'Schuster|bleib bei deinen Leisten', 'Die Axt im Haus|erspart den Zimmermann', 'Der Mensch denkt|Gott lenkt',
   'Gegensätze|ziehen sich an', 'Allzu viel|ist ungesund', 'Wer nichts wird|wird Wirt', 'Durch Schaden|wird man klug', 'In der Not|frisst der Teufel Fliegen',
@@ -1054,6 +1384,216 @@ function quizKategorie(id, themen, name, emoji, info) {
     }
   };
 }
+/* ————— Serien (TVmaze-Nummer, Name, Szenenbilder), bekannteste zuerst. Bilder gesichtet: ohne Titel, Schrift und Verwechslungsgefahr ————— */
+const SERIEN = [
+  [83, 'Die Simpsons', '489/1223230 42/107163 69/173429 69/173090 69/173034 69/172992 69/172932 69/172871 33/83938 172/431071 367/918314 548/1372226'],
+  [713, 'SpongeBob Schwammkopf', '533/1333274 510/1277273 518/1297165 529/1323952 531/1328587 538/1347252 589/1474479 207/518664 207/518661 207/518644 265/663330'],
+  [66, 'The Big Bang Theory', '4/12460 4/12362 4/12484 4/12339 4/12295 4/12499 4/12116 8/22442 43/109341 96/241037 142/356979 180/450967'],
+  [82, 'Game of Thrones', '478/1195107 478/1195102 478/1195123 478/1195038 478/1195044 478/1195072 478/1195079 478/1195085 56/142372 61/153044 123/307677'],
+  [169, 'Breaking Bad', '405/1012683 405/1012709 405/1012714 405/1012720 405/1012736 405/1012741 405/1012751 405/1012756 405/1012761 405/1012777 405/1012782 405/1012787'],
+  [431, 'Friends', '23/59027 23/59132 45/114557 45/114598 45/114643 46/115065 154/386755 156/391290 159/398878 193/484427 195/489975 197/492527'],
+  [171, 'How I Met Your Mother', '374/935733 95/238855 96/240332 97/243659 98/245194 98/246018 98/247085 99/248998 100/250723'],
+  [2993, 'Stranger Things', '342/855787 342/855794 342/855799 399/998472 204/510100 204/510103 410/1025650 410/1026087 414/1036275 600/1501460 605/1513119'],
+  [43687, 'Squid Game', '357/894856 357/894858 357/894860 357/894862 357/894864 549/1372948 549/1372949 549/1372951 549/1372953 576/1440318 576/1440322'],
+  [27436, 'Haus des Geldes', '442/1105760 442/1105764 442/1105767 142/355018 205/513921 205/513925 249/624324 249/624328 353/884766'],
+  [1719, 'Mr. Bean', '302/756280 302/756284 302/756285 302/756287 302/756288 302/756289 302/756291 302/756292'],
+  [53647, 'Wednesday', '433/1082584 433/1082586 433/1082587 433/1082588 433/1082589 581/1453678 581/1453680 585/1464969 585/1464971'],
+  [130, 'Two and a Half Men', '204/510486 204/510741 204/510790 204/510819 204/510872 204/510894 207/518015 207/518037 207/518342 5/14057'],
+  [73, 'The Walking Dead', '1/3430 9/24246 51/127564 102/255064 148/371804 185/462807 244/610831 349/872701 424/1061208'],
+  [590, 'Pokémon', '25/63958 31/79703 188/472175 248/621296 248/622386 249/623804 249/624266 249/624404'],
+  [112, 'South Park', '75/188946 75/188921 75/188894 75/188657 58/146775 75/188549 75/188524 75/188149 36/91091 174/437057'],
+  [84, 'Family Guy', '89/224061 89/224121 89/224181 89/224288 89/224332 89/224494 10/26852 187/468544 296/742122 571/1427946'],
+  [118, 'Dr. House', '601/1504959 57/144589 57/144604 57/144656 57/144670 57/144685 601/1504922 601/1504936'],
+  [67, 'Grey’s Anatomy', '15/39254 15/39134 15/39079 15/38943 46/116076 128/321390 455/1139649 596/1492114'],
+  [335, 'Sherlock', '432/1082205 432/1082206 234/587221 234/587220 234/587219 234/587218 234/587217 234/587215 234/587213'],
+  [541, 'Prison Break', '51/129055 51/129070 51/129079 51/129103 51/129110 51/129123 51/129130 51/129137 566/1417287'],
+  [123, 'Lost', '67/168647 67/169634 72/180556 72/180600 72/180610 72/180620 72/180725 72/180735 72/180745'],
+  [568, 'Malcolm mittendrin', '197/493044 197/493056 197/493070 197/493357 197/493371 197/493438 197/493461 328/821861'],
+  [552, 'King of Queens', '235/588932 236/591749 236/591774 236/592070 236/592100 236/592119 297/743304 236/592171 236/592192 236/592209'],
+  [532, 'Scrubs – Die Anfänger', '167/418823 193/483918 193/484291 193/484865 193/484882 193/484920 194/485148 194/485162'],
+  [538, 'Futurama', '478/1195030 478/1195143 477/1193977 478/1195420 478/1195481 478/1195497 478/1195530 478/1195639 473/1183164 537/1343814 637/1593008'],
+  [2103, 'Dragon Ball Z', '569/1422609 569/1422585 569/1422633 569/1422904 569/1422972 569/1423077 569/1423775 569/1423740 569/1423408 569/1423464 574/1435556 574/1435897'],
+  [1505, 'One Piece', '293/734144 293/734399 293/734404 293/734421 293/734789 293/734838'],
+  [495, 'Naruto', '407/1019360 476/1190890 477/1193257 478/1196600 480/1201628 482/1207047 484/1210559 485/1214785 486/1216317 487/1217938'],
+  [848, 'ALF', '549/1373774 590/1475102 121/303335 310/775208 310/775216 310/775222 310/776057 121/303500 121/303722 121/303730'],
+  [1251, 'Full House', '188/470775 188/470796 188/470812 188/470853 188/470869 188/470932 188/470996'],
+  [526, 'The Office', '51/127912 194/486433 194/486873 194/486891 194/486908 194/486928 194/486944 194/486961 195/487692 195/488766 195/488784'],
+  [29, 'Vikings', '363/907717 44/111367 44/111374 45/112972 49/123323 96/241720 141/353094 229/574381 238/597193 291/728252'],
+  [269, 'Peaky Blinders', '399/999233 399/999236 399/999239 399/999242 399/999246 399/999249 399/999252 399/999265 399/999261 398/996942 401/1004124'],
+  [17861, 'Dark', '408/1020107 408/1020109 408/1020112 408/1020115 408/1020117 408/1020122 408/1020124 263/657781 263/657783 263/657785 263/657787'],
+  [216, 'Rick and Morty', '15/37915 15/37923 68/171026 125/314281 354/887285 484/1211100 568/1422042 631/1578426'],
+  [582, 'Der Prinz von Bel-Air', '523/1307813 523/1307816 523/1307819 523/1307821 523/1307824 523/1307827 523/1307830 523/1307833 523/1307837 523/1307839 523/1307848'],
+  [161, 'Dexter', '566/1415814 197/494672 197/494680 566/1415788 566/1415792 197/494071 197/494080 566/1415803 566/1415820 566/1415824 566/1415839'],
+  [550, 'Desperate Housewives', '216/541158 216/541192 217/542656 217/542671 216/542197 216/542209 216/542492 217/542507 217/542640 217/542673'],
+  [430, 'Akte X', '37/94274 42/106837 141/352878 62/155091 71/178169 71/178429 71/178535'],
+  [466, 'Columbo', '513/1282999 350/877186 342/857435 345/864605 346/866007 350/877186 352/882024 354/887192'],
+  [427, 'Buffy – Im Bann der Dämonen', '392/981357 392/981611 392/981632 14/37364 14/37376 14/37399 392/981896'],
+  [506, 'Charmed – Zauberhafte Hexen', '181/452991 181/453543 181/453565 182/455185 198/495368 198/495396 198/495432'],
+  [525, 'Gilmore Girls', '87/217574 87/217607 87/217674 306/766126 306/766139 306/766153 306/766179'],
+  [172, 'Suits', '418/1046847 418/1046912 72/181059 42/106354 73/182761 154/385510 168/421031 208/520497'],
+  [1070, 'Baywatch', '310/777135 310/777153 310/777178 310/777199 310/777218 310/777238 310/777279'],
+  [38963, 'The Mandalorian', '222/556622 230/575424 232/580313 280/701346 283/708359 285/713639 289/723954 449/1124532 454/1135762 455/1138682 456/1141378'],
+  [46562, 'The Last of Us', '442/1106184 451/1128834 567/1417701 567/1417702 568/1420124 569/1423340'],
+  [28276, 'The Witcher', '384/960695 384/960697 466/1167096 466/1167099 470/1176138 595/1488335 595/1488338 595/1488340'],
+  [15299, 'The Boys', '206/515781 206/515901 271/678566 272/681739 411/1027564 413/1034375 523/1308399 527/1319934 621/1554162 624/1562375'],
+  [44778, 'House of the Dragon', '420/1050933 421/1054698 423/1058596 425/1064476 427/1069380 527/1318505 529/1323520 630/1577018 632/1582428 634/1587129'],
+  [42966, 'Bridgerton', '290/726547 290/726550 401/1003172 401/1003175 401/1003177 519/1298700 523/1308395 523/1308397 610/1527492 615/1538846 615/1538848'],
+  [1859, 'Lucifer', '551/1379615 551/1379643 551/1379656 551/1379664 551/1379672 269/672683'],
+  [5262, 'Riverdale', '361/904754 361/904743 361/904732 361/904708 361/904695 361/904681 379/949066 409/1022628 456/1142020'],
+  [567, 'Gossip Girl', '180/451830 180/451840 180/451850 180/451875 180/451914 180/451924 180/451968 180/451978 180/451988 180/452016 180/452026 180/452050'],
+  [63, 'Vampire Diaries', '25/63810 26/65417 31/78099 35/89208 37/92858 83/208428 83/208408 7/19694 93/234771'],
+  [676, 'Sex and the City', '122/306761 122/306747 122/306826 122/306903 122/307226 122/307338 122/307449 123/307724 123/308853 123/309022'],
+  [1119, 'Die Nanny', '237/592598 237/592678 237/592702 237/592728 237/592740 237/592752 237/592765 237/592777 237/592797'],
+  [80, 'Modern Family', '551/1379687 551/1379707 551/1379728 551/1379748 551/1379770 551/1379791 551/1379813 551/1379857 551/1379877 551/1379893 551/1379905'],
+  [49, 'Brooklyn Nine-Nine', '406/1015863 406/1015889 406/1015918 406/1015932 406/1015954 406/1015960 188/470166 242/606740 350/875540'],
+  [41469, 'Demon Slayer', '539/1347582 539/1347648 539/1348225 539/1348315 539/1348596 539/1348765 539/1349079 539/1349545 540/1350898 523/1309662'],
+  [919, 'Attack on Titan', '543/1357583 543/1357836 104/262363 114/285044 543/1359137 543/1359579 543/1359840 298/746022 545/1362642'],
+  [672, 'Phineas und Ferb', '307/769879 307/769953 307/769971 307/769990 308/770008 308/770027'],
+  [777, 'Hannah Montana', '317/792718 317/792726 317/792734 317/792742 317/792767 317/792784 317/792792 317/792800 317/792807'],
+  [5557, 'Miraculous', '215/538633 215/538645 215/538657 367/918598 413/1033196 413/1033204 413/1033215 413/1033866 413/1033876 413/1033889'],
+  [710, 'Micky Maus Wunderhaus', '316/792471 316/792481 316/792491 317/792501 317/792512 317/792522 317/792542 317/792553 317/792563 317/792573 317/792583'],
+  [555, 'Avatar – Der Herr der Elemente', '574/1435708 199/499720 199/499768 200/501210 200/501249 200/502467 200/502486 201/502906'],
+  [5476, 'Sailor Moon', '291/728747 291/728763 291/728873 291/729198 291/729215 334/836741 334/836758 246/617040 247/617562 247/617582 247/617603 247/617621'],
+  [544, 'Hör mal, wer da hämmert', '81/203470 343/858405 83/208475 78/195441 91/229820 77/193245 78/196154 79/198581 80/200147'],
+  [499, 'Eine schrecklich nette Familie', '87/219719 91/228554 118/295272 118/295295 129/323850 132/330063'],
+  [821, 'MacGyver', '495/1239518 495/1239530 495/1239541 495/1239553 495/1239565 495/1239576 495/1239588 495/1239600 495/1239613 495/1239626'],
+  [1058, 'Das A-Team', '59/149146 59/149152 59/149177 440/1100752 59/149958 59/149962 59/149966'],
+  [491, 'Star Trek – Das nächste Jahrhundert', '496/1242175 496/1242190 496/1242205 496/1242252 496/1242313 496/1242329 496/1242344'],
+  [210, 'Doctor Who', '14/36844 122/306267 141/354650 14/36753 14/36735 114/285038 244/610380'],
+  [2705, 'Narcos', '16/41473 16/41475 16/41478 73/182778 73/182784 126/317072 126/315938 132/330755 126/317021'],
+  [170, 'Orange Is the New Black', '554/1385287 554/1385295 554/1385302 554/1385318 554/1385325 554/1385333 554/1385341 554/1385347 554/1385356 206/515729 206/515737'],
+  [3594, 'The Crown', '283/708012 283/708020 224/561071 224/561076 283/708001 283/708006 435/1089972 487/1217558'],
+  [618, 'Better Call Saul', '399/998489 399/998506 399/998512 399/998517 170/426447 252/631632 409/1022730 417/1044637'],
+  [527, 'Die Sopranos', '201/504285 201/504294 201/504299 201/504307 201/504316 201/504327 201/504334 201/504341 201/504348 201/504357 201/504364 201/504371'],
+  [41632, 'Emily in Paris', '276/690389 276/690393 385/964058 385/964062 436/1090471 531/1328751 535/1337988 535/1337992 604/1510333'],
+  [28826, 'Euphoria', '388/972301 388/972303 388/972306 388/972309 392/980425 395/988190 397/992622 623/1557575 623/1557573 624/1561202'],
+  [36795, 'Sex Education', '179/449175 179/449177 236/590715 236/590717 357/894840 357/894843 357/894845 477/1194398 477/1194401 477/1194403'],
+  [37854, 'Élite', '401/1003657 210/525631 210/525637 330/825819 330/825824 403/1009119 434/1085283 482/1205241 528/1322244'],
+  [26856, 'You – Du wirst mich lieben', '375/938937 233/582520 233/582528 366/916880 366/916885 446/1115465 451/1128161 565/1413183 565/1413187'],
+  [7194, 'Tote Mädchen lügen nicht', '401/1003894 401/1003898 401/1003905 401/1003909 208/521961 208/521965 208/521969 260/650472 260/650476'],
+  [177, 'Pretty Little Liars', '71/179286 71/179302 71/179317 71/179411 565/1414911 565/1414925 565/1414947 565/1414958 565/1414989 566/1415002'],
+  [40, 'Death Note', '535/1338373 535/1338616 535/1339308 535/1339555 536/1341932 537/1342661 537/1342681 537/1342938 537/1342979 537/1343139'],
+  [55138, 'Arcane', '373/933222 373/933224 375/938099 375/938101 376/941882 376/941884 543/1357689 543/1357691 544/1360445 544/1360447 545/1362773 545/1362776'],
+  [41428, 'Das Damengambit', '279/698826 279/698828 279/698829 279/698830'],
+  [30960, 'Cobra Kai', '421/1053858 421/1053864 421/1053869 291/728906 291/728911 387/968531 421/1053836 421/1053842 527/1319885 543/1359887 555/1389389'],
+  [30770, 'Chernobyl', '194/485593 195/487666 196/491554 197/492747 198/496912'],
+  [25245, 'Babylon Berlin', '173/434168 401/1004897 173/434175 173/434179 401/1004907 401/1004911 401/1004915 425/1063815 428/1071075 640/1602365'],
+  [28240, '4 Blocks', '144/361945 144/361947 144/361950 190/475526 190/475527 190/475530 223/559423 227/568939 229/572896 231/578562'],
+  [39319, 'How to Sell Drugs Online (Fast)', '200/500029 200/500031 200/500033 467/1168649 344/860134 344/860137 344/860141 562/1407472 562/1407474 562/1407476'],
+  [63973, 'Maxton Hall', '518/1295741 518/1295743 518/1295744 518/1295745 596/1492082 596/1492083 596/1492084 599/1499040 600/1502024 656/1642158 658/1645784 658/1645785'],
+  [19, 'Supernatural', '5/12877 44/110631 229/574740 88/220731 144/361498'],
+  [576, 'CSI: Miami', '41/104047 41/104008 41/104039 41/104049 41/104059 41/104120'],
+  [60, 'Navy CIS', '130/325488 74/187207 74/186721 99/248842 179/448858 300/750297 452/1130046 601/1504000'],
+  [81, 'Criminal Minds', '14/35579 260/650671 14/35560 14/35528 79/199611 142/356877 238/596902 572/1430738'],
+  [65, 'Bones – Die Knochenjägerin', '13/34108 13/34093 13/34081 13/33993 13/33968 13/33790 25/63200 93/232637'],
+  [543, 'Monk', '423/1058658 424/1062129 558/1396475 569/1424602 590/1475810 603/1507592 610/1527453 627/1569213 635/1588960 646/1615463'],
+  [68, 'Castle', '13/34582 8/22471 10/26370 11/29105 52/130929 13/33818 13/34744 5/13639 51/128573 52/130890'],
+  [116, 'The Mentalist', '182/455512 182/456264 182/456739 183/457633 183/458138 183/459437 184/460225 184/462089 189/473946 190/475156 190/477245 192/481009'],
+  [396, 'Willkommen in Gravity Falls', '551/1379086 551/1379090 15/37881 551/1379100 551/1379104 551/1379112 551/1379124 551/1379117 551/1379120 551/1379122'],
+  [215, 'American Dad', '86/216273 86/216990 86/216946 9/23495 88/222315 186/466305 261/652519 346/866813 461/1153713 558/1395814'],
+  [48450, 'Jujutsu Kaisen', '288/721556 542/1356172 290/727177 318/797103 318/797119 487/1218800 487/1218805 497/1242986 611/1527643 617/1543860'],
+  [776, 'O.C., California', '300/750361 300/750860 300/750867 302/757081 302/757089 302/757097'],
+  [818, 'Beverly Hills, 90210', '403/1007937 403/1007960 403/1008017 403/1008041 403/1008064 403/1008089 403/1008113 403/1008138 403/1008200 403/1008215 403/1008251 403/1008277'],
+  [251, 'Downton Abbey', '14/36970 14/36974 14/36978 14/36982 14/36997 14/36990 14/36986 14/36966 14/36962 24/61473 465/1162695'],
+  [49041, 'Fallout', '513/1283686 513/1283688 513/1283693 513/1283689 513/1283691 603/1509910 607/1517749 608/1521153 610/1527093 612/1530063'],
+  [41007, 'Loki', '327/817543 329/823863 332/831232 334/836858 339/849919 480/1202264 483/1208748 484/1212376'],
+  [41748, 'WandaVision', '293/732523 293/732526 293/734670 294/736835 295/738949 296/741091 297/743268 298/745654 298/747449'],
+  [956, 'Magnum', '27/69842 27/69897 27/69933 27/69948 27/69991 28/70004'],
+  [27848, 'Yellowstone', '163/409689 204/512059 207/518944 262/655878 266/666022 269/674031 379/947675 386/965296 431/1078783 439/1097531 546/1365480']
+].map(([id, name, bilder]) => [id, name, bilder.split(' ')]);
+
+/* ————— Logos (Kurzname bei Simple Icons, Name), bekannteste zuerst. Nur Zeichen, auf denen der Name nicht steht ————— */
+// Version fest, damit sich Zeichen nicht unbemerkt ändern oder verschwinden
+const LOGO_BILD = 'https://cdn.jsdelivr.net/npm/simple-icons@16.41.0/icons/';
+const LOGOS = [
+  ['apple', 'Apple'], ['mcdonalds', 'McDonald’s'], ['whatsapp', 'WhatsApp'], ['youtube', 'YouTube'], ['instagram', 'Instagram'], ['tiktok', 'TikTok'],
+  ['spotify', 'Spotify'], ['facebook', 'Facebook'], ['nike', 'Nike'], ['adidas', 'Adidas'], ['puma', 'Puma'], ['netflix', 'Netflix'],
+  ['google', 'Google'], ['snapchat', 'Snapchat'], ['audi', 'Audi'], ['ferrari', 'Ferrari'], ['starbucks', 'Starbucks'], ['playstation', 'PlayStation'],
+  ['twitch', 'Twitch'], ['redbull', 'Red Bull'], ['tesla', 'Tesla'], ['lamborghini', 'Lamborghini'], ['shell', 'Shell'],
+  ['googlechrome', 'Google Chrome'], ['android', 'Android'], ['lufthansa', 'Lufthansa'], ['deutschepost', 'Deutsche Post'], ['sparkasse', 'Sparkasse'],
+  ['deutschetelekom', 'Telekom'], ['pinterest', 'Pinterest'], ['paypal', 'PayPal'], ['vodafone', 'Vodafone'], ['zalando', 'Zalando'],
+  ['airbnb', 'Airbnb'], ['mitsubishi', 'Mitsubishi'], ['renault', 'Renault'], ['opel', 'Opel'], ['toyota', 'Toyota'], ['reddit', 'Reddit'],
+  ['discord', 'Discord'], ['telegram', 'Telegram'], ['firefoxbrowser', 'Firefox'], ['safari', 'Safari'], ['bluetooth', 'Bluetooth'],
+  ['tinder', 'Tinder'], ['wikipedia', 'Wikipedia'], ['jordan', 'Air Jordan'], ['prosieben', 'ProSieben'], ['daserste', 'Das Erste (ARD)'],
+  ['steam', 'Steam'], ['mastercard', 'Mastercard'], ['kaufland', 'Kaufland'], ['googlemaps', 'Google Maps'], ['gmail', 'Gmail'],
+  ['googledrive', 'Google Drive'], ['googleplay', 'Google Play'], ['appstore', 'App Store'], ['applemusic', 'Apple Music'], ['bitcoin', 'Bitcoin'],
+  ['duolingo', 'Duolingo'], ['messenger', 'Facebook Messenger'], ['citroen', 'Citroën'], ['mazda', 'Mazda'], ['hyundai', 'Hyundai'], ['honda', 'Honda'],
+  ['skoda', 'Škoda'], ['seat', 'Seat'], ['suzuki', 'Suzuki'], ['sat1', 'Sat.1'], ['fortnite', 'Fortnite'], ['linux', 'Linux'],
+  ['deutschebank', 'Deutsche Bank'], ['underarmour', 'Under Armour'], ['huawei', 'Huawei'], ['shazam', 'Shazam'], ['tripadvisor', 'Tripadvisor'],
+  ['klarna', 'Klarna'], ['threads', 'Threads'], ['roblox', 'Roblox'], ['leagueoflegends', 'League of Legends'], ['maserati', 'Maserati'],
+  ['bentley', 'Bentley'], ['rollsroyce', 'Rolls-Royce'], ['chevrolet', 'Chevrolet'], ['bugatti', 'Bugatti'], ['dacia', 'Dacia'], ['subaru', 'Subaru'],
+  ['smart', 'Smart'], ['commerzbank', 'Commerzbank'], ['reebok', 'Reebok'], ['newbalance', 'New Balance'], ['nvidia', 'Nvidia'],
+  ['rockstargames', 'Rockstar Games'], ['ubisoft', 'Ubisoft'], ['beatsbydre', 'Beats'], ['kleinanzeigen', 'Kleinanzeigen'], ['trivago', 'Trivago'],
+  ['youtubemusic', 'YouTube Music'], ['github', 'GitHub'], ['wordpress', 'WordPress'], ['signal', 'Signal'], ['soundcloud', 'SoundCloud'],
+  ['vlcmediaplayer', 'VLC Media Player'], ['bosch', 'Bosch'], ['premierleague', 'Premier League'], ['nba', 'NBA'], ['hellofresh', 'HelloFresh'],
+  ['vinted', 'Vinted'], ['ethereum', 'Ethereum'], ['dropbox', 'Dropbox'], ['meta', 'Meta'], ['paramountplus', 'Paramount+'], ['tui', 'TUI'],
+  ['ryanair', 'Ryanair'], ['turkishairlines', 'Turkish Airlines'], ['tacobell', 'Taco Bell'], ['cadillac', 'Cadillac'], ['sega', 'Sega'],
+  ['motorola', 'Motorola'], ['opera', 'Opera'], ['googlephotos', 'Google Photos'], ['googleearth', 'Google Earth'], ['evernote', 'Evernote'],
+  ['trello', 'Trello'], ['audible', 'Audible'], ['deezer', 'Deezer'], ['crunchyroll', 'Crunchyroll'], ['valorant', 'Valorant'],
+  ['counterstrike', 'Counter-Strike'], ['unity', 'Unity'], ['blender', 'Blender'], ['python', 'Python'], ['strava', 'Strava'], ['komoot', 'Komoot'],
+  ['xing', 'Xing'], ['onlyfans', 'OnlyFans'], ['dpd', 'DPD'], ['hermes', 'Hermes'], ['justeat', 'Lieferando (Just Eat)'], ['deliveroo', 'Deliveroo'],
+  ['tumblr', 'Tumblr'], ['figma', 'Figma'], ['spacex', 'SpaceX'], ['startrek', 'Star Trek'], ['atari', 'Atari'], ['claude', 'Claude'],
+  ['googlegemini', 'Google Gemini'], ['bluesky', 'Bluesky'], ['quora', 'Quora'], ['shopify', 'Shopify'], ['etsy', 'Etsy'], ['razer', 'Razer'],
+  ['corsair', 'Corsair'], ['msi', 'MSI'], ['battledotnet', 'Battle.net'], ['riotgames', 'Riot Games'], ['squareenix', 'Square Enix'],
+  ['dota2', 'Dota 2'], ['googleassistant', 'Google Assistant'], ['teamviewer', 'TeamViewer'], ['bookingdotcom', 'Booking.com'],
+  ['polestar', 'Polestar'], ['infiniti', 'Infiniti'], ['acura', 'Acura'], ['lucid', 'Lucid'], ['lada', 'Lada'], ['tata', 'Tata'], ['scania', 'Scania'],
+  ['johndeere', 'John Deere'], ['hsbc', 'HSBC'], ['airfrance', 'Air France'], ['britishairways', 'British Airways'], ['qatarairways', 'Qatar Airways'],
+  ['expedia', 'Expedia'], ['boeing', 'Boeing'], ['worldhealthorganization', 'Weltgesundheitsorganisation (WHO)'], ['atandt', 'AT&T'],
+  ['patreon', 'Patreon'], ['kickstarter', 'Kickstarter'], ['vimeo', 'Vimeo'], ['letterboxd', 'Letterboxd'], ['goodreads', 'Goodreads'],
+  ['alibabadotcom', 'Alibaba'], ['unilever', 'Unilever'], ['nordvpn', 'NordVPN'], ['1password', '1Password'], ['bitwarden', 'Bitwarden'],
+  ['norton', 'Norton'], ['avast', 'Avast'], ['thunderbird', 'Thunderbird'], ['html5', 'HTML5'], ['fandom', 'Fandom'], ['lastdotfm', 'Last.fm'],
+  ['genius', 'Genius'], ['bandcamp', 'Bandcamp'], ['pandora', 'Pandora'], ['stadia', 'Stadia'], ['oculus', 'Oculus'], ['marriott', 'Marriott'],
+  ['viber', 'Viber'], ['wechat', 'WeChat'], ['icq', 'ICQ'], ['sinaweibo', 'Sina Weibo'], ['mastodon', 'Mastodon'], ['wattpad', 'Wattpad'],
+  ['internetarchive', 'Internet Archive'], ['react', 'React'], ['swift', 'Swift'], ['redhat', 'Red Hat'], ['mailchimp', 'Mailchimp'],
+  ['gitlab', 'GitLab'], ['stackoverflow', 'Stack Overflow'], ['raspberrypi', 'Raspberry Pi'], ['arduino', 'Arduino'], ['docker', 'Docker'],
+  ['unrealengine', 'Unreal Engine'], ['obsstudio', 'OBS Studio'], ['duckduckgo', 'DuckDuckGo'], ['torbrowser', 'Tor Browser'], ['brave', 'Brave'],
+  ['ubuntu', 'Ubuntu'], ['perplexity', 'Perplexity'], ['mistralai', 'Mistral AI'], ['anthropic', 'Anthropic'], ['fitbit', 'Fitbit'],
+  ['dailymotion', 'Dailymotion'], ['giphy', 'Giphy'], ['mcafee', 'McAfee'], ['dogecoin', 'Dogecoin'], ['revolut', 'Revolut'], ['tidal', 'Tidal'],
+  ['notion', 'Notion']
+];
+
+/* ————— Geschwärzt: Anfang eines Wikipedia-Artikels, der gesuchte Name ist unkenntlich ————— */
+// Je Art: Artikeltitel oder „Titel|Antwort“, bekannteste zuerst. Dazu kommen Personen, Tiere und Orte von oben.
+const DINGE = {
+  'ein Essen oder Getränk': 'Pizza;Currywurst;Döner_Kebab;Sushi;Schokolade;Ketchup;Nutella;Coca-Cola;Kaffee;Bier;Honig;Käse;Popcorn;Kartoffel;Dessertbanane|Banane;Ananas;Brezel;Kaugummi;Lakritz;Sauerkraut;Weißwurst;Marzipan;Speiseeis;Croissant;Avocado;Kokosnuss;Tofu;Gummibär;Erdnussbutter;Glühwein;Champagner;Tomate;Knoblauch;Zuckerwatte;Hamburger;Pommes_frites;Lasagne',
+  'ein Gegenstand': 'Fahrrad;Regenschirm;Zahnbürste;Kühlschrank;Toilettenpapier;Gitarre;Klavier;Smartphone;Hubschrauber;U-Boot;Heißluftballon;Kondom;Zauberwürfel;Brille;Mikrowellenherd;Jeans;Bikini;Krawatte;Gummistiefel;Rollstuhl;Fallschirm;Trampolin;Schlagzeug;Bumerang;Hängematte;Achterbahn;Ampel;Spiegel;Gartenzwerg;Teddybär;Lippenstift;Büroklammer;Skateboard',
+  'etwas aus Natur oder Weltall': 'Regenbogen;Vulkan;Sonne;Mars_(Planet);Schwarzes_Loch;Erdbeben;Tsunami;Dinosaurier;Polarlicht;Diamant;Gold;Fliegenpilz;Bambus;Saturn_(Planet);Tyrannosaurus;Blitz;Schnee;Stalaktit;Lawine',
+  'ein Film oder eine Serie': 'Titanic_(1997);Star_Wars;Der_König_der_Löwen_(1994);Die_Simpsons;SpongeBob_Schwammkopf;Game_of_Thrones;Breaking_Bad;Tatort_(Fernsehreihe);Der_weiße_Hai;Jurassic_Park;Findet_Nemo;Matrix_(Film);Forrest_Gump;Stranger_Things;Squid_Game;Kevin_–_Allein_zu_Haus;Avatar_–_Aufbruch_nach_Pandora;Shrek_–_Der_tollkühne_Held;Dirty_Dancing;Haus_des_Geldes;Friends;Die_Sendung_mit_der_Maus;Wetten,_dass..?;Wer_wird_Millionär?;Ich_bin_ein_Star_–_Holt_mich_hier_raus!',
+  'ein Spiel': 'Minecraft;Tetris;Fortnite;Monopoly;Schach;Skat;Poker;Mensch_ärgere_Dich_nicht;Uno_(Kartenspiel);Pac-Man;Grand_Theft_Auto_V;Scrabble;Die_Siedler_von_Catan;Angry_Birds;Jenga;Bingo;Twister_(Spiel);Pokémon_Go;Roulette;Darts',
+  'eine Marke oder ein Unternehmen': 'Lego;Barbie;Playmobil;Ikea;Google;YouTube;Netflix;McDonald’s;Adidas;Nike_(Unternehmen);Apple;Instagram;TikTok;WhatsApp;Wikipedia;Amazon;Volkswagen;Haribo;Aldi;Deutsche_Bahn;Lufthansa;Red_Bull;Nintendo;Disney;Porsche;Ferrari;Tupperware;ADAC;Bild_(Zeitung)',
+  'etwas aus dem Sport': 'Fußball;Basketball;Tischtennis;Golf_(Sport);Boxen;Formel_1;Olympische_Spiele;FC_Bayern_München;Borussia_Dortmund;Tennis;Judo;Eishockey;Biathlon;Sumō;Volleyball;Marathonlauf;Bobsport;Rugby;Tour_de_France',
+  'ein Fest oder Brauch': 'Weihnachten;Ostern;Halloween;Silvester;Oktoberfest;Valentinstag;Geburtstag;Weihnachtsbaum;Adventskalender;Aprilscherz;Muttertag;Maibaum',
+  'ein Land oder eine Stadt': 'Frankreich;Italien;Schweiz;Österreich;Japan;Ägypten;Brasilien;Australien;Island;Vatikanstadt;Berlin;Paris;London;New_York_City;Rom;Hamburg;München;Köln;Wien;Venedig;Las_Vegas;Dubai;Tokio;Griechenland;Spanien;Türkei;Norwegen;Indien;Mallorca',
+  'eine Figur aus Film, Buch oder Märchen': 'Harry_Potter;Batman;Spider-Man;Superman;Micky_Maus;Donald_Duck;Asterix;Pippi_Langstrumpf;Sherlock_Holmes;James_Bond;Weihnachtsmann;Osterhase;Rotkäppchen;Schneewittchen;Hänsel_und_Gretel;Aschenputtel;Rapunzel;Frau_Holle;Robin_Hood;Pinocchio;Winnie_Puuh;Bibi_Blocksberg;Godzilla;Zorro;Die_Schlümpfe;Yeti;Vampir;Einhorn;Super_Mario;Pikachu',
+  'etwas aus der Geschichte': 'Berliner_Mauer;Titanic_(Schiff);Wikinger;Ritter;Gladiator;Mondlandung;Mumie;Guillotine;Dampflokomotive;Trabant_601;Concorde;Steinzeit;Pest',
+  'etwas rund um Mensch und Beruf': 'Herz;Gehirn;Zahn;Feuerwehr;Raumfahrer|Astronaut;Schluckauf;Schnarchen;Hebamme;Schornsteinfeger;Muskelkater;Sonnenbrand;Blinddarm;Schlafwandeln;Bauchnabel'
+};
+// Artikelanfänge, mit denen man nicht draufkommt („ist ein deutscher Komiker“)
+const SCHWARZ_OHNE = 'Kim_Kardashian Mario_Barth Ryan_Reynolds Dagi_Bee Kurt_Krömer The_Weeknd Adam_Sandler Michael_Mittermeier Oliver_Pocher Elton_(Moderator) Kai_Pflaume Felix_Lobrecht Shirin_David Wincent_Weiss Weißstorch Siebenpunkt-Marienkäfer Grüner_Leguan Nacktnasenwombat Philippinen-Koboldmaki Karibik-Manati Helmkasuar Gemeiner_Regenwurm Gewöhnliches_Stachelschwein Gelbhaubenkakadu Deutsche_Wespe Spanische_Treppe Strokkur'.split(' ');
+const GESCHWAERZT = [
+  ...Object.entries(DINGE).map(([art, l]) => l.split(';').map(e => [...e.split('|'), art])),
+  LEUTE.map(t => [t, 'eine Person']), TIERE.map(e => [...[].concat(e), 'ein Tier']), ORTE.map(e => [...[].concat(e), 'ein Bauwerk oder Naturwunder'])
+].flatMap(l => l.map((e, i) => ({ titel: e[0], art: e.at(-1), name: (e[2] ? e[1] : e[0].replace(/ ?_?\(.*\)$/, '')).replace(/_/g, ' '), rang: i / l.length })))
+  .filter(e => !SCHWARZ_OHNE.includes(e.titel)).sort((a, b) => a.rang - b.rang).map(({ rang, ...e }) => e);
+const SCHWARZ_MAX = 380; // Zeichen, danach ist am nächsten Satzende Schluss
+const glatt = s => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/ß/g, 'ss').replace(/th/g, 't');
+// Schwärzt alle Wörter aus Titel, Antwort und den fett gedruckten Namen im Artikel, auch gebeugt und in Zusammensetzungen.
+function schwaerzen(html, titel, name) {
+  const klar = h => h.replace(/<(style|sup|math)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, '').replace(/&nbsp;|\u00a0/g, ' ').replace(/&amp;/g, '&').replace(/[\u00ad\u200b]/g, '');
+  const namen = [titel.replace(/_/g, ' ').replace(/ \(.*\)$/, ''), name.replace(/ \(.*\)$/, ''), ...[...html.matchAll(/<b>([\s\S]*?)<\/b>/g)].map(m => klar(m[1]))];
+  const egal = /^(der|die|das|dem|den|des|ein|eine|und|oder|von|vom|zu|zum|zur|im|in|am|an|auf|aus|mit|the|and|of|for|la|le|el|de|da|du|bei|nach|deutsche[rs]?|grosse[rs]?|kleine[rs]?|gemeine[rs]?|europaische[rs]?|stadt|land|republik)$/;
+  const staemme = [...new Set(namen.join(' ').split(/[^\p{L}\p{N}]+/u).map(glatt).filter(w => w.length > 1 && !egal.test(w))
+    .map(w => w.length > 5 ? w.replace(/(en|er|es|e|n|s)$/, '') : w.length > 4 ? w.replace(/[ens]$/, '') : w))];
+  let text = klar(html).replace(/\s+/g, ' ').trim();
+  for (let vor; vor !== text;) { vor = text; text = text.replace(/\s*(\([^()]*\)|\[[^[\]]*\])/g, ''); } // Klammern: Aussprache, Lebensdaten, fremde Namen
+  text = text.replace(/[\p{L}\p{N}]+/gu, w => { const g = glatt(w); return staemme.some(s => s.length > 3 ? g.includes(s) : g === s || g === s + 's') ? '█████' : w; })
+    .replace(/█████(?:[-–’'.!?&]*\s?█████)+/g, '█████').replace(/\s+([,.;:])/g, '$1');
+  // Satzenden, aber nicht hinter Zahlen („am 3. Mai“) und Abkürzungen („z. B.“, „ca.“)
+  const enden = [...text.matchAll(/(?<=[\p{Ll}█“")]{3})[.!?](?=\s+[\p{Lu}„█]|$)/gu)].map(m => m.index + 1);
+  const ende = enden.filter(i => i <= SCHWARZ_MAX).at(-1);
+  return ende > 90 ? text.slice(0, ende) : text.length > SCHWARZ_MAX ? text.slice(0, SCHWARZ_MAX).replace(/\s+\S*$/, '') + ' …' : text;
+}
+
 /* ————— Bekannte Ereignisse (kurz, ohne Jahreszahl im Text), bekannteste zuerst ————— */
 const EREIGNISSE = [
   'Mauerfall in Berlin|1989', 'Deutsche Wiedervereinigung|1990', 'Erste Mondlandung|1969', 'Anschläge auf das World Trade Center|2001',
@@ -1062,6 +1602,14 @@ const EREIGNISSE = [
   'Queen Elizabeth II. stirbt|2022', 'Ende des Zweiten Weltkriegs|1945', 'Beginn des Zweiten Weltkriegs|1939', 'Beginn des Ersten Weltkriegs|1914',
   'Bau der Berliner Mauer|1961', 'Angela Merkel wird Kanzlerin|2005', 'Barack Obama wird zum US-Präsidenten gewählt|2008',
   'Donald Trump wird zum ersten Mal US-Präsident gewählt|2016', 'Michael Jackson stirbt|2009', 'Prinzessin Diana stirbt|1997',
+  'Kevin – Allein zu Haus kommt in den USA ins Kino|1990', 'Jurassic Park kommt ins Kino|1993', 'Findet Nemo kommt ins Kino|2003',
+  'Conchita Wurst gewinnt den ESC|2014', 'Flutkatastrophe im Ahrtal|2021', 'Sturm auf das Kapitol in Washington|2021',
+  'Das 9-Euro-Ticket gilt einen Sommer lang|2022', 'Barbie und Oppenheimer starten am selben Tag im Kino|2023', 'Squid Game startet auf Netflix|2021',
+  'Stranger Things startet auf Netflix|2016', 'Argentinien wird mit Messi Weltmeister|2022', 'Die PlayStation 5 erscheint|2020',
+  'Das erste iPad erscheint|2010', 'Twitter heißt jetzt X|2023', 'Erste Folge „Wer wird Millionär?“ in Deutschland|1999',
+  'Erste Staffel „Germany’s Next Topmodel“|2006', 'Erstes Dschungelcamp im deutschen Fernsehen|2004', 'Shrek kommt ins Kino|2001',
+  '„Der Schuh des Manitu“ kommt ins Kino|2001', 'Der erste „Fack ju Göhte“-Film kommt ins Kino|2013', 'Olympische Sommerspiele in Paris|2024',
+  'Das Deutschlandticket startet|2023',
   'Kolumbus erreicht Amerika|1492', 'Brexit-Abstimmung in Großbritannien|2016', 'Reaktorunglück von Tschernobyl|1986',
   'Reaktorunglück von Fukushima|2011', 'ChatGPT wird veröffentlicht|2022', 'Facebook wird gegründet|2004', 'YouTube geht online|2005',
   'Der erste Harry-Potter-Band erscheint|1997', 'Der erste Harry-Potter-Film kommt ins Kino|2001', 'Pokémon Go erscheint|2016',
@@ -1076,6 +1624,20 @@ const EREIGNISSE = [
   'Gründung der Bundesrepublik|1949', 'Sturm auf die Bastille|1789', 'Unabhängigkeitserklärung der USA|1776', 'Luther veröffentlicht seine 95 Thesen|1517',
   'Die ersten Pokémon-Spiele erscheinen|1996', 'Die erste PlayStation erscheint|1994', 'Der Game Boy erscheint|1989', 'Super Mario Bros. erscheint|1985',
   'Die Wii erscheint|2006', 'Die erste Xbox erscheint|2001', 'Pac-Man erscheint|1980', 'Wikipedia geht online|2001', 'Amazon wird gegründet|1994',
+  'Der erste „Herr der Ringe“-Film kommt ins Kino|2001', 'Matrix kommt ins Kino|1999', 'Forrest Gump kommt ins Kino|1994',
+  'Die erste Folge „Game of Thrones“ läuft|2011', 'Die letzte Folge „Game of Thrones“ läuft|2019', 'Erste Folge „Friends“ in den USA|1994',
+  'Erste Folge „Gute Zeiten, schlechte Zeiten“|1992', 'Snapchat startet|2011', 'Aus Musical.ly wird TikTok|2018', 'Die PlayStation 2 erscheint|2000',
+  'Das Nintendo DS erscheint|2004', 'World of Warcraft erscheint|2004', 'GTA San Andreas erscheint|2004',
+  'Spanien wird zum ersten Mal Fußball-Weltmeister|2010', 'Frankreich wird zum ersten Mal Fußball-Weltmeister|1998',
+  'Deutschland wird in England Fußball-Europameister|1996', 'Deutschland verliert das WM-Finale gegen Brasilien|2002',
+  'Griechenland wird überraschend Fußball-Europameister|2004', 'Olympische Sommerspiele in London mit Bolt und James Bond|2012',
+  'Olympische Sommerspiele in Rio de Janeiro|2016', 'Die deutschen Basketballer werden Weltmeister|2023',
+  'Dirk Nowitzki wird mit Dallas NBA-Meister|2011', 'Sebastian Vettel wird zum ersten Mal Formel-1-Weltmeister|2010', 'Amy Winehouse stirbt|2011',
+  'Whitney Houston stirbt|2012', 'Avicii stirbt|2018', 'Karl Lagerfeld stirbt|2019', 'Franz Beckenbauer stirbt|2024', 'Tina Turner stirbt|2023',
+  'Germanwings-Absturz in den französischen Alpen|2015', 'Flug MH370 verschwindet|2014', 'Die Costa Concordia läuft auf Grund|2012',
+  'Vulkan Eyjafjallajökull legt den Flugverkehr lahm|2010', 'Die „Ever Given“ blockiert den Suezkanal|2021', 'Loveparade-Unglück in Duisburg|2010',
+  'Der VW-Abgasskandal fliegt auf|2015', '„Wir schaffen das“: Angela Merkels berühmter Satz|2015', 'Cannabis wird in Deutschland teilweise legal|2024',
+  'Papst Leo XIV. wird gewählt|2025',
   'Apple wird gegründet|1976', 'Microsoft wird gegründet|1975', 'Twitter startet|2006', 'Spotify startet|2008', 'Netflix startet in Deutschland|2014',
   'Die erste SMS wird verschickt|1992', 'Bitcoin startet|2009', 'Finanzkrise: Lehman Brothers geht pleite|2008', 'Wir sind Papst: Benedikt XVI. gewählt|2005',
   'Papst Franziskus wird gewählt|2013', 'Elvis Presley stirbt|1977', 'John Lennon wird erschossen|1980', 'Die Beatles trennen sich|1970',
@@ -1095,6 +1657,9 @@ const EREIGNISSE = [
   'Willy Brandts Kniefall in Warschau|1970', 'Helmut Kohl wird Bundeskanzler|1982', 'Gerhard Schröder wird Bundeskanzler|1998', 'Gründung der DDR|1949',
   'Volksaufstand in der DDR|1953', 'Berliner Luftbrücke beginnt|1948', 'Die D-Mark wird eingeführt|1948', 'Autofreie Sonntage wegen der Ölkrise|1973',
   'Fünfstellige Postleitzahlen kommen|1993', 'Die Wehrpflicht wird ausgesetzt|2011', 'Frauen wählen in Deutschland zum ersten Mal|1919',
+  'Papst Johannes Paul II. stirbt|2005', 'Der Gletschermann „Ötzi“ wird gefunden|1991', 'Das Wrack der Titanic wird entdeckt|1985',
+  'Der Zauberwürfel wird erfunden|1974', 'Eine Concorde stürzt bei Paris ab|2000', 'ICE-Unglück von Eschede|1998', 'Geiseldrama von Gladbeck|1988',
+  'Mathias Rust landet auf dem Roten Platz in Moskau|1987', 'Pluto ist kein Planet mehr|2006', 'Kroatien führt den Euro ein|2023',
   'Ende des Ersten Weltkriegs|1918', 'Höhepunkt der Hyperinflation|1923', 'Novemberpogrome gegen Juden|1938', 'Gründung der Vereinten Nationen|1945',
   'Indien wird unabhängig|1947', 'Gründung Israels|1948', 'Fall von Saigon, Ende des Vietnamkriegs|1975', 'Apollo 13 muss umkehren|1970',
   'Erster Disney-Langfilm: Schneewittchen|1937', 'Micky Maus hat ihren ersten Auftritt|1928', 'Erste Tagesschau|1952', 'Erster Tatort|1970',
@@ -1156,11 +1721,11 @@ const KATEGORIEN = [
   }), timer: 0 }, // kein Timer: der GM spielt den Ausschnitt so lange ab, wie er will
   listenKategorie('leute', 'Wer ist das?', '🕵️', LEUTE, async titel => {
     const d = await holeJSON(`https://de.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(titel)}`);
-    const bild = d.originalimage?.source || d.thumbnail?.source;
+    const bild = passend(d.originalimage, d.thumbnail?.source, 960);
     if (!bild) throw new Error(`Kein Bild bei ${titel}`);
     return { q: 'Wer ist das?', a: d.title, bild, info: d.description };
   }),
-  listenKategorie('emoji', 'Emoji-Rätsel', '🍿', EMOJIS, ([emojis, titel]) => ({ q: emojis, a: titel, sub: 'Film, Serie, Spiel oder Märchen' })),
+  listenKategorie('emoji', 'Emoji-Rätsel', '🍿', EMOJIS, ([emojis, titel]) => ({ q: emojis, a: titel, sub: 'Film, Serie, Show, Spiel oder Märchen' })),
   listenKategorie('buchstaben', 'Buchstabensalat', '🔤', WOERTER, wort => {
     let salat;
     do salat = [...wort].sort(() => Math.random() - .5).join(''); while (salat === wort);
@@ -1209,7 +1774,7 @@ const KATEGORIEN = [
     id: 'zuerst', name: 'Was war zuerst?', emoji: '⏳', joker: false,
     async frage(stufe, nimm, schwer) {
       const [min, max] = ZUERST_ABSTAND[stufe - 1];
-      const ev = EREIGNISSE.slice(0, schwer ? 100 + stufe * 12 : 80); // oben bekannte, im Schwer-Modus auch ältere Sachen
+      const ev = EREIGNISSE.slice(0, schwer ? 100 + stufe * 12 : 110); // oben bekannte, im Schwer-Modus auch ältere Sachen
       const paare = ev.flatMap(a => ev.filter(b => b.year - a.year >= min && b.year - a.year <= max).map(b => [a, b]));
       const [frueh, spaet] = nimm(paare);
       const aZuerst = Math.random() < .5, [a, b] = aZuerst ? [frueh, spaet] : [spaet, frueh];
@@ -1238,6 +1803,19 @@ const KATEGORIEN = [
   }), duell: true, timer: 0, joker: false },
   listenKategorie('spiele', 'Videospiele', '🎮', VIDEOSPIELE, ([app, name, bilder]) =>
     ({ q: 'Aus welchem Videospiel ist dieses Bild?', a: name, bild: `${STEAM_BILD}${app}/${bilder[zufall(0, bilder.length - 1)]}` })),
+  listenKategorie('serien', 'Welche Serie?', '📺', SERIEN, ([id, name, bilder]) =>
+    ({ q: 'Aus welcher Serie ist dieses Bild?', a: name, bild: `https://static.tvmaze.com/uploads/images/original_untouched/${bilder[zufall(0, bilder.length - 1)]}.jpg`,
+      quelle: [['Bild über TVmaze', `https://www.tvmaze.com/shows/${id}`], ['Datenbank: CC BY-SA 4.0', CC_BY_SA], ['Bildrechte: Sender bzw. Studio']] }), .65),
+  listenKategorie('logos', 'Logos', '🔖', LOGOS, ([kurz, name]) =>
+    ({ q: 'Wessen Logo ist das?', a: name, bild: `${LOGO_BILD}${kurz}.svg`,
+      quelle: [['Logo: Simple Icons', 'https://simpleicons.org'], ...(kurz === 'android' ? [['Android-Roboter: Google', 'https://developer.android.com/distribute/marketing-tools/brand-guidelines'], ['CC BY 3.0', 'https://creativecommons.org/licenses/by/3.0/deed.de']] : []), ['Marke gehört dem Inhaber, keine Verbindung']] })),
+  listenKategorie('geschwaerzt', 'Geschwärzt', '⬛', GESCHWAERZT, async ({ titel, name, art }) => {
+    const p = new URLSearchParams({ action: 'query', format: 'json', formatversion: 2, redirects: 1, prop: 'extracts', exintro: 1, origin: '*', titles: titel });
+    const d = (await holeJSON(`https://de.wikipedia.org/w/api.php?${p}`)).query?.pages?.[0];
+    const text = d?.extract && schwaerzen(d.extract, d.title, name);
+    if (!text || text.replace(/█/g, '').length < 60) throw new Error(`Kein brauchbarer Text bei ${titel}`);
+    return { q: text, sub: `Wer oder was ist hier geschwärzt? Gesucht: ${art}.`, a: name, quelle: wikiQuelle(d.title, 'gekürzt und geschwärzt') };
+  }),
   listenKategorie('sprachen', 'Welche Sprache?', '🗣️', SPRACHEN, async ([code, sprache]) => {
     // Zufälliger Artikel; Klammern fliegen raus, da stehen oft Aussprache und Übersetzungen
     for (let i = 0; i < 4; i++) {
@@ -1245,7 +1823,7 @@ const KATEGORIEN = [
       const text = (d.extract || '').replace(/\s*[([（][^)\]）]*[)\]）]/g, '').replace(/\s+/g, ' ').trim();
       if (d.type !== 'standard' || text.length < 60) continue;
       const max = /\s/.test(text.slice(0, 60)) ? 180 : 70; // Schriften ohne Leerzeichen sind dichter
-      return { q: text.length > max ? text.slice(0, max).replace(/\s+\S*$/, '') + ' …' : text, sub: 'Welche Sprache ist das?', a: sprache, info: d.title };
+      return { q: text.length > max ? text.slice(0, max).replace(/\s+\S*$/, '') + ' …' : text, sub: 'Welche Sprache ist das?', a: sprache, info: d.title, quelle: wikiQuelle(d.title, 'gekürzt', code) };
     }
     throw new Error(`Kein passender Text auf ${code}.wikipedia.org`);
   }),
@@ -1257,12 +1835,12 @@ const KATEGORIEN = [
     Math.random() < .5 ? { q: `Welches Element hat das Zeichen ${zeichen}?`, a: name } : { q: `Welches chemische Zeichen hat ${name}?`, a: zeichen }),
   listenKategorie('abk', 'Abkürzungen', '🔠', ABKUERZUNGEN, ([abk, lang]) => ({ q: abk, sub: 'Wofür steht diese Abkürzung?', a: lang })),
   listenKategorie('wofuer', 'Wofür ist das?', '🧰', WOFUER, ([name, zweck, bild]) =>
-    ({ q: 'Wofür benutzt man das?', a: zweck, info: name, bild })),
+    ({ q: 'Wofür benutzt man das?', a: zweck, info: name, bild }), .65),
   { ...listenKategorie('preis', 'Preis raten', '🏷️', PREISE, ([was, preis, waehrung, bild], stufe) => {
     const p = PREIS_PROZENT[stufe - 1];
     return { q: was, sub: `Was kostet das ungefähr? Zählt, wenn höchstens ${p} % daneben.`, a: `ca. ${geld(preis, waehrung)}`,
       info: `Richtig von ${geld(Math.round(preis * (1 - p / 100) * 100) / 100, waehrung)} bis ${geld(Math.round(preis * (1 + p / 100) * 100) / 100, waehrung)}`, bild };
-  }), joker: false },
+  }, .9), joker: false },
   listenKategorie('phobien', 'Phobien', '😱', PHOBIEN, ([wort, angst]) =>
     ({ q: wort, sub: 'Wovor hat man bei dieser Phobie Angst?', a: `Angst vor ${angst}` })),
   listenKategorie('sprichwort', 'Sprichwörter', '💬', SPRICHWOERTER, ([anfang, ende]) =>
@@ -1301,7 +1879,10 @@ const ERKLAERUNGEN = {
   hauptstaedte: 'Die Hauptstadt zum Land nennen oder andersrum das Land zur Hauptstadt.',
   songs: 'Ein kurzer Ausschnitt läuft (startet erst auf Knopfdruck): Titel und Interpret nennen.',
   leute: 'Foto einer bekannten Person: Wer ist das?',
-  emoji: 'Ein paar Emojis beschreiben einen Film, eine Serie, ein Spiel oder ein Märchen.',
+  emoji: 'Ein paar Emojis beschreiben einen Film, eine Serie, eine Show, ein Spiel oder ein Märchen.',
+  serien: 'Ein Szenenbild aus einer bekannten Serie: Welche ist es?',
+  logos: 'Das Zeichen einer bekannten Marke in Schwarz, ohne Namen: Zu wem gehört es?',
+  geschwaerzt: 'Der Anfang eines Wikipedia-Artikels, nur der Name ist geschwärzt: Wer oder was wird gesucht?',
   buchstaben: 'Die Buchstaben eines Worts sind durcheinander: Welches Wort steckt dahinter?',
   wetter: 'Wie warm ist es gerade in einer Stadt irgendwo auf der Welt? Live-Wetter, ±4 °C zählt.',
   jahr: 'Ein bekanntes Ereignis: In welchem Jahr war das? Ein paar Jahre daneben zählen noch.',
@@ -1331,8 +1912,8 @@ const GRUPPEN = [
   { id: 'wissen', name: 'Allgemeinwissen', emoji: '🧠', kats: ['wissen', 'alltag', 'elemente', 'phobien'] },
   { id: 'zahlen', name: 'Zahlen & Jahre', emoji: '🔢', kats: ['kopfrechnen', 'reihen', 'jahr', 'zuerst', 'preis', 'wetter', 'schaetzen'] },
   { id: 'welt', name: 'Länder & Orte', emoji: '🌍', kats: ['flaggen', 'umrisse', 'hauptstaedte', 'orte', 'kennzeichen'] },
-  { id: 'bilder', name: 'Tiere & Bilderrätsel', emoji: '🖼️', kats: ['tiere', 'hunde', 'nah', 'wofuer'] },
-  { id: 'pop', name: 'Musik, Film & Games', emoji: '🎬', kats: ['songs', 'leute', 'emoji', 'spiele', 'pokemon', 'popsport'] },
-  { id: 'sprache', name: 'Wörter & Sprache', emoji: '💬', kats: ['buchstaben', 'sprichwort', 'abk', 'sprachen'] }
+  { id: 'bilder', name: 'Tiere & Bilderrätsel', emoji: '🖼️', kats: ['tiere', 'hunde', 'nah', 'wofuer', 'logos'] },
+  { id: 'pop', name: 'Musik, Film & Games', emoji: '🎬', kats: ['songs', 'leute', 'emoji', 'serien', 'spiele', 'pokemon', 'popsport'] },
+  { id: 'sprache', name: 'Wörter & Sprache', emoji: '💬', kats: ['buchstaben', 'sprichwort', 'abk', 'geschwaerzt', 'sprachen'] }
 ];
 KATEGORIEN.forEach(k => { k.gruppe = (GRUPPEN.find(g => g.kats.includes(k.id)) || GRUPPEN[0]).id; });

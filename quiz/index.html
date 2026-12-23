@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kategorien-Duell</title>
+<style>
+  :root { --a:#ff6b35; --b:#3fa7ff; --bg:#14121f; --karte:#221f33; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:#fff; font:18px/1.4 system-ui,sans-serif; min-height:100vh; }
+  button { font:inherit; cursor:pointer; border:0; border-radius:10px; color:#fff; background:#3a3655; padding:.5em 1em; }
+  button:disabled { opacity:.3; cursor:default; }
+  input { font:inherit; padding:.4em .6em; border-radius:8px; border:2px solid #3a3655; background:#0e0c18; color:#fff; width:100%; }
+  .t0 { color:var(--a); } .t1 { color:var(--b); }
+
+  #score { display:flex; gap:1rem; align-items:center; justify-content:center; padding:1rem; }
+  .team { background:var(--karte); border-radius:14px; padding:.6rem 1.2rem; text-align:center; min-width:220px; border-top:4px solid; }
+  .team.t0 { border-color:var(--a); } .team.t1 { border-color:var(--b); }
+  .team .name { font-weight:700; }
+  .team .punkte { font-size:2.6rem; font-weight:800; color:#fff; line-height:1.1; }
+  .joker { display:flex; gap:.3rem; justify-content:center; margin-top:.3rem; }
+  .jk { font-size:.75rem; padding:.3em .6em; }
+  .vs { font-weight:900; opacity:.4; }
+
+  #zeit { height:8px; background:#ffffff12; margin:0 auto; max-width:900px; border-radius:4px; overflow:hidden; }
+  #zeit:empty { visibility:hidden; }
+  #zeit div { height:100%; background:#7dff9a; animation:zeit linear forwards; }
+  #zeit.stopp div { animation-play-state:paused; }
+  @keyframes zeit { from { width:100%; } 75% { background:#ffd23f; } to { width:0; background:#ff4d4d; } }
+
+  main { max-width:900px; margin:0 auto; padding:1rem 1.5rem 3rem; text-align:center; }
+  h1 { font-size:clamp(2rem,6vw,3.5rem); margin:.5em 0; }
+  h2 { font-size:clamp(1.4rem,4vw,2.2rem); margin:.4em 0 .8em; }
+  .runde { opacity:.7; margin:.5rem 0 0; }
+  .gross { font-size:1.3rem; padding:.7em 2em; background:#7c5cff; margin-top:1.2rem; }
+  .hilfe { opacity:.5; font-size:.9rem; }
+
+  .setup { display:grid; gap:.8rem; max-width:380px; margin:0 auto; text-align:left; }
+  .kats { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:1rem; }
+  .kat { background:var(--karte); padding:1.5rem 1rem; font-size:1.2rem; font-weight:700; border:2px solid #3a3655; }
+  .kat:hover { border-color:#7c5cff; }
+  .kat span { display:block; font-size:2.5rem; }
+
+  .opts { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:.8rem; }
+  .opt { background:var(--karte); border-radius:12px; padding:.9rem 1rem; display:flex; justify-content:space-between; align-items:center; gap:.5rem; font-size:1.25rem; border:3px solid transparent; text-align:left; }
+  .opt.ok { border-color:#7dff9a; background:#1f3a2a; }
+  .opt.falsch { border-color:#ff4d4d; }
+  .picks { display:flex; gap:.3rem; flex-shrink:0; }
+  .pick { font-size:.75rem; padding:.3em .6em; background:transparent; border:2px solid currentColor; }
+  .pick.t0.an { background:var(--a); color:#fff; } .pick.t1.an { background:var(--b); color:#fff; }
+
+  .schaetz { display:flex; gap:1rem; max-width:600px; margin:0 auto; text-align:left; }
+  .schaetz label { flex:1; font-weight:700; }
+  .loesung { font-size:2.2rem; font-weight:800; color:#7dff9a; margin:.8rem 0; }
+  .ord { display:inline-block; text-align:left; font-size:1.4rem; background:var(--karte); padding:1rem 1rem 1rem 3rem; border-radius:12px; }
+
+  .erg { display:flex; gap:1rem; justify-content:center; margin-top:1.2rem; }
+  .pkt { border:3px solid currentColor; background:transparent; font-weight:700; }
+  .pkt.t0.an { background:var(--a); color:#fff; border-color:var(--a); }
+  .pkt.t1.an { background:var(--b); color:#fff; border-color:var(--b); }
+  .endstand { font-size:3rem; font-weight:800; margin:0; }
+</style>
+</head>
+<body>
+<header id="score"></header>
+<div id="zeit"></div>
+<main id="app"></main>
+
+<script>
+/* ===== Fragen =====
+   Eigene Kategorien: einfach einen Block wie unten kopieren und anpassen.
+   Fragetypen:
+     mc(frage, [richtige, falsche, ...])        – Multiple Choice, die erste Antwort ist richtig
+     sch(frage, zahl, einheit)                  – Schätzfrage
+     ord(frage, [erstes, zweites, ...])         – in richtiger Reihenfolge angeben
+     off(frage, antwort)                        – offene Frage, Moderator vergibt Punkte
+   Jede Kategorie braucht mind. 3 Fragen; ab der 4. gibt es Ersatz für den Skip-Joker. */
+const mc  = (frage, optionen, richtig = 0, fest = false) => ({ typ:'mc', frage, optionen, richtig, fest });
+const sch = (frage, antwort, einheit = '') => ({ typ:'schaetzen', frage, antwort, einheit });
+const ord = (frage, items) => ({ typ:'ordnen', frage, items });
+const off = (frage, antwort) => ({ typ:'offen', frage, antwort });
+const rp   = (name, pokemon) => mc(`„${name}“ – Rapper oder Pokémon?`, ['Rapper', 'Pokémon'], pokemon ? 1 : 0, true);
+const ff   = (satz, wahr)    => mc(satz, ['Fakt', 'Fake'], wahr ? 0 : 1, true);
+const dorf = (name, echt)    => mc(`„${name}“ – gibt es den Ort in Deutschland wirklich?`, ['Echt', 'Ausgedacht'], echt ? 0 : 1, true);
+
+const KATEGORIEN = [
+  { name:'Rapper oder Pokémon?', emoji:'🎤', fragen:[
+    rp('Shiggy', true), rp('Luciano', false), rp('Mamutel', true),
+    rp('Ufo361', false), rp('Voltilamm', true), rp('Sido', false) ]},
+  { name:'Was ist größer?', emoji:'📏', fragen:[
+    mc('Was ist höher?', ['Eiffelturm', 'Kölner Dom']),
+    mc('Welche Stadt hat mehr Einwohner?', ['Berlin', 'Hamburg']),
+    mc('Welcher Berg ist höher?', ['Mont Blanc', 'Zugspitze']),
+    mc('Welcher Berg ist höher?', ['Mount Everest', 'K2']),
+    mc('Welcher Fluss ist länger?', ['Rhein', 'Elbe']),
+    mc('Was hat den größeren Durchmesser?', ['Der Mond', 'Pluto']) ]},
+  { name:'Fakt oder Fake', emoji:'🤥', fragen:[
+    ff('Kraken haben drei Herzen.', true),
+    ff('Das Auge eines Straußes ist größer als sein Gehirn.', true),
+    ff('Goldfische haben nur ein 3-Sekunden-Gedächtnis.', false),
+    ff('Die Chinesische Mauer kann man vom Mond aus mit bloßem Auge sehen.', false),
+    ff('Bananen sind botanisch gesehen Beeren.', true),
+    ff('Napoleon war kleiner als 1,55 m.', false),
+    ff('Der Eiffelturm ist im Sommer ein paar Zentimeter höher als im Winter.', true) ]},
+  { name:'Emoji-Filme', emoji:'🍿', fragen:[
+    off('Welcher Film? 🦁👑', 'Der König der Löwen'),
+    off('Welcher Film? 🚢🧊💔', 'Titanic'),
+    off('Welcher Film? 🧙‍♂️💍🌋', 'Der Herr der Ringe'),
+    off('Welcher Film? 🦖🏝️', 'Jurassic Park'),
+    off('Welcher Film? 👻🚫', 'Ghostbusters'),
+    off('Welcher Film? 🐠🔍', 'Findet Nemo') ]},
+  { name:'Schätz mal', emoji:'🎯', fragen:[
+    sch('Wie viele Knochen hat ein erwachsener Mensch?', 206),
+    sch('Wie hoch ist die Zugspitze?', 2962, 'm'),
+    sch('In welchem Jahr fiel die Berliner Mauer?', 1989),
+    sch('Wie viele Tasten hat ein klassisches Klavier?', 88),
+    sch('In welchem Jahr kam das erste iPhone auf den Markt?', 2007),
+    sch('Wie viele Länder sind in der EU?', 27) ]},
+  { name:'Wer ist älter?', emoji:'👴', fragen:[
+    mc('Wer ist älter?', ['Angela Merkel', 'Olaf Scholz']),
+    mc('Wer ist älter?', ['Cristiano Ronaldo', 'Lionel Messi']),
+    mc('Wer ist älter?', ['Micky Maus', 'Donald Duck']),
+    mc('Wer ist älter?', ['Taylor Swift', 'Billie Eilish']),
+    mc('Was gibt es länger?', ['Amazon', 'Google']),
+    mc('Was lief zuerst im TV?', ['Die Simpsons', 'SpongeBob']) ]},
+  { name:'Echt oder ausgedacht?', emoji:'🏘️', fragen:[
+    dorf('Linsengericht', true), dorf('Bad Gutenhumor', false), dorf('Kotzen', true),
+    dorf('Wurstbrotheim', false), dorf('Himmelpforten', true), dorf('Oberkuschelbach', false),
+    dorf('Wanne-Eickel', true) ]},
+  { name:'Ordne es', emoji:'🔢', fragen:[
+    ord('Ordne von alt nach neu: Erfindungen', ['Buchdruck', 'Dampfmaschine', 'Telefon', 'World Wide Web']),
+    ord('Ordne von alt nach neu: Konsolen', ['Game Boy', 'PlayStation', 'Wii', 'Nintendo Switch']),
+    ord('Ordne von alt nach neu: Plattformen', ['Facebook', 'YouTube', 'Instagram', 'TikTok']),
+    ord('Ordne von alt nach neu: Filme', ['Titanic', 'Avatar', 'Die Eiskönigin', 'Barbie']),
+    ord('Ordne von klein nach groß: Planeten', ['Merkur', 'Mars', 'Erde', 'Jupiter']),
+    ord('Ordne nach Einwohnern, wenigste zuerst', ['Österreich', 'Niederlande', 'Deutschland', 'USA']) ]},
+  { name:'Kalorien-Battle', emoji:'🍔', fragen:[
+    mc('Was hat mehr Kalorien pro 100 g?', ['Avocado', 'Banane']),
+    mc('Was hat mehr Kalorien pro 100 g?', ['Butter', 'Nutella']),
+    mc('Was hat mehr Kalorien pro 100 g?', ['Walnüsse', 'Vollmilchschokolade']),
+    mc('Was hat mehr Kalorien pro 100 g?', ['Chips', 'Pommes']),
+    mc('Was hat mehr Kalorien pro 100 g?', ['Olivenöl', 'Zucker']),
+    mc('Was hat mehr Kalorien pro 100 g?', ['Gouda', 'Hähnchenbrust']) ]},
+  { name:'Games & Internet', emoji:'🎮', fragen:[
+    mc('Welche Farbe hat Pac-Man?', ['Gelb', 'Rot', 'Blau', 'Grün']),
+    mc('Wie heißt der Bruder von Mario?', ['Luigi', 'Wario', 'Toad', 'Yoshi']),
+    mc('Was heißt „GG“?', ['Good Game', 'Gute Gewinner', 'Get Going', 'Go Go']),
+    mc('Welcher Minecraft-Mob explodiert?', ['Creeper', 'Enderman', 'Zombie', 'Skelett']),
+    mc('In welchem Spiel springt man aus dem „Battle Bus“?', ['Fortnite', 'PUBG', 'Apex Legends', 'Warzone']),
+    mc('Welches Tier ist Sonic?', ['Igel', 'Fuchs', 'Waschbär', 'Maus']) ]},
+];
+
+/* ===== Spiel ===== */
+const $ = s => document.querySelector(s);
+const mischen = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const zahl = n => n >= 10000 ? n.toLocaleString('de-DE') : String(n).replace('.', ',');
+const letzte = () => S.runde === S.runden;
+const mult = t => (letzte() ? 2 : 1) * (S.doppelt[t] ? 2 : 1);
+let S = null;
+
+function setupScreen(namen = ['Team Orange', 'Team Blau']) {
+  S = null;
+  $('#score').innerHTML = $('#zeit').innerHTML = '';
+  $('#app').innerHTML = `
+    <h1>Kategorien-Duell</h1>
+    <div class="setup">
+      <label class="t0">Team 1 <input id="n0" value="${esc(namen[0])}"></label>
+      <label class="t1">Team 2 <input id="n1" value="${esc(namen[1])}"></label>
+      <label>Runden (max. ${KATEGORIEN.length}) <input id="runden" type="number" min="1" max="${KATEGORIEN.length}" value="6"></label>
+      <label>Timer in Sekunden (0 = aus) <input id="timer" type="number" min="0" value="20"></label>
+      <button class="gross" onclick="start()">Los geht's</button>
+    </div>
+    <p class="hilfe">Leertaste oder Enter: auflösen / weiter · Letzte Runde zählt doppelt</p>`;
+}
+
+function start() {
+  S = {
+    teams: [0, 1].map(i => ({ name: $('#n' + i).value.trim() || `Team ${i + 1}`, punkte: 0, joker: { doppelt: 1, klauen: 1, skip: 1 } })),
+    runden: Math.min(Math.max(Math.round(+$('#runden').value) || 6, 1), KATEGORIEN.length),
+    timer: Math.max(+$('#timer').value || 0, 0),
+    frei: KATEGORIEN.map((_, i) => i),
+    runde: 0, reserve: [],
+  };
+  wahl();
+}
+
+function wahl() {
+  S.runde++;
+  S.phase = 'wahl';
+  S.doppelt = [false, false];
+  const t = (S.runde - 1) % 2;
+  score();
+  $('#zeit').innerHTML = '';
+  $('#app').innerHTML = `
+    <p class="runde">Runde ${S.runde}/${S.runden}${letzte() ? ' · <b>FINALE – Punkte x2</b>' : ''}</p>
+    <h2><span class="t${t}">${esc(S.teams[t].name)}</span> wählt die Kategorie</h2>
+    <div class="kats">${mischen(S.frei).slice(0, 3).map(i =>
+      `<button class="kat" onclick="kategorie(${i})"><span>${KATEGORIEN[i].emoji}</span>${esc(KATEGORIEN[i].name)}</button>`).join('')}</div>`;
+}
+
+function kategorie(i) {
+  S.frei = S.frei.filter(k => k !== i);
+  S.kat = KATEGORIEN[i];
+  const alle = mischen(S.kat.fragen);
+  S.fragen = alle.slice(0, 3);
+  S.reserve = alle.slice(3);
+  S.fi = 0;
+  frage();
+}
+
+function frage() {
+  const q = S.q = { ...S.fragen[S.fi] };
+  if (q.typ === 'mc') { q.anz = q.fest ? q.optionen : mischen(q.optionen); q.ok = q.anz.indexOf(q.optionen[q.richtig]); }
+  if (q.typ === 'ordnen') q.anz = mischen(q.items);
+  Object.assign(S, { phase: 'frage', picks: [null, null], erg: [0, 0], est: [null, null] });
+  const z = $('#zeit');
+  z.className = '';
+  z.innerHTML = S.timer ? `<div style="animation-duration:${S.timer}s"></div>` : '';
+  score();
+  zeichneFrage();
+}
+
+function zeichneFrage() {
+  const q = S.q, auf = S.phase === 'auf';
+  let body = '';
+  if (q.typ === 'mc') body = `<div class="opts">${q.anz.map((o, i) => `
+    <div class="opt ${auf && i === q.ok ? 'ok' : ''} ${auf && i !== q.ok && S.picks.includes(i) ? 'falsch' : ''}">
+      <span>${esc(o)}</span>
+      <span class="picks">${[0, 1].map(t => `<button class="pick t${t} ${S.picks[t] === i ? 'an' : ''}" ${auf ? 'disabled' : ''} onclick="pick(${t},${i})">${esc(S.teams[t].name)}</button>`).join('')}</span>
+    </div>`).join('')}</div>`;
+  if (q.typ === 'schaetzen') body = `<div class="schaetz">${[0, 1].map(t => `
+      <label class="t${t}">${esc(S.teams[t].name)} <input id="e${t}" type="number" step="any" value="${S.est[t] ?? ''}" ${auf ? 'disabled' : ''}></label>`).join('')}</div>`
+    + (auf ? `<p class="loesung">${zahl(q.antwort)} ${esc(q.einheit)}</p>` : '');
+  if (q.typ === 'ordnen') body = `<ol class="ord">${(auf ? q.items : q.anz).map(x => `<li>${esc(x)}</li>`).join('')}</ol>`;
+  if (q.typ === 'offen' && auf) body = `<p class="loesung">${esc(q.antwort)}</p>`;
+
+  const unten = auf
+    ? `<div class="erg">${[0, 1].map(t => `<button class="pkt t${t} ${S.erg[t] ? 'an' : ''}" onclick="toggle(${t})">${esc(S.teams[t].name)}: ${S.erg[t] ? '+' + S.erg[t] * mult(t) : '0'}</button>`).join('')}</div>
+       <p class="hilfe">Punkte antippen zum Ändern</p>
+       <button class="gross" onclick="weiter()">Weiter ▶</button>`
+    : `<button class="gross" onclick="aufloesen()">Auflösen</button>`;
+
+  $('#app').innerHTML = `
+    <p class="runde">Runde ${S.runde}/${S.runden} · ${S.kat.emoji} ${esc(S.kat.name)} · Frage ${S.fi + 1}/${S.fragen.length}${letzte() ? ' · <b>FINALE x2</b>' : ''}</p>
+    <h2>${esc(q.frage)}</h2>${body}${unten}`;
+}
+
+function pick(t, i) {
+  S.picks[t] = S.picks[t] === i ? null : i;
+  zeichneFrage();
+}
+
+function aufloesen() {
+  const q = S.q;
+  if (q.typ === 'mc') S.erg = S.picks.map(p => p === q.ok ? 1 : 0);
+  if (q.typ === 'schaetzen') {
+    S.est = [0, 1].map(t => $('#e' + t).value === '' ? null : +$('#e' + t).value);
+    const d = S.est.map(v => v === null ? Infinity : Math.abs(v - q.antwort));
+    // exakt = 3, näher dran = 1, gleich nah = beide 1
+    S.erg = d.map((x, t) => x === 0 ? 3 : x !== Infinity && x <= d[1 - t] ? 1 : 0);
+  }
+  S.phase = 'auf';
+  $('#zeit').classList.add('stopp');
+  score();
+  zeichneFrage();
+}
+
+function toggle(t) {
+  S.erg[t] = S.erg[t] ? 0 : (S.q.typ === 'ordnen' ? 2 : 1);
+  zeichneFrage();
+}
+
+function weiter() {
+  S.teams.forEach((tm, t) => tm.punkte += S.erg[t] * mult(t));
+  if (++S.fi < S.fragen.length) frage();
+  else if (S.runde < S.runden) wahl();
+  else ende();
+}
+
+function ende() {
+  S.phase = 'ende';
+  score();
+  $('#zeit').innerHTML = '';
+  const [a, b] = S.teams;
+  const sieger = a.punkte === b.punkte ? -1 : a.punkte > b.punkte ? 0 : 1;
+  $('#app').innerHTML = `
+    <h1>${sieger < 0 ? 'Unentschieden!' : `🏆 <span class="t${sieger}">${esc(S.teams[sieger].name)}</span> gewinnt!`}</h1>
+    <p class="endstand"><span class="t0">${a.punkte}</span> : <span class="t1">${b.punkte}</span></p>
+    <button class="gross" onclick="setupScreen(S.teams.map(t => t.name))">Nochmal</button>`;
+}
+
+/* ===== Joker ===== */
+function jokerOk(t, art) {
+  if (!S.teams[t].joker[art] || S.phase === 'ende') return false;
+  if (art === 'doppelt') return S.phase !== 'auf';            // nicht erst nach dem Auflösen
+  if (art === 'klauen') return S.teams[1 - t].punkte > 0;
+  return S.phase === 'frage' && S.reserve.length > 0;          // skip
+}
+
+function joker(t, art) {
+  S.teams[t].joker[art] = 0;
+  if (art === 'doppelt') S.doppelt[t] = true;
+  if (art === 'klauen') { S.teams[1 - t].punkte--; S.teams[t].punkte++; }
+  if (art === 'skip') { S.fragen[S.fi] = S.reserve.shift(); return frage(); }
+  score();
+  if (S.phase !== 'wahl') zeichneFrage();
+}
+
+function score() {
+  const label = { doppelt: '✖2 Doppelt', klauen: '🫳 Klauen', skip: '⏭ Skip' };
+  $('#score').innerHTML = S.teams.map((tm, t) => `
+    <div class="team t${t}">
+      <div class="name">${esc(tm.name)}${S.doppelt?.[t] && S.phase !== 'ende' ? ' · x2 aktiv' : ''}</div>
+      <div class="punkte">${tm.punkte}</div>
+      <div class="joker">${Object.keys(label).map(art =>
+        `<button class="jk" ${jokerOk(t, art) ? '' : 'disabled'} onclick="joker(${t},'${art}')">${label[art]}</button>`).join('')}</div>
+    </div>`).join('<div class="vs">VS</div>');
+}
+
+/* ===== Tastatur ===== */
+document.addEventListener('click', e => e.target.closest('button')?.blur());
+document.addEventListener('keydown', e => {
+  if (!S || (e.key !== ' ' && e.key !== 'Enter')) return;
+  if (e.key === ' ' && e.target.tagName === 'INPUT') return;
+  if (S.phase === 'frage') { e.preventDefault(); aufloesen(); }
+  else if (S.phase === 'auf') { e.preventDefault(); weiter(); }
+});
+
+setupScreen();
+</script>
+</body>
+</html>
