@@ -988,7 +988,7 @@ const PREISE = [
   ["Airbus A380 (Listenpreis)", 400000000, "Euro", "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/48/Airbus_A380_overfly_crop.jpg/960px-Airbus_A380_overfly_crop.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"],
   ["Die ISS (gesamte Baukosten)", 150000000000, "US-Dollar", "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/The_station_pictured_from_the_SpaceX_Crew_Dragon_1.jpg/960px-The_station_pictured_from_the_SpaceX_Crew_Dragon_1.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail"]
 ];
-const PREIS_PROZENT = [40, 35, 30, 30, 25, 25, 20, 20];
+const PREIS_PROZENT = [20, 18, 15, 15, 12, 12, 10, 10];
 const geld = (n, waehrung) => {
   const z = n >= 1e9 ? `${zahlDE(n / 1e9)} Mrd.` : n >= 1e6 ? `${zahlDE(n / 1e6)} Mio.` : zahlDE(n, 2);
   return waehrung === 'Euro' ? `${z} €` : `${z} ${waehrung}`;
