@@ -1756,15 +1756,19 @@ const KATEGORIEN = [
   {
     id: 'kopfrechnen', name: 'Kopfrechnen', emoji: '🧮', timer: 15,
     async frage(stufe) {
+      // Ohne Zahlen, die geschenkt sind: Vielfache von 5 und 11
+      const krumm = (von, bis) => { let n; do n = zufall(von, bis); while (n % 5 === 0 || n % 11 === 0); return n; };
+      const mal = (a, b) => [`${a} × ${b}`, a * b];
+      const malMinus = (a, b, c) => [`${a} × ${b} − ${c}`, a * b - c];
       const aufgaben = [
-        () => { const a = zufall(24, 69), b = zufall(17, 58); return [`${a} + ${b}`, a + b]; },
-        () => { const a = zufall(6, 12), b = zufall(6, 12); return [`${a} × ${b}`, a * b]; },
-        () => { const a = zufall(120, 480), b = zufall(55, 199), c = zufall(27, 99); return [`${a} + ${b} − ${c}`, a + b - c]; },
-        () => { const a = zufall(13, 19), b = zufall(6, 9); return [`${a} × ${b}`, a * b]; },
-        () => { const b = zufall(6, 15), e = zufall(13, 32); return [`${b * e} : ${b}`, e]; },
-        () => { const a = zufall(26, 79), b = zufall(6, 9); return [`${a} × ${b}`, a * b]; },
-        () => { const a = zufall(14, 29), b = zufall(14, 29); return [`${a} × ${b}`, a * b]; },
-        () => { const a = zufall(16, 35), b = zufall(16, 35), c = zufall(120, 480); return [`${a} × ${b} − ${c}`, a * b - c]; }
+        () => { let a, b; do { a = krumm(120, 480); b = krumm(120, 299); } while (a % 10 + b % 10 < 11); return [`${a} + ${b}`, a + b]; }, // immer mit Übertrag
+        () => { const a = krumm(34, 89), b = krumm(6, 9); return Math.random() < .5 ? mal(a, b) : [`${a * b} : ${b}`, a]; },
+        () => malMinus(krumm(34, 89), krumm(6, 9), krumm(47, 189)),
+        () => mal(krumm(16, 29), krumm(16, 29)),
+        () => mal(krumm(23, 49), krumm(16, 34)),
+        () => malMinus(krumm(23, 49), krumm(17, 39), krumm(120, 380)),
+        () => mal(krumm(36, 79), krumm(23, 49)),
+        () => malMinus(krumm(36, 79), krumm(23, 49), krumm(120, 780))
       ];
       const [rechnung, ergebnis] = aufgaben[stufe - 1]();
       return { q: `${rechnung} = ?`, a: zahlDE(ergebnis), sub: 'Ohne Taschenrechner!' };
