@@ -429,7 +429,8 @@ function askAllIn() {
 let prev = 0, acc = 0, uiT = 0, hidden = 0;
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.min(5, Math.max(0, (now - prev) / 1000 || 0));   // auch bei gedrosseltem Tab in Echtzeit bleiben prev = now; acc += dt;
+  const dt = Math.min(5, Math.max(0, (now - prev) / 1000 || 0));   // auch bei gedrosseltem Tab in Echtzeit bleiben
+  prev = now; acc += dt;
   while (acc >= .05) { tick(.05); acc -= .05; }
   const g = checkGoal(); if (g) { sfx.goal(); goalHold = now + 2200; $('goal').innerHTML = `<span>Geschafft: ${g[0]}</span><b>${g[2] ? '+' + fmt(g[2]) : ''}</b>`; $('goal').classList.remove('done'); void $('goal').offsetWidth; $('goal').classList.add('done'); window.fx?.burst('confetti', .35); }
   if (perk('trupp') && S.b.length !== loop.n) { loop.n = S.b.length; dirty = true; }
