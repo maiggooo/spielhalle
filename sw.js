@@ -6,7 +6,8 @@ const CORE = [
   "derduemmstefliegt.html", "fragen.json", "abraeumen.html", "abraeumen-kategorien.js", "zuendschnur.html", "stirnraten.html",
   "spyfall.html", "werwolf.html", "werwolf-online.js", "wizard.html", "multiplayer.js", "fx.js", "spiele.js",
   "luegner.html", "luegner.css", "luegner.js", "luegner-regeln.js", "luegner-art.js", "qr.js",
-  "metes-corner.html", "le-mete.html", "mete.js", "hinterzimmer.html", "fonts.css", "datenschutz.html",
+  "metes-corner.html", "le-mete.html", "mete.js", "hinterzimmer.html",
+  "hinterzimmer/atlas.webp", "hinterzimmer/atlas.js", "hinterzimmer/logik.js", "hinterzimmer/spiel.js", "fonts.css", "datenschutz.html",
   "fonts/limelight-latin.woff2", "fonts/limelight-latin-ext.woff2", "fonts/lilita-one-latin.woff2", "fonts/lilita-one-latin-ext.woff2",
   "fonts/outfit-latin.woff2", "fonts/outfit-latin-ext.woff2"
 ];
