@@ -1,5 +1,5 @@
 # Baut alle Grafiken für hinterzimmer.html (Laufkundschaft) und packt sie in einen Atlas.
-# Aufruf: blender -b -P hinterzimmer/assets.py -- [name ...]      (ohne Namen: alles)
+# Aufruf: blender -b -P hinterzimmer/assets.py -- [Namensanfang ...] [atlas]      (ohne Angabe: alles; 'atlas' packt aus vorhandenen Bildern)
 # Ergebnis: hinterzimmer/atlas.webp + hinterzimmer/atlas.js
 import bpy, math, os, sys, json, random
 import numpy as np
@@ -271,6 +271,7 @@ SEATS = {  # Sitzplätze relativ zur Feldmitte (x, y nach Süden positiv gezähl
     'bar': [(-.62, -.36, 'n'), (0, -.36, 'n'), (.62, -.36, 'n')],
     'slot': [(0, -.33, 'n')], 'atm': [(0, -.33, 'n')],
     'show': [(x, y, 'n') for y in (-.42, -.82) for x in (-1.05, -.35, .35, 1.05)],
+    'kasse': [(-.42, -.40, 'n'), (.42, -.40, 'n')], 'club': [(-.42, -.40, 'n'), (.42, -.40, 'n')], 'vip': [(-.40, -.62, 'n'), (.40, -.62, 'n')],
 }
 def roul(f=0):
     for x in (-.5, .5): table_leg(x, .02)
@@ -400,6 +401,253 @@ def boss(f=0):
         pr = q
     person(-.33, .16, 0, 18, shirt='#1B1A20', legs='#1B1A20', kind='boss', style='bald', hair='#2A2320', skin=SK[2], scale=1.2)
 
+# ---------- Waren ----------
+STEEL = lambda: mat('#4A505C', .85, .38)
+DSTEEL = lambda: mat('#22262E', .7, .42)
+COPPER = lambda: mat('#C8693A', 1, .24)
+def beam(a, b, r, m): return rod(a, b, r, m, 14)
+def item(k, x=0, y=0, z=0, s=1.0):
+    """Eine Ware auf dem Boden bei (x, y, z), etwa 0.36 Felder groß"""
+    global PARENT
+    old = PARENT; bpy.ops.object.empty_add(location=(x, y, z)); e = bpy.context.object
+    if old is not None: e.parent = old
+    PARENT = e; random.seed(4)
+    if k == 'kunst':   # Eimer mit weißem Granulat
+        cyl(0, 0, 0, .125, .17, mat('#2A7FD6', 0, .3, 0, .6), .012, 32, r2=.155); tor(0, 0, .17, .152, .012, mat('#BFE0FF', 0, .3))
+        for i in range(34): a = i * 2.4; q = .135 * math.sqrt((i + 1) / 34); sph(q * math.cos(a), q * math.sin(a), .175 + .035 * (1 - q / .135), .028, mat('#F3F7FF', 0, .25), seg=10)
+    if k == 'obst':
+        L = mat('#FFD21F', 0, .38, 0, .3)
+        for a, b, c, t in ((-.085, -.03, .085, .3), (.085, -.045, .085, -.5), (0, .075, .085, 1.2), (0, -.01, .195, .2)):
+            o = sph(a, b, c, .088, L, (1.25, 1, 1), 24); o.rotation_euler = (0, .1, t); sph(a + .108 * math.cos(t), b + .108 * math.sin(t), c - .01, .022, L, seg=10)
+        q = sph(.05, .02, .275, .05, mat('#2F9E44', 0, .5), (1.4, .7, .22), 16); q.rotation_euler = (0, .4, .6)
+    if k == 'wasser':  # blauer Kanister
+        W = mat('#2FA8F5', 0, .12, .25, 1)
+        cyl(0, 0, 0, .125, .20, W, .03, 32); cyl(0, 0, .19, .12, .08, W, .02, 32, r2=.045); cyl(0, 0, .265, .045, .05, WHITE(), .01, 24); tor(0, 0, .10, .127, .01, mat('#DDF3FF', 0, .2)); 
+    if k == 'papier':
+        for i in range(5): box(random.uniform(-.008, .008), random.uniform(-.008, .008), i * .036, .27, .21, .033, mat('#FBF8EE' if i % 2 else '#E6E0CF', 0, .8), .004)
+        box(0, 0, 0, .055, .218, .185, mat('#3E74C8', 0, .5), .003)
+    if k == 'gold':
+        for i, (a, b, c) in enumerate(((-.075, -.03, .055), (.075, -.045, .05), (.01, .075, .055), (.005, 0, .135), (-.10, .07, .035), (.11, .06, .035))):
+            o = sph(a, b, c, (.085, .08, .082, .075, .042, .04)[i], mat('#E2A21C', 1, .34), (1, .85, .8), 7); o.rotation_euler = (i, i * .7, i * 1.9)
+            for q in o.data.polygons: q.use_smooth = False
+    if k == 'jeton':
+        for i, (a, b, n, c) in enumerate(((-.07, -.05, 5, '#D3202F'), (.085, -.03, 4, '#D3202F'), (.0, .075, 7, '#D3202F'))): chips(a, b, 0, n, c, .078)
+    if k == 'eis':
+        I = mat('#BFE9FF', 0, .08, .35, 1)
+        for a, b, c, t in ((-.08, -.04, 0, .3), (.075, -.05, 0, -.2), (.0, .085, 0, .7), (.0, .0, .115, .5)): box(a, b, c, .12, .12, .115, I, .022, (0, 0, t))
+    if k == 'drink':
+        cyl(0, 0, 0, .085, .014, CHROME(), .004); cyl(0, 0, .012, .013, .13, CHROME(), 0, 12); cyl(0, 0, .135, .018, .13, mat('#FF4F7B', 0, .08, .5, 1), .004, 32, r2=.135); tor(0, 0, .265, .134, .007, WHITE())
+        o = cyl(.10, .0, .235, .055, .014, mat('#FFD21F', 0, .4), .003, 24, (1.35, 0, .5)); rod((-.03, 0, .2), (-.12, .03, .38), .009, WHITE(), 8); sph(-.02, -.05, .275, .024, mat('#D3102A', 0, .2, 0, 1), seg=12)
+    if k == 'karte':
+        for i in range(4): box(0, 0, i * .035, .19, .27, .032, mat('#F7F3E6', 0, .6), .012)
+        box(0, 0, .14, .19, .27, .006, mat('#FFFDF6', 0, .5), .003); q = sph(0, .0, .148, .055, mat('#C8102E', 0, .5), (1, 1.15, .12), 16)
+        for dx, dy in ((-.065, .10), (.065, -.10)): sph(dx, dy, .148, .018, mat('#C8102E', 0, .5), (1, 1, .2), 10)
+        box(.07, -.03, .150, .17, .25, .006, mat('#FFFDF6', 0, .5), .003, (0, 0, -.42)); sph(.085, -.035, .16, .05, mat('#141418', 0, .5), (1, 1.15, .12), 16)
+    if k == 'gjeton':
+        G, W = mat('#F4BE3C', 1, .2), mat('#5A0812', 0, .4)
+        for a, b, n in ((-.075, -.045, 4), (.08, -.03, 3), (.005, .08, 6)):
+            for i in range(n): cyl(a, b, i * .026, .082, .023, G, .004, 32); cyl(a, b, i * .026 + .0008, .052, .023, W if i == n - 1 else G, 0, 24)
+            sph(a, b, n * .026, .028, G, (1, 1, .3), 12)
+    if k == 'paket':
+        box(0, 0, 0, .28, .28, .21, mat('#5A1E8C', 0, .35, 0, .8), .014); box(0, 0, .20, .305, .305, .05, mat('#7A2FB8', 0, .35, 0, .8), .012)
+        box(0, 0, 0, .06, .31, .254, GOLD(), .004); box(0, 0, 0, .31, .06, .254, GOLD(), .004)
+        for t in (-1, 1): o = tor(t * .055, 0, .295, .05, .017, GOLD(), (math.pi / 2, t * .5, 0))
+        sph(0, 0, .27, .03, GOLD(), seg=14)
+    e.scale = (s,) * 3; PARENT = old
+def krone(_=0):
+    G = GOLD(); cyl(0, 0, 0, .15, .07, G, .012, 48); tor(0, 0, .02, .152, .012, G); tor(0, 0, .07, .152, .012, G)
+    for i in range(7):
+        a = 2 * math.pi * i / 7 - .45; x, y = .145 * math.cos(a), .145 * math.sin(a); cyl(x, y, .06, .045, .13, G, .004, 12, r2=.006); sph(x, y, .20, .022, mat('#FF3B5C' if i % 2 else '#7DE3FF', 0, .1, .8, 1), seg=12)
+
+# ---------- Werkstatt ----------
+def plate(w, d, c='#4A5160', h=.10):
+    """Sockel mit Messingkante, damit alle Maschinen zusammengehören"""
+    box(0, 0, 0, w + .03, d + .03, h - .004, GOLD(), .012); box(0, 0, .01, w - .05, d - .05, h - .01, mat(c, 0, .55), .008)
+    nx, ny = max(1, round(w / .47)), max(1, round(d / .47))   # Riffelblech-Fugen
+    for i in range(1, nx): box(-w / 2 + w * i / nx, 0, h - .006, .010, d - .06, .008, mat('#2B303A', 0, .7), 0)
+    for i in range(1, ny): box(0, -d / 2 + d * i / ny, h - .006, w - .06, .010, .008, mat('#2B303A', 0, .7), 0)
+def lamp(x, y, z, on=1): sph(x, y, z, .032, mat('#7CF5B0' if on else '#FFB03A', 0, .3, 3), seg=14); tor(x, y, z - .012, .034, .009, GOLD())
+def node(_=0):
+    box(0, 0, 0, .94, .94, .022, GOLD(), .02); box(0, 0, .004, .84, .84, .024, DSTEEL(), .01); box(0, 0, .008, .012, .84, .026, BLACK(), 0)
+    for sx in (-1, 1):
+        for i in range(5): box(sx * .21, -.32 + i * .16, .026, .30, .022, .008, STEEL(), .003)
+        tor(sx * .07, 0, .036, .035, .009, GOLD())
+def lift(f=0):
+    plate(.94, .94)
+    n = 8
+    for i in range(n):   # Warnstreifen
+        for sx, sy, rz in ((0, -1, 0), (0, 1, 0), (-1, 0, 1), (1, 0, 1)):
+            t = -.40 + .8 * (i + .5) / n; box(t if sy else sx * .42, sy * .42 if sy else t, .098, .8 / n * .98 if sy else .07, .07 if sy else .8 / n * .98, .008, mat('#F0B73A' if i % 2 else '#17171A', 0, .5), 0)
+    box(0, 0, .10, .74, .74, .02, STEEL(), .006)
+    for i in range(6): box(0, -.30 + i * .12, .118, .70, .018, .008, DSTEEL(), .002)
+    for sx in (-1, 1):
+        for sy in (-1, 1): cyl(sx * .42, sy * .42, .10, .035, .30, GOLD(), .008, 20); sph(sx * .42, sy * .42, .42, .042, GOLD(), seg=16)
+    beam((-.42, .42, .34), (.42, .42, .34), .017, CHROME())
+    # Kiste, in der die Rohware liegt
+    W = mat('#8A5A2C', 0, .55, 0, 0, 'wood'); 
+    for sy in (-1, 1): box(0, sy * .245, .125, .56, .035, .17, W, .008)
+    for sx in (-1, 1): box(sx * .265, 0, .125, .035, .46, .17, W, .008)
+    box(0, 0, .125, .5, .46, .03, W, 0)
+def presse(f=0):
+    plate(1.88, .84); z = .46 if f == 0 else .27
+    box(-.12, .02, .10, 1.12, .62, .10, STEEL(), .02)
+    for sx in (-1, 1):
+        for sy in (-1, 1): cyl(-.12 + sx * .47, .02 + sy * .24, .18, .035, .58, CHROME(), .004, 20)
+    box(-.12, .02, .70, 1.16, .66, .17, RED(), .05); box(-.12, -.315, .735, .80, .02, .10, GOLD(), .012); text('JETONS', -.12, -.33, .785, .105, mat('#5A0812', 0, .4), (math.pi / 2, 0, 0), .006)
+    cyl(-.12, .02, z + .08, .10, .70 - z - .06, CHROME(), .006, 32); box(-.12, .02, z, .86, .50, .09, RED(), .02); box(-.12, .02, z - .015, .82, .46, .02, GOLD(), .004)
+    cyl(-.12, .02, .86, .13, .05, GOLD(), .014, 32); cyl(-.12, .02, .90, .05, .06, CHROME(), .01, 20)
+    for i in range(3): cyl(-.42 + i * .30, -.08, .20, .085, .02, mat('#D3202F', 0, .35, 0, .5), .004, 32); cyl(-.42 + i * .30, -.08, .202, .055, .021, WHITE(), .002, 24)
+    # Trichter mit Granulat
+    cyl(.70, .12, .10, .11, .26, STEEL(), .01, 28); cyl(.70, .12, .34, .10, .26, mat('#2A7FD6', 0, .3, 0, .8), .012, 32, r2=.21); tor(.70, .12, .60, .21, .014, GOLD())
+    for i in range(30): a = i * 2.4; q = .18 * math.sqrt((i + 1) / 30); sph(.70 + q * math.cos(a), .12 + q * math.sin(a), .585, .033, mat('#F3F7FF', 0, .3), seg=10)
+    rod((.60, .10, .24), (.40, .06, .24), .05, STEEL()); chips(.62, -.26, .10, 6, CHIPC[0], .07); chips(.80, -.24, .10, 4, CHIPC[0], .07); lamp(-.80, -.30, .15, f)
+def eismas(f=0):
+    plate(1.88, .84); I = mat('#9ED8F5', 0, .16, 0, 1); 
+    box(-.20, .06, .10, 1.36, .62, .42, I, .06); box(-.20, -.262, .16, 1.10, .02, .28, CHROME(), .012); box(-.20, -.272, .185, 1.02, .02, .23, mat('#0E3F63', 0, .15, .5 if f else .25, 1), .006)
+    for i in range(7): box(-.62 + i * .14, -.285, .20 + (.012 if (i + f) % 2 else 0), .105, .03, .10, mat('#DDF5FF', 0, .1, .5, 1), .016, (0, (i % 3 - 1) * .2, 0))
+    # Kühlschlange oben, offene Wanne mit Eiswürfeln
+    box(-.20, .06, .50, 1.20, .50, .07, CHROME(), .02); box(-.20, .06, .56, 1.08, .40, .02, mat('#0E3F63', 0, .2), .004)
+    random.seed(6)
+    for i in range(26): box(-.68 + (i % 9) * .12 + random.uniform(-.02, .02), -.08 + (i // 9) * .14, .565 + random.uniform(0, .04), .10, .10, .095, mat('#CDEFFF', 0, .08, .4, 1), .018, (random.uniform(-.4, .4), random.uniform(-.4, .4), random.uniform(0, 1.5)))
+    cyl(.70, .10, .10, .19, .50, CHROME(), .03, 40); 
+    for i in range(5): tor(.70, .10, .18 + i * .085, .195, .016, mat('#2FA8F5', 0, .2, .4, .8))
+    sph(.70, .10, .60, .19, mat('#E8F7FF', 0, .15, 0, 1), (1, 1, .55)); 
+    for i in range(3): a = i * math.pi / 3; rod((.70 - .10 * math.cos(a), .10 - .10 * math.sin(a), .705), (.70 + .10 * math.cos(a), .10 + .10 * math.sin(a), .705), .013, mat('#2A7FD6', 0, .4), 8)
+    lamp(.70, -.30, .15, f)
+def mixer(f=0):
+    plate(1.88, 1.86)
+    # Kupferkessel
+    cyl(-.45, .38, .10, .40, .50, COPPER(), .03, 64); sph(-.45, .38, .60, .40, COPPER(), (1, 1, .55)); tor(-.45, .38, .60, .405, .022, GOLD()); tor(-.45, .38, .22, .405, .018, GOLD()); cyl(-.45, .38, .80, .07, .12, GOLD(), .012, 24)
+    cyl(-.45, -.03, .32, .10, .03, GOLD(), .006, 32, (math.pi / 2, 0, 0)); cyl(-.45, -.045, .325, .075, .03, mat('#FF4F7B', 0, .1, 1.6, 1), .004, 32, (math.pi / 2, 0, 0))
+    rod((-.45, .38, .90), (-.05, .38, .90), .035, COPPER()); sph(-.05, .38, .90, .037, COPPER(), seg=14); rod((-.05, .38, .90), (.32, .38, .74), .035, COPPER())
+    # Shaker im Schüttelarm
+    cyl(.48, .42, .10, .16, .10, STEEL(), .02, 32); cyl(.48, .42, .18, .05, .34, CHROME(), .004, 20)
+    global PARENT
+    old = PARENT; bpy.ops.object.empty_add(location=(.48, .38, .62)); e = bpy.context.object; PARENT = e
+    cyl(0, 0, -.16, .10, .24, CHROME(), .02, 32, r2=.135); cyl(0, 0, .08, .137, .10, CHROME(), .02, 32, r2=.08); cyl(0, 0, .17, .05, .07, GOLD(), .01, 24)
+    PARENT = old; e.rotation_euler = (0, (.45, -.45)[f], 0)
+    # Rondell mit fertigen Gläsern
+    cyl(.38, -.42, .10, .42, .07, WOOD(), .02, 64); cyl(.38, -.42, .165, .40, .012, GOLD(), .004, 64); cyl(.38, -.42, .172, .375, .012, mat('#5A0812', 0, .3, 0, 1), .002, 64)
+    for i in range(5):
+        a = 2 * math.pi * i / 5 + (.6 if f else 0); x, y = .38 + .25 * math.cos(a), -.42 + .25 * math.sin(a); c = ('#FF4F7B', '#FFB52E', '#5BD6C0', '#FF4F7B', '#FFB52E')[i]
+        cyl(x, y, .185, .045, .01, CHROME(), 0, 20); cyl(x, y, .19, .008, .09, CHROME(), 0, 10); cyl(x, y, .275, .01, .09, mat(c, 0, .1, .5, 1), 0, 24, r2=.075)
+    # Zitronenkiste und Eiskübel
+    W = mat('#8A5A2C', 0, .55, 0, 0, 'wood'); box(-.62, -.52, .10, .44, .40, .16, W, .015)
+    for i in range(9): sph(-.76 + (i % 3) * .14, -.65 + (i // 3) * .13, .27 + (.03 if i == 4 else 0), .068, mat('#FFD21F', 0, .4, 0, .3), (1.15, 1, 1), 18)
+    lamp(-.18, -.80, .15, f)
+def druck(f=0):
+    plate(1.88, .84); G = mat('#1F6B4A', 0, .3, 0, 1)
+    box(-.10, .36, .10, 1.30, .07, .56, G, .03); box(-.10, -.30, .10, 1.30, .07, .30, G, .03); box(-.10, -.342, .14, 1.10, .02, .20, GOLD(), .01); text('KARTEN', -.10, -.36, .24, .135, mat('#123D2B', 0, .4), (math.pi / 2, 0, 0), .006)
+    # Papierrolle, Walzen, bedruckte Bahn
+    X = (math.pi / 2, 0, 0)
+    cyl(-.74, .02, 0, .24, .56, mat('#F6F1E4', 0, .8), .01, 48, X).location = (-.72, .02, .36); cyl(-.74, .02, 0, .06, .64, WOOD(), .004, 24, X).location = (-.72, .02, .36)
+    for i, x in enumerate((-.32, .0, .32)): cyl(0, 0, 0, .12, .60, CHROME() if i != 1 else mat('#C41E32', 0, .3, 0, 1), .01, 40, X).location = (x, .02, .50); cyl(0, 0, 0, .055, .74, GOLD(), .006, 24, X).location = (x, .02, .50)
+    box(.10, .02, .355, 1.40, .50, .012, mat('#FFFDF6', 0, .7), .002)
+    for i in range(4):
+        for j in range(3): sph(-.02 + i * .17 + (.05 if f else 0), -.15 + j * .16, .37, .042, mat('#C8102E' if (i + j) % 2 else '#141418', 0, .5), (1, 1.1, .1), 14)
+    box(.72, .02, .10, .34, .52, .10, STEEL(), .015)
+    for i in range(6 + f): box(.72, .02 + random.uniform(-.01, .01), .20 + i * .028, .22, .32, .026, mat('#FFFDF6' if i % 2 else '#A81C2C', 0, .6), .006)
+    lamp(.72, -.33, .15, f)
+def praege(f=0):
+    plate(1.88, 1.86, '#5A4038')
+    # Schmelzofen
+    cyl(-.44, .34, .10, .44, .42, mat('#3A2A26', .2, .6), .03, 48); sph(-.44, .34, .52, .44, mat('#3A2A26', .2, .6), (1, 1, .55)); tor(-.44, .34, .52, .445, .024, GOLD()); cyl(-.44, .42, .70, .09, .26, DSTEEL(), .02, 24); tor(-.44, .42, .95, .095, .018, GOLD())
+    E = mat('#FF8A1E', 0, .5, 7 if f else 4.5); box(-.44, -.10, .17, .40, .05, .24, DSTEEL(), .04); box(-.44, -.118, .19, .32, .04, .19, E, .03)
+    for i in range(4): beam((-.56 + i * .08, -.145, .19), (-.56 + i * .08, -.145, .38), .010, DSTEEL())
+    # Gießrinne und Schmelztiegel
+    cyl(.10, .52, .10, .05, .30, STEEL(), .006, 20); cyl(.12, .50, .36, .13, .16, DSTEEL(), .02, 32, r2=.17); cyl(.12, .50, .49, .148, .018, mat('#FFC02E', .2, .3, 3.5), .002, 32)
+    # Spindelpresse mit Schwungrad
+    for sx in (-1, 1): box(.56 + sx * .30, .30, .10, .10, .20, .62, mat('#7A0F20', 0, .3, 0, 1), .025)
+    box(.56, .30, .66, .74, .24, .14, mat('#7A0F20', 0, .3, 0, 1), .035); z = .30 if f else .40; cyl(.56, .30, z, .055, .84 - z, CHROME(), .004, 20); cyl(.56, .30, z - .03, .13, .10, GOLD(), .012, 32); cyl(.56, .30, .10, .20, .12, STEEL(), .015, 32); cyl(.56, .30, .22, .10, .02, mat('#F4BE3C', 1, .2), .003, 32)
+    tor(.56, .30, .88, .27, .032, GOLD()); 
+    for i in range(3): a = i * math.pi / 3 + (.5 if f else 0); rod((.56 - .26 * math.cos(a), .30 - .26 * math.sin(a), .88), (.56 + .26 * math.cos(a), .30 + .26 * math.sin(a), .88), .016, GOLD(), 10)
+    # Ablage mit fertigen Goldjetons und Barren
+    box(.20, -.52, .10, 1.24, .46, .06, DWOOD(), .02); box(.20, -.52, .155, 1.16, .38, .012, FELT(), .003); Gd = mat('#F4BE3C', 1, .2)
+    for i, (x, n) in enumerate(((-.22, 5), (-.02, 7), (.18, 4), (.38, 6), (.58, 3))):
+        for q in range(n): cyl(x, -.46 + (i % 2) * .05, .165 + q * .024, .07, .021, Gd, .004, 28)
+    for i in range(3): prism([(-.06, 0), (.06, 0), (.045, .055), (-.045, .055)], 'x', -.80 + i * .0, -.52, Gd, .006).location = (0, -.62 + i * .14, .10)
+    lamp(-.80, -.80, .15, f)
+def pack(f=0):
+    plate(2.86, 1.86, '#5B3A28')
+    # Regal hinten mit Schleifen und Kartons
+    squash(.8); box(0, .74, .10, 2.7, .22, .62, DWOOD(), .02); box(0, .66, .42, 2.62, .22, .03, WOOD(), .006); cols = ['#5A1E8C', '#C41E32', '#1F6B4A', '#1E4E9E', '#E9B53A', '#C2578E']
+    for i in range(9): c = cols[i % 6]; cyl(0, 0, 0, .10, .13, mat(c, 0, .35, 0, .6), .01, 28, (math.pi / 2, 0, 0)).location = (-1.18 + i * .295, .62, .56); cyl(0, 0, 0, .035, .15, GOLD(), .004, 16, (math.pi / 2, 0, 0)).location = (-1.18 + i * .295, .62, .56)
+    box(0, .74, .71, 2.76, .28, .05, GOLD(), .015); squash(None)
+    person(-.55, .36, .10, 0, shirt='#5A1E8C', legs='#141216', hair='#241710', kind='dealer', arms=1); person(.60, .36, .10, 0, shirt='#5A1E8C', legs='#141216', hair='#E3B04B', style='pony', kind='dealer', skin=SK[4], arms=1)
+    # Tisch
+    box(0, -.32, .10, 2.60, .80, .34, WOOD(), .03); box(0, -.32, .43, 2.70, .90, .05, DWOOD(), .02); box(0, -.32, .47, 2.54, .74, .016, mat('#7A1026', 0, .95, 0, 0, 'felt'), .003)
+    for i in range(5): box(-1.05 + i * .525, -.735, .16, .42, .02, .22, GOLD(), .01)
+    def gift(x, y, w, h, c, bow=True):
+        box(x, y, .485, w, w, h, mat(c, 0, .35, 0, .8), .012); box(x, y, .485, .045, w + .012, h + .006, GOLD(), .003); box(x, y, .485, w + .012, .045, h + .006, GOLD(), .003)
+        if bow:
+            for t in (-1, 1): tor(x + t * .045, y, .485 + h + .035, .04, .014, GOLD(), (math.pi / 2, t * .5, 0))
+    gift(-1.0, -.24, .30, .22, '#5A1E8C'); gift(-.62, -.42, .24, .18, '#5A1E8C'); gift(1.02, -.22, .32, .24, '#5A1E8C'); gift(.98, -.55, .22, .15, '#7A2FB8', False)
+    box(0, -.30, .485, .32, .32, .16, mat('#5A1E8C', 0, .35, 0, .8), .012); box(0, -.30, .60, .27, .27, .05, mat('#F4E6B0', 0, .8), .0); item('gjeton', 0, -.30, .62, .55); item('drink', .42, -.40, .485, .62); item('karte', -.28, -.55, .485, .6); item('gjeton', .62, -.56, .485, .62); item('drink', .62, -.20, .485, .62)
+def lager(f=0):
+    plate(1.90, 1.88); W = mat('#8A5A2C', 0, .55, 0, 0, 'wood'); random.seed(9)
+    def crate(x, y, z, w=.34, d=.32, h=.24):
+        box(x, y, z, w, d, h, W, .01)
+        for sz in (0, 1): box(x, y - d / 2 - .006, z + sz * (h - .045), w + .01, .014, .045, mat('#B9803F', 0, .6), .003)
+        for sx in (-1, 1): box(x + sx * (w / 2 - .02), y - d / 2 - .008, z, .04, .014, h, mat('#B9803F', 0, .6), .003)
+    for y, hs in ((.52, (.10, .44, .76)), (-.42, (.10, .42))):   # zwei Regalreihen
+        for sx in (-1, 0, 1):
+            for sy in (-.22, .22): box(sx * .86, y + sy, .10, .05, .05, hs[-1] + .02, mat('#C41E32', 0, .35, 0, .6), .008)
+        for z in hs[1:]: box(0, y, z - .03, 1.80, .50, .035, STEEL(), .006)
+    for x in (-.64, -.22, .22, .64): crate(x, .50, .10); crate(x, -.44, .10)
+    for x in (-.62, .24): crate(x, .50, .45)
+    for x in (-.22, .66): cyl(x, .50, .45, .14, .24, mat('#1E4E9E', 0, .3, 0, .8), .015, 28); tor(x, .50, .52, .142, .010, GOLD()); tor(x, .50, .62, .142, .010, GOLD())
+    for i, k in enumerate(('jeton', 'papier', 'obst', 'karte')): item(k, -.64 + i * .43, .50, .775, .8)
+    for i, k in enumerate(('wasser', 'drink', 'gjeton', 'kunst')): item(k, -.64 + i * .43, -.44, .425, .8)
+    box(0, -.90, .09, .74, .03, .14, GOLD(), .02); text('LAGER', 0, -.92, .165, .12, mat('#5A0812', 0, .4), (math.pi / 2, 0, 0), .006)
+def split(f=0):
+    plate(.92, .92); cyl(0, 0, .095, .40, .05, STEEL(), .012, 64); tor(0, 0, .145, .385, .016, GOLD()); cyl(0, 0, .14, .36, .016, mat('#5A0812', 0, .3, 0, 1), .003, 64)
+    for i in range(4):
+        a = i * math.pi / 2; c, s_ = math.cos(a), math.sin(a); q = lambda u, v: (u * c - v * s_, u * s_ + v * c); prism([q(.33, 0), q(.20, .085), q(.20, .035), q(.10, .035), q(.10, -.035), q(.20, -.035), q(.20, -.085)], 'z', .155, .168, mat('#FFD86B', .4, .3), .002)
+    cyl(0, 0, .15, .075, .05, GOLD(), .012, 32)
+
+# ---------- Tresen, die Gäste veredeln ----------
+def tresen(col, panel, name, sign):
+    box(0, .02, 0, 1.86, .34, .42, col, .025); box(0, .0, .42, 1.92, .42, .05, WOOD(), .02)
+    for sx in (-1, 1):
+        box(sx * .70, -.155, .06, .40, .02, .30, GOLD(), .008); box(sx * .70, -.165, .08, .36, .02, .26, panel, .008)
+        cyl(sx * .90, .02, .46, .045, .03, GOLD(), .008, 24); cyl(sx * .90, .02, .48, .018, .20, GOLD(), .004, 16); sph(sx * .90, .02, .72, .055, mat('#FFE2A0', 0, .4, 3), seg=18)
+    R = (-math.radians(38), 0, 0)   # Schild schräg zur Kamera, sonst ist es von oben nicht lesbar
+    for o, (w, h, d, m) in enumerate(((.92, .05, .34, GOLD()), (.84, .05, .27, sign))):
+        b = box(0, 0, 0, w, h, d, m, .02); b.location = (0, -.19 - .022 * o, .26 + .017 * o); b.rotation_euler = R
+    text(name, 0, -.245, .30, .21, mat('#FFE9A8', 0, .4, 1.6), (math.pi / 2 - math.radians(38), 0, 0), .006)
+def kasse(f=0):
+    tresen(RED(), mat('#8E1020', 0, .3, 0, 1), 'KASSE', mat('#5A0812', 0, .3, 0, 1))
+    for sx, a in ((-1, dict(shirt='#F4F1EA', hair='#A33A1A', style='long', skin=SK[0])), (1, dict(shirt='#F4F1EA', hair='#16110E', skin=SK[2]))): person(sx * .42, .34, .06, 0, legs='#141216', kind='dealer', arms=1, **a)
+    for i, x in enumerate((-.70, -.20, -.04, .14, .68)): chips(x, -.02 - .05 * (i % 2), .47, 5 + i % 3, CHIPC[(0, 1, 4, 2, 0)[i]], .055)
+def club(f=0):
+    tresen(mat('#16306E', 0, .28, 0, 1), mat('#0E2150', 0, .3, 0, 1), 'CLUB', mat('#0B1A40', 0, .3, 0, 1))
+    person(0, .34, .06, 0, shirt='#1E3E8A', legs='#141216', hair='#3A2210', kind='dealer', skin=SK[1], arms=1)
+    for sx in (-1, 1): box(sx * .46, -.02, .47, .26, .17, .012, GOLD(), .012, (0, 0, sx * .15)); sph(sx * .46, -.02, .486, .045, mat('#16306E', 0, .3), (1, 1, .15), 5)
+    item('gjeton', .0, -.03, .47, .5)
+    for sx in (-1, 1): cyl(sx * .74, .34, 0, .11, .20, GOLD(), .015, 24, r2=.14); [sph(sx * .74 + .07 * math.cos(i * 2.1), .34 + .07 * math.sin(i * 2.1), .28 + i * .04, .095, mat('#2E8B57', 0, .6), (1, 1, .8), 14) for i in range(6)]
+def vip(f=0):
+    # Podest mit rotem Läufer, Goldbogen mit Vorhang
+    prism(oval(1.90, 1.84, p=6), 'z', 0, .09, DWOOD(), .02); prism(oval(1.92, 1.86, p=6), 'z', .06, .08, GOLD(), .006); prism(oval(1.80, 1.74, p=6), 'z', .085, .097, mat('#3A0F5C', 0, .9, 0, 0, 'felt'), .003); box(0, -.52, .095, .62, .80, .010, mat('#B3142A', 0, .8), .003)
+    squash(.76)
+    pts = [(-.80 + 1.6 * i / 70, .72 + .03 * math.sin(i * .95)) for i in range(71)]; prism(pts + [(.80, .82), (-.80, .82)], 'z', .12, 1.30, mat('#6A2AA8', 0, .55, 0, .2), 0)
+    for sx in (-1, 1): cyl(sx * .84, .72, .10, .06, 1.22, GOLD(), .012, 28); cyl(sx * .84, .72, .10, .10, .08, GOLD(), .015, 28); sph(sx * .84, .72, 1.38, .08, GOLD(), seg=20)
+    box(0, .70, 1.20, 1.72, .12, .24, GOLD(), .04); box(0, .632, 1.235, 1.56, .02, .17, mat('#2A0B44', 0, .3, 0, 1), .015); text('VIP', 0, .615, 1.32, .19, mat('#FFE9A8', 0, .4, 3), (math.pi / 2, 0, 0), .008); squash(None)
+    person(0, .42, .10, 0, shirt='#17151C', legs='#17151C', hair='#55504C', kind='dealer', skin=SK[4], arms=1)
+    # Champagnerpyramide und Sektkübel auf Stehtischen
+    for sx in (-1, 1): cyl(sx * .62, .18, .09, .13, .03, GOLD(), .01, 32); cyl(sx * .62, .18, .11, .03, .34, GOLD(), 0, 16); cyl(sx * .62, .18, .44, .23, .035, WHITE(), .01, 48); tor(sx * .62, .18, .457, .232, .012, GOLD())
+    C = mat('#FFD98A', 0, .08, .7, 1)
+    for lv, ring in enumerate(([(-.10, -.08), (.10, -.08), (0, .10), (-.0, -.10)], [(-.05, -.03), (.05, -.03), (0, .05)], [(0, 0)])):
+        for a, b in ring: z = .477 + lv * .115; cyl(-.62 + a, .18 + b, z, .028, .006, CHROME(), 0, 16); cyl(-.62 + a, .18 + b, z, .006, .05, CHROME(), 0, 8); cyl(-.62 + a, .18 + b, z + .048, .018, .062, C, .002, 20, r2=.052)
+    cyl(.62, .18, .477, .10, .17, CHROME(), .015, 32, r2=.13); [box(.62 + .06 * math.cos(i * 1.9), .18 + .06 * math.sin(i * 1.9), .60, .055, .055, .055, mat('#CDEFFF', 0, .1, .4, 1), .01, (i, i * .5, i)) for i in range(6)]
+    o = cyl(.64, .20, .60, .042, .22, mat('#14502E', 0, .15, 0, 1), .012, 24, (0, .35, 0)); cyl(.74, .20, .80, .02, .10, GOLD(), .006, 16, (0, .35, 0))
+    for sx in (-1, 1):   # Absperrung
+        for y in (-.80, -.25): cyl(sx * .78, y, .09, .06, .015, GOLD(), .004, 24); cyl(sx * .78, y, .09, .015, .34, GOLD(), 0, 14); sph(sx * .78, y, .45, .032, GOLD(), seg=14)
+        pr = None
+        for i in range(13):
+            t = i / 12; q = (sx * .78, -.80 + .55 * t, .41 - .10 * math.sin(math.pi * t))
+            if pr: rod(pr, q, .015, mat('#6A2AA8', 0, .6), 10)
+            pr = q
+
 # ---------- Raum ----------
 def damask():
     n = 256; y, x = np.mgrid[0:n, 0:n] / n * 2 * np.pi
@@ -442,6 +690,19 @@ def floor(_=0):
             nt.links.new(tc.outputs['Object'], mp.inputs[0]); nt.links.new(mp.outputs[0], n.inputs['Vector']); nt.links.new(n.outputs[0], r.inputs[0]); nt.links.new(r.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .5; b.inputs['Specular IOR Level'].default_value = .12
             box(-1.5 + i, -1.5 + j, -.02, .985, .985, .02, m, .004)
 
+def parkett(_=0):
+    random.seed(12); box(0, 0, -.03, 4, 4, .02, mat('#120A07', 0, .8), 0)
+    n = 16; bw = 4 / n; shades = ['#3A2116', '#43271A', '#34200F', '#4A2C1C', '#3E2518']
+    MS_ = []
+    for c in shades:
+        m = mat(c, 0, .5, 0, 0, 'wood'); m.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = .18; MS_.append(m)
+    for i in range(n):   # Dielen quer, Stöße versetzt
+        x = -2 - random.uniform(0, 1.1)
+        while x < 2:
+            L = random.choice((1.0, 1.3, 1.6)); a, b = max(-2, x), min(2, x + L)
+            if b - a > .02: box((a + b) / 2, -2 + bw * (i + .5), -.02, b - a - .012, bw - .012, .02, random.choice(MS_), .003)
+            x += L
+
 # ---------- Rendern ----------
 def shoot(name, w, h, zmax, padx=.25, bot=.22, top=.12, shadow=True, straight=False, samples=96, PX=PX):
     s = bpy.context.scene; s.cycles.samples = samples
@@ -461,9 +722,14 @@ def shoot(name, w, h, zmax, padx=.25, bot=.22, top=.12, shadow=True, straight=Fa
 JOBS = {}
 for k, fn, w, h, z in (('slot', slot, 1, 1, 1.0), ('roul', roul, 2, 2, .9), ('bj', bj, 2, 2, .9), ('poker', poker, 2, 2, .7), ('bar', bar, 2, 1, 1.1), ('atm', atm, 1, 1, 1.1), ('show', show, 3, 2, 1.3)):
     for f in range({'slot': 3, 'show': 3, 'atm': 2}.get(k, 1)): JOBS[f'{k}{f}'] = (lambda fn=fn, f=f: fn(f), dict(w=w, h=h, zmax=z))
+for k, fn, w, h, z in (('kasse', kasse, 2, 1, .95), ('club', club, 2, 1, .95), ('vip', vip, 2, 2, 1.15), ('presse', presse, 2, 1, 1.0), ('eismas', eismas, 2, 1, .85), ('mixer', mixer, 2, 2, 1.05), ('druck', druck, 2, 1, .75), ('praege', praege, 2, 2, 1.05), ('pack', pack, 3, 2, .95), ('lager', lager, 2, 2, 1.2), ('split', split, 1, 1, .3), ('lift', lift, 1, 1, .5), ('node', node, 1, 1, .08)):
+    for f in range({'presse': 2, 'eismas': 2, 'mixer': 2, 'druck': 2, 'praege': 2}.get(k, 1)): JOBS[f'{k}{f}'] = (lambda fn=fn, f=f: fn(f), dict(w=w, h=h, zmax=z))
+for k in ('kunst', 'obst', 'wasser', 'papier', 'gold', 'jeton', 'eis', 'drink', 'karte', 'gjeton', 'paket'): JOBS['i_' + k] = (lambda k=k: item(k), dict(w=.36, h=.36, zmax=.40, padx=.06, bot=.05, top=.04))
+JOBS['krone'] = (krone, dict(w=.36, h=.36, zmax=.24, padx=.04, bot=.04, top=.04, shadow=False))
 JOBS['boss0'] = (boss, dict(w=1, h=1, zmax=1.0))
 JOBS['rotor'] = (rotor, dict(w=.64, h=.64, zmax=0, padx=0, bot=0, top=0, shadow=False, straight=True, PX=800))
 JOBS['floor'] = (floor, dict(w=4, h=4, zmax=0, padx=0, bot=0, top=0, shadow=False))
+JOBS['parkett'] = (parkett, dict(w=4, h=4, zmax=0, padx=0, bot=0, top=0, shadow=False))
 for i in range(4): JOBS[f'wall{i}'] = (lambda i=i: wall(i), dict(w=1, h=0, zmax=1.75, padx=0 if i < 2 else 0, bot=.24 if i > 1 else .04, top=.12, shadow=False))
 for g, a in GUESTS.items():
     for d, ang in (('s', 0), ('n', 180), ('e', 90)):
@@ -475,13 +741,13 @@ for n, (fn, kw) in JOBS.items():
     reset(); MATS.clear(); PARENT = None; random.seed(1); fn(); shoot(n, **kw); print('OK', n, flush=True)
 
 # ---------- Atlas ----------
-if not ONLY or 'pack' in ONLY:
+if not ONLY or 'atlas' in ONLY:
     ims = []
     for n in JOBS:
         im = bpy.data.images.load(f'{TMP}/{n}.png'); im.colorspace_settings.name = 'Non-Color'; W, H = im.size
         a = np.array(im.pixels[:], dtype=np.float32).reshape(H, W, 4)[::-1]; m = json.load(open(f'{TMP}/{n}.json'))
         # leeren Rand abschneiden
-        if n not in ('floor',) and not n.startswith('wall'):
+        if n not in ('floor', 'parkett') and not n.startswith('wall'):
             ys, xs = np.where(a[..., 3] > .012); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
             a = a[y0:y1, x0:x1]; m['ax'] -= int(x0); m['ay'] -= int(y0)
         ims.append((n, a, m))
