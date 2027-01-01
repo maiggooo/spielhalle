@@ -131,7 +131,7 @@ function drawStatic() {
     for (let y = 0; y < PH; y += 4) for (let x = 0; x < PW; x += 4) { const ny = Math.min(4, PH - y); g.drawImage(atlas, fx, fy, fw, fh * ny / 4, sx(X + x), sy(Y + y), 4 * T + .6, ny * T * KY + .6); }
   }
   for (const m of S.b) if (GLOW[m.k] && seen4(m.x, m.y, 4)) glow(g, m.x + B[m.k].w / 2, m.y + B[m.k].h / 2 + .15, GLOW[m.k][1], GLOW[m.k][0], .2);
-  for (const p of mine) for (const [i, a, b] of spots(p)) if (!R.mach[idx(a, b)]) { put(g, 'node0', a, b); }
+  for (const c in NODE) if (R.own[c] && !R.mach[c]) put(g, 'node0', cx(c), cy(c));
   drawBands(g); drawBelts(g);
   // Wände stehen nur da, wo dahinter nichts mehr gehört
   const wood = (x, y, W, H, v) => { const gr = v ? g.createLinearGradient(x, 0, x + W, 0) : g.createLinearGradient(0, y, 0, y + H); gr.addColorStop(0, '#8A4F28'); gr.addColorStop(.5, '#5B2D14'); gr.addColorStop(1, '#2C1208'); g.fillStyle = gr; g.fillRect(x, y, W, H); };
@@ -277,8 +277,9 @@ function draw(time, dt) {
       // Preisschild bleibt im Bild, auch wenn nur der Rand des Grundstücks zu sehen ist
       const into = (v, half, lo, len, pad) => Math.max(lo + pad, Math.min(lo + len - pad, Math.max(v - half + pad, Math.min(v + half - pad, lo + len / 2)))), tag = (can ? '＋ ' : '') + fmt(landCost()), pad = (tag.length * Math.max(11, .3 * T) * .3 + 8) / T, lx = into(cam.x, VW / 2 / T, x, PW, pad), ly = into(cam.y, VH / 2 / T / KY, y, PH, .4);
       if (Math.min(cam.x + VW / 2 / T, x + PW) - Math.max(cam.x - VW / 2 / T, x) > 2 * pad) label(tag, lx, ly, can ? '#FFD86B' : '#A79C8C', .3); if (l.door && Math.abs(lx - x - PW / 2) < 1) label('eigener Eingang', lx, ly + .6, can ? '#fff' : '#A79C8C', .24);
-    } else if (S.land[p]) for (const [i, a, b] of l.n || []) if (!R.mach[idx(x + a, y + b)]) { if (tool?.k === 'lift') cellBox(x + a, y + b, 1, 1, `rgba(124,245,176,${.25 + .15 * Math.sin(time * 5)})`, '#7CF5B0'); putItem(ctx, i, x + a + .5, y + b + .55, .08 + (calm ? 0 : .05 * Math.sin(time * 2.4 + a))); }
+    }
   });
+  for (const c in NODE) if (R.own[c] && !R.mach[c]) { const a = cx(c), b = cy(c); if (tool?.k === 'lift') cellBox(a, b, 1, 1, `rgba(124,245,176,${.25 + .15 * Math.sin(time * 5)})`, '#7CF5B0'); putItem(ctx, NODE[c].i, a + .5, b + .55, .08 + (calm ? 0 : .05 * Math.sin(time * 2.4 + a))); }
   if (tool) drawTool();
   // Alles Stehende nach Tiefe sortiert
   const items = [];
@@ -324,6 +325,8 @@ function cellBox(x, y, w, h, fill, stroke) { ctx.beginPath(); ctx.roundRect(sx(x
 function mark(o) {
   if (o.type) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(sx(o.sx), sy(o.sy), .33 * T, .33 * T * KY, 0, 0, 7); ctx.stroke(); }
   else if (o.k) cellBox(o.x, o.y, B[o.k].w, B[o.k].h, null, '#fff');
+  else if (o.node !== undefined) cellBox(cx(o.node), cy(o.node), 1, 1, null, '#fff');
+  else if (o.door !== undefined) cellBox(doorX(o), -1.15, 1, 2.15, null, '#fff');
   else if (o.band !== undefined) for (const l of o.line) cellBox(cx(l.c), cy(l.c), 1, 1, 'rgba(255,255,255,.12)');
 }
 function drawTool() {
@@ -333,10 +336,15 @@ function drawTool() {
   ctx.stroke();
   if (B[k]?.seats) for (let y = c; y < d; y++) for (let x = a; x < b; x++) if (canPlace('slot', x, y) && [0, 1, 2, 3].some(e => inRoom(x + DX[e], y + DY[e]) && R.belt[idx(x + DX[e], y + DY[e])] !== undefined)) cellBox(x, y, 1, 1, 'rgba(124,245,176,.15)');
   if (!ptr) return;
+  if (tool.move?.door !== undefined) {
+    const x = Math.floor(ptr.x), ok = canDoor(tool.move.door, tool.move.side, x); if (x < 0 || x >= MAXW) return;
+    ctx.globalAlpha = .75; if (ok) put(ctx, tool.move.side === 'in' ? 'wall2' : 'wall3', x, 0); ctx.globalAlpha = 1;
+    return cellBox(x, 0, 1, 1, ok ? 'rgba(124,245,176,.35)' : 'rgba(255,70,70,.38)', ok ? '#7CF5B0' : '#FF6B6B');
+  }
   if (B[k]) {
     const a = anchor(k, ptr), ok = canPlace(k, a.x, a.y, tool.move) && (tool.move || S.chips >= cost(k));
     cellBox(a.x, a.y, B[k].w, B[k].h, ok ? 'rgba(124,245,176,.35)' : 'rgba(255,70,70,.38)', ok ? '#7CF5B0' : '#FF6B6B');
-    ctx.globalAlpha = .75; put(ctx, k + '0', a.x, a.y); ctx.globalAlpha = 1;
+    ctx.globalAlpha = .75; if (tool.move?.luke) { put(ctx, 'node0', a.x, a.y); putItem(ctx, tool.move.i, a.x + .5, a.y + .55, .08); } else put(ctx, k + '0', a.x, a.y); ctx.globalAlpha = 1;
   } else { const x = Math.floor(ptr.x), y = Math.floor(ptr.y); if (inRoom(x, y)) cellBox(x, y, 1, 1, tool.k === 'del' ? 'rgba(255,70,70,.35)' : 'rgba(255,216,107,.3)', tool.k === 'del' ? '#FF6B6B' : '#FFD86B'); }
 }
 function anchor(k, p) { const { w, h } = B[k]; return { x: Math.round(p.x - w / 2), y: Math.round(p.y - h / 2) }; }
@@ -349,6 +357,12 @@ const guestAt = p => R.guests.filter(g => Math.abs(g.sx - p.x) < .26 && p.y < g.
 const machAt = p => S.b.filter(m => p.x >= m.x && p.x < m.x + B[m.k].w && p.y < m.y + B[m.k].h && p.y >= m.y - TALL[m.k]).sort((a, b) => (b.k === 'boss') - (a.k === 'boss') || b.y + B[b.k].h - a.y - B[a.k].h)[0];
 const ghostAt = p => S.plan.filter(m => inRoom(m.x, m.y) && p.x >= m.x && p.x < m.x + B[m.k].w && p.y >= m.y && p.y < m.y + B[m.k].h)[0];
 const cellAt = p => inRoom(Math.floor(p.x), Math.floor(p.y)) ? idx(Math.floor(p.x), Math.floor(p.y)) : -1;
+const doorX = o => R.doors.find(d => d.p === o.door)[o.side];
+const doorAt = p => { if (p.y >= 0 || p.y < -1.15) return; const x = Math.floor(p.x); for (const d of R.doors) for (const side of ['in', 'out']) if (d[side] === x) return { door: d.p, side }; };
+const luke = c => ({ k: 'lift', luke: 1, i: NODE[c].i, x: cx(c), y: cy(c) });   // leere Lieferluke zum Verschieben
+const lukeAt = p => { const c = cellAt(p); return c >= 0 && NODE[c] && !R.mach[c] ? luke(c) : undefined; };
+// Gebäude, leere Luke oder Tür an die Zeigerposition setzen
+function moveTo(o, p) { if (o.door !== undefined) return moveDoor(o.door, o.side, Math.floor(p.x)); const a = anchor(o.k, p); return move(o, a.x, a.y); }
 function changed() { dirty = true; ui(true); }
 // Zug über den Boden: Feld für Feld nachziehen, auch bei schnellen Bewegungen
 function pull(c) {
@@ -362,13 +376,14 @@ function pull(c) {
   if (ok) { sfx.lay(); changed(); }
 }
 function placeAt(p) {
-  if (tool.move) { const a = anchor(tool.move.k, p); if (move(tool.move, a.x, a.y)) { const m = tool.move; sfx.build(); setTool(null); select(m); changed(); } else sfx.no(); return; }
+  if (tool.move) { const m = tool.move; if (moveTo(m, p)) { sfx.build(); setTool(null); select(m.luke ? { node: idx(m.x, m.y) } : m); changed(); } else sfx.no(); return; }
   const k = tool.k, a = anchor(k, p), m = build(k, a.x, a.y);
   if (m) { sfx.build(); burstAt(m); if (k === 'boss') { setTool(null); select(m); } changed(); }
   else { sfx.no(); toast(S.chips < cost(k) ? `Kostet ${fmt(cost(k))} Chips` : k === 'boss' ? 'Der Türsteher steht auf dem Teppich' : k === 'lift' ? 'Der Lastenaufzug gehört auf eine Lieferluke' : 'Hier ist kein Platz'); }
 }
 function tap(p) {   // Antippen ohne Werkzeug
-  const c = cellAt(p), g = guestAt(p), m = machAt(p), gh = !m && ghostAt(p);
+  const c = cellAt(p), g = guestAt(p), m = machAt(p), gh = !m && ghostAt(p), door = !m && doorAt(p);
+  if (door) return select(door);
   if (gh && !g) { if (S.chips >= cost(gh.k) && canPlace(gh.k, gh.x, gh.y)) { S.plan.splice(S.plan.indexOf(gh), 1); const { k, x, y, ...o } = gh; build(k, x, y, o); sfx.build(); changed(); } else { sfx.no(); toast(canPlace(gh.k, gh.x, gh.y) ? `Kostet ${fmt(cost(gh.k))} Chips` : 'Hier steht etwas im Weg'); } return; }
   if (g && !(m && (m.k === 'boss' || p.y > m.y))) return select(g);
   if (m || g) return select(m || g);
@@ -386,7 +401,7 @@ cv.addEventListener('pointerdown', e => {
   if (fingers.size > 2) return;
   if (e.button === 1 || e.button === 2) { drag = { pan: p, right: e.button === 2, c }; e.preventDefault(); return; }
   const ch = cheatAt(p); if (ch && tool?.k !== 'del') { caught(ch); return; }
-  if (!tool) { const m = !touch && machAt(p); drag = m ? { m, p } : { pan: p }; drag.tap = p; return; }
+  if (!tool) { const m = !touch && (machAt(p) || doorAt(p) || lukeAt(p)); drag = m ? { m, p } : { pan: p }; drag.tap = p; return; }
   if (tool.k === 'belt' || tool.k === 'band') {   // Ab Maschine oder Band wird es immer ein Förderband, ab Teppich immer Teppich
     const band = S.band[c] !== undefined || !!B[R.mach[c]?.k]?.back, belt = R.belt[c] !== undefined, line = band === belt ? tool.k : band ? 'band' : 'belt';   // an Kreuzungen gilt das gewählte Werkzeug
     if (line !== tool.k) { setGroup(line === 'band' ? 'werk' : 'saal'); setTool({ k: line }); }
@@ -404,13 +419,13 @@ addEventListener('pointermove', e => {
   if (drag?.m && !drag.go && Math.hypot(p.x - drag.p.x, p.y - drag.p.y) > .35) { drag.go = true; select(null); setTool({ move: drag.m }); }
   if (drag?.line && c >= 0) pull(c);
   if (drag?.del && c >= 0 && erase(c, group === 'werk')) { sfx.del(); changed(); }
-  if (e.pointerType === 'mouse') cv.style.cursor = tool ? 'crosshair' : cheatAt(p) || machAt(p) || guestAt(p) || ghostAt(p) || p.land >= 0 || S.band[c] !== undefined || NODE[c] && c >= 0 ? 'pointer' : 'grab';
+  if (e.pointerType === 'mouse') cv.style.cursor = tool ? 'crosshair' : cheatAt(p) || machAt(p) || doorAt(p) || guestAt(p) || ghostAt(p) || p.land >= 0 || S.band[c] !== undefined || NODE[c] && c >= 0 ? 'pointer' : 'grab';
 });
 addEventListener('pointerup', e => {
   if (!fingers.delete(e.pointerId)) return;
   if (pinch) { if (!fingers.size) pinch = null; ptr = null; return; }
   const p = at(e), d = drag; drag = null;
-  if (d?.m && d.go) { const a = anchor(d.m.k, p); if (move(d.m, a.x, a.y)) sfx.build(); else sfx.no(); setTool(null); changed(); }
+  if (d?.m && d.go) { if (moveTo(d.m, p)) sfx.build(); else sfx.no(); setTool(null); changed(); }
   else if (d?.right && !d.go) { if (tool) setTool(null); else { const m = machAt(p); if (m ? (sell(m), true) : d.c >= 0 && erase(d.c, group === 'werk')) { select(null); sfx.del(); changed(); } } }
   else if (d?.tap && !d.go) tap(d.tap);
   else if (d?.line && !d.moved && d.c0 >= 0) { if (d.line === 'band' ? dotBand(d.c0) : dot(d.c0)) { sfx.lay(); changed(); } else sfx.no(); }   // Tippen legt ein Feld oder dreht es
@@ -428,7 +443,7 @@ function setTool(t) {
   tool = t && tool && !t.move && tool.k === t.k ? null : t; if (tool) select(null);
   for (const b of $('tools').querySelectorAll('.tool')) { const on = !!tool && b.dataset.k === tool.k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
   const h = $('hint'), k = tool?.move ? tool.move.k : tool?.k; h.hidden = !tool; if (!tool) return;
-  h.innerHTML = B[k] ? `<b>${B[k].n}</b> ${about(k)}` : { belt: '<b>Teppich</b> Ziehen legt den Weg für die Gäste', band: '<b>Förderband</b> Zieh von Gebäude zu Gebäude', del: '<b>Abriss</b> Du bekommst alles zurück' }[k];
+  h.innerHTML = tool.move?.door !== undefined ? `<b>${DOOR[tool.move.side]}</b> Such eine Stelle an der oberen Wand` : tool.move?.luke ? `<b>Lieferluke</b> Such ein freies Feld` : B[k] ? `<b>${B[k].n}</b> ${about(k)}` : { belt: '<b>Teppich</b> Ziehen legt den Weg für die Gäste', band: '<b>Förderband</b> Zieh von Gebäude zu Gebäude', del: '<b>Abriss</b> Du bekommst alles zurück' }[k];
 }
 $('tools').addEventListener('wheel', e => { if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY; }, { passive: true });
 function setGroup(g) { group = g; toolSig = ''; if (tool && !tool.move) setTool(null); toolbar(); }
@@ -459,13 +474,15 @@ function about(k, m) {
     split: () => 'Verteilt reihum auf alle Bänder und Nachbarn oder sortiert eine Ware aus' }[k]?.()
     || `Bringt <b>${fmt(stake(k) * lvMul(k))}</b> pro Runde · ${fmtS(playTime(m || { k }))}${use ? ` · braucht ${use}` : ''}`;
 }
+const DOOR = { in: 'Eingang', out: 'Ausgang' };
 const ARROW = '→↓←↑';
 function select(o) {
   sel = o; const el = $('info'); el.hidden = !o; if (!o) return;
   const btn = (id, t, c = '') => `<button class="btn ${c}" data-a="${id}">${t}</button>`, box = (h, p, acts = '', extra = '') => `<div><h2>${h}</h2><p>${p}</p><p data-live></p></div>${extra}${acts ? `<div class="acts">${acts}</div>` : ''}`;
   if (o.type) el.innerHTML = box(o.type === 'n' ? RANK[o.rank] : TYPE[o.type] + (o.rank ? ', ' + RANK[o.rank] : ''), '');
   else if (o.land !== undefined) { const l = LAND[o.land]; el.innerHTML = box('Grundstück', [l.door ? 'Eigener Ein- und Ausgang, hier kommen neue Gäste rein' : '', ...(l.n || []).map(([i, , , r]) => `Luke mit ${ic(i)} ${ITEM[i].n}, <b>${perM(40 * r)}</b>`)].filter(Boolean).join(' · '), btn('land', `Kaufen für ${fmt(landCost())}`)); }
-  else if (o.node !== undefined) { const n = NODE[o.node]; el.innerHTML = box(`Lieferluke: ${ITEM[n.i].n}`, `Mit Lastenaufzug <b>${perM(40 * n.r)}</b>`, btn('lift', `Lastenaufzug bauen für ${fmt(cost('lift'))}`)); }
+  else if (o.node !== undefined) { const n = NODE[o.node]; el.innerHTML = box(`Lieferluke: ${ITEM[n.i].n}`, `Mit Lastenaufzug <b>${perM(40 * n.r)}</b>`, btn('lift', `Lastenaufzug bauen für ${fmt(cost('lift'))}`) + btn('move', 'Verschieben')); }
+  else if (o.door !== undefined) el.innerHTML = box(DOOR[o.side], o.side === 'in' ? 'Hier kommen neue Gäste rein' : 'Hier gehen die Gäste raus', btn('move', 'Verschieben'));
   else if (o.band !== undefined) el.innerHTML = box('Förderband', '', btn('clear', 'Leeren') + btn('bandDel', 'Abreißen'));
   else el.innerHTML = box(B[o.k].n + (lv(o.k) ? ` <span class="lv">Stufe ${lv(o.k)}</span>` : ''), about(o.k, o),
     (o.k === 'boss' ? btn('side', 'Umleiten nach ' + ARROW[(R.belt[idx(o.x, o.y)] + o.side + 4) % 4]) : '') + (o.k === 'split' && o.f ? btn('side', `${ITEM[o.f].n} nach ${ARROW[o.side]}`) : '') + (canLv(o.k) ? btn('lv', `Stufe ${lv(o.k) + 1} für ${fmt(lvCost(o.k))}`) : '') + btn('move', 'Verschieben') + btn('sell', `Verkaufen +${fmt(worth(o))}`),
@@ -473,14 +490,14 @@ function select(o) {
       : o.k === 'split' ? `<select id="filter" aria-label="Was aussortieren?"><option value="">Reihum verteilen</option>${Object.entries(ITEM).map(([k, i]) => `<option value="${k}" ${k === o.f ? 'selected' : ''}>${i.n} aussortieren</option>`).join('')}</select>` : '');
   el.insertAdjacentHTML('beforeend', '<button class="close" data-a="x" aria-label="Schließen">×</button>');
   // Fenster dorthin, wo es das Ausgewählte nicht verdeckt
-  const y = o.type ? o.sy : o.k ? o.y + B[o.k].h / 2 : o.land !== undefined ? landXY(o.land)[1] + PH / 2 : cy(o.node ?? o.band); el.classList.toggle('top', sy(y) > VH * .55);
+  const y = o.type ? o.sy : o.k ? o.y + B[o.k].h / 2 : o.land !== undefined ? landXY(o.land)[1] + PH / 2 : o.door !== undefined ? 0 : cy(o.node ?? o.band); el.classList.toggle('top', sy(y) > VH * .55);
   liveSig = ''; live();
 }
 const fmtS = s => (s < 10 ? s.toFixed(1) : Math.round(s)).toString().replace('.', ',') + ' s';
 let liveSig = '';
 function live() {
   if (!sel) return;
-  if (sel.type ? !R.guests.includes(sel) : sel.k ? !S.b.includes(sel) : sel.land !== undefined ? S.land[sel.land] : sel.node !== undefined ? R.mach[sel.node] : S.band[sel.band] === undefined) return select(null);
+  if (sel.type ? !R.guests.includes(sel) : sel.k ? !S.b.includes(sel) : sel.land !== undefined ? S.land[sel.land] : sel.node !== undefined ? R.mach[sel.node] || !NODE[sel.node] : sel.door !== undefined ? false : S.band[sel.band] === undefined) return select(null);
   const l = $('info').querySelector('[data-live]'), b = B[sel.k], bad = t => `<b class="bad">${t}</b>`; let h = '';
   if (sel.type === 'c') h = 'Spielt mit gezinkten Karten. Antippen!';
   else if (sel.type) h = `Geld <b>${fmt(sel.money)}</b> von ${fmt(sel.wallet)} · Laune <b>${sel.mood}</b> von ${sel.max} · bezahlt <b>${fmt(sel.paid)}</b>`;
@@ -493,7 +510,7 @@ function live() {
 function act(a) {
   const m = sel;
   if (a === 'x') select(null);
-  if (a === 'move') { setTool({ move: m }); toast('Tipp auf den neuen Platz', 1800); }
+  if (a === 'move') { setTool({ move: m.node !== undefined ? luke(m.node) : m }); toast('Tipp auf den neuen Platz', 1800); }
   if (a === 'sell') { sell(m); select(null); sfx.del(); changed(); }
   if (a === 'side') { m.side = m.k === 'split' ? (m.side + 1) % 4 : -m.side; rebuild(); select(m); changed(); }
   if (a === 'lv') { if (levelUp(m.k)) { sfx.buy(); burstAt(m); select(m); changed(); } else sfx.no(); }

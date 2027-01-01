@@ -88,7 +88,7 @@ const OX = HOME * PW;   // linke Kante vom Startgrundstück
 const START_BELT = () => { const b = {}, put = (x, y, d) => b[y * MAXW + x + OX] = d;
   put(1, 0, 1); put(1, 1, 1); put(1, 2, 1); put(1, 3, 0); put(2, 3, 0); put(3, 3, 0); put(4, 3, 0); put(5, 3, 3); put(5, 2, 3); put(5, 1, 3); put(5, 0, 3); return b; };
 const freshState = () => ({
-  chips: 30, run: 0, up: {}, land: { [HOME]: 1 }, ms: {}, lv: {}, belt: START_BELT(), band: {}, tap: {}, b: [{ k: 'slot', x: OX, y: 1 }], plan: [],
+  chips: 30, run: 0, up: {}, land: { [HOME]: 1 }, ms: {}, lv: {}, belt: START_BELT(), band: {}, tap: {}, node: {}, door: {}, b: [{ k: 'slot', x: OX, y: 1 }], plan: [],
   ruf: 0, rufAll: 0, perk: {}, goal: 0, cps: 0,
   stats: { guests: 0, earned: 0, caught: 0, stolen: 0, runs: 0, wins: 0, bestCps: 0, bestOut: 0, broke: 0, hrBroke: 0, rank: [0, 0, 0, 0], made: {}, born: Date.now() },
   sound: true, last: Date.now(), v: 3,
@@ -149,15 +149,20 @@ const landCount = () => Object.keys(S.land).length;
 const landCost = () => Math.ceil(300 * 3.1 ** (landCount() - 1));
 const landNear = p => !!S.ms.jeton && !S.land[p] && ((p % PC > 0 && S.land[p - 1]) || (p % PC < PC - 1 && S.land[p + 1]) || S.land[p - PC] || S.land[p + PC]);
 function buyLand(p) { if (!landNear(p) || S.chips < landCost()) return false; S.chips -= landCost(); S.land[p] = 1; rebuild(); return true; }
-const NODE = {}; LAND.forEach((l, p) => { const [ox, oy] = landXY(p); for (const [i, x, y, r] of l.n || []) NODE[idx(ox + x, oy + y)] = { i, r }; });
+// Lieferluken nach aktueller Zelle. id: ursprüngliche Zelle, S.node merkt sich verschobene Luken
+const NODE = {};
+function rebuildNodes() {
+  for (const c in NODE) delete NODE[c];
+  LAND.forEach((l, p) => { const [ox, oy] = landXY(p); for (const [i, x, y, r] of l.n || []) { const id = idx(ox + x, oy + y); NODE[S.node[id] ?? id] = { i, r, id }; } });
+}
 
 const inRoom = (x, y) => x >= 0 && y >= 0 && x < MAXW && y < MAXH && !!R.own[idx(x, y)];
 const isIn = c => R.doors.some(d => c === d.in), isOut = c => R.doors.some(d => c === d.out);
 const solid = c => R.mach[c] && R.mach[c].k !== 'boss';
 function rebuild() {
-  R.belt = []; R.mach = []; R.adj = []; R.own = [];
+  R.belt = []; R.mach = []; R.adj = []; R.own = []; rebuildNodes();
   for (let c = 0; c < MAXW * MAXH; c++) R.own[c] = !!S.land[landAt(cx(c), cy(c))];
-  R.doors = LAND.flatMap((l, p) => l.door && S.land[p] ? [{ p, in: p % PC * PW + 1, out: p % PC * PW + 5 }] : []);
+  R.doors = LAND.flatMap((l, p) => l.door && S.land[p] ? [{ p, in: p % PC * PW + 1, out: p % PC * PW + 5, ...S.door[p] }] : []);
   for (const c in S.belt) if (R.own[c]) R.belt[c] = S.belt[c];
   for (const m of S.b) {
     m.in ||= []; m.got ||= 0; m.inv ||= {}; m.o ||= 0; m.p ||= 0; m.outs = [];
@@ -178,7 +183,8 @@ function kick(g) { R.guests.splice(R.guests.indexOf(g), 1); if (R.occ[g.c] === g
 function canPlace(k, x, y, ignore) {
   const { w, h } = B[k], c = idx(x, y);
   if (k === 'boss') return inRoom(x, y) && R.belt[c] !== undefined && (!R.mach[c] || R.mach[c] === ignore);
-  if (k === 'lift' && !NODE[c]) return false;
+  // Neue Aufzüge nur auf Luken. Beim Verschieben darf die Luke mit, aber nicht auf eine andere Luke
+  if (k === 'lift' && (NODE[c] ? ignore?.luke && (ignore.x !== x || ignore.y !== y) : !ignore)) return false;
   for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) {
     const c = idx(x + i, y + j);
     if (!inRoom(x + i, y + j) || R.belt[c] !== undefined || (R.mach[c] && R.mach[c] !== ignore) || isIn(c) || isOut(c)) return false;
@@ -205,7 +211,18 @@ function sell(m) {
   for (const g of [...m.in]) kick(g);
   S.b.splice(S.b.indexOf(m), 1); rebuild();
 }
-function move(m, x, y) { if (!canPlace(m.k, x, y, m)) return false; m.x = x; m.y = y; if (m.k === 'split') delete S.band[idx(x, y)]; S.plan = S.plan.filter(p => !overlap(p, m)); rebuild(); return true; }
+// m ist ein Gebäude oder eine leere Luke { k: 'lift', luke: 1, x, y }. Ein Aufzug nimmt seine Luke mit, außer er zieht auf eine andere um
+function move(m, x, y) {
+  if (!canPlace(m.k, x, y, m)) return false;
+  if (x === m.x && y === m.y) return true;
+  const from = idx(m.x, m.y), luke = m.k === 'lift' && !NODE[idx(x, y)];
+  if (luke) S.node[NODE[from].id] = idx(x, y);
+  m.x = x;
+  m.y = y; if (m.k === 'split') delete S.band[idx(x, y)];
+  S.plan = S.plan.filter(p => !overlap(p, m));
+  if (luke) for (const p of S.plan) if (p.k === 'lift' && idx(p.x, p.y) === from) { p.x = x; p.y = y; }
+  rebuild(); return true;
+}
 function levelUp(k) { if (!canLv(k) || S.chips < lvCost(k)) return false; S.chips -= lvCost(k); S.lv[k] = lv(k) + 1; return true; }
 const dirTo = (a, b) => { const d = [0, 1, 2, 3].find(i => cx(a) + DX[i] === cx(b) && cy(a) + DY[i] === cy(b)); return d === undefined ? -1 : d; };
 const free = c => inRoom(cx(c), cy(c)) && !solid(c);
@@ -220,6 +237,34 @@ function lay(a, b) {
   clearPlan([a, b]); rebuild(); return true;
 }
 function dot(c) { if (!free(c)) return false; S.belt[c] = R.belt[c] === undefined ? (isOut(c) ? 3 : isIn(c) ? 1 : 0) : (S.belt[c] + 1) % 4; rebuild(); return true; }
+
+// ———— Türen ————
+// Ein- und Ausgänge liegen in der obersten Reihe, ihr Feld ist also zugleich die x-Koordinate
+const canDoor = (p, side, x) => inRoom(x, 0) && !solid(x) && !NODE[x] && !R.doors.some(d => (d.in === x && (d.p !== p || side !== 'in')) || (d.out === x && (d.p !== p || side !== 'out')));
+function moveDoor(p, side, x) {
+  const d = R.doors.find(d => d.p === p); if (!d || !canDoor(p, side, x)) return false;
+  const old = d[side], s = Math.sign(x - old); if (!s) return true;
+  const inward = side === 'in', had = S.belt[x] !== undefined, feeds = c => [0, 1, 2, 3].filter(e => { const n = ahead(c, (e + 2) % 4); return n >= 0 && R.belt[n] === e; });   // Laufrichtungen, aus denen Teppich auf c führt
+  const along = s > 0 ? 0 : 2, back = 2 - along; let c = old;
+  // Gerades Stück an der Wand, das nur zur alten Tür gehört hat, einrollen
+  while (c !== x && R.belt[c] !== undefined) {
+    const f = feeds(c);
+    if (inward ? R.belt[c] !== along || f.length : f.length !== 1 || f[0] !== back) break;
+    delete S.belt[c]; delete R.belt[c]; c += s;
+  }
+  (S.door[p] ||= { in: d.in, out: d.out })[side] = x;
+  // Neue Tür an der Wand entlang mit dem Teppich verbinden, wenn der Weg frei ist
+  if (!had || !inward) {
+    const way = []; for (let i = c + s; i !== x + s && c !== x; i += s) way.push(i);
+    const open = R.belt[c] !== undefined && way.every(i => i === x ? true : free(i) && R.belt[i] === undefined && !NODE[i] && !R.doors.some(d => d.in === i || d.out === i));
+    if (open && inward && R.belt[c] !== along) for (const i of way) S.belt[i] = back;
+    else if (open && !inward) for (const i of [c, ...way]) S.belt[i] = along;
+    else if (inward) S.belt[x] = 1;
+    if (!inward) S.belt[x] = 3;
+    clearPlan([x, ...(open ? way : [])]);
+  }
+  rebuild(); return true;
+}
 
 // ———— Förderbänder ————
 // Wert 0–3: Richtung. 4–7: Kreuzung, waagerechtes und senkrechtes Band laufen getrennt übereinander weg.
